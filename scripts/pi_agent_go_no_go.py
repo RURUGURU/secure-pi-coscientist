@@ -124,7 +124,7 @@ def _print_next_step_for_loaded_evidence_failure(kind: str, message: str) -> Non
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run PI Agent direct-IP demo go/no-go checks.")
     parser.add_argument("--pc2-readiness", help="PC2-local readiness evidence JSON from check_pc2_readiness.py.")
-    parser.add_argument("--direct-ip", help="PC1-to-PC2 smoke evidence JSON from check_direct_ip.py.")
+    parser.add_argument("--direct-ip", help="PC1-to-PC2 direct-IP evidence JSON from check_direct_ip.py.")
     args = parser.parse_args()
 
     plan_status = check_plan_consistency.main()

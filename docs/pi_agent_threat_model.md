@@ -26,7 +26,7 @@ Main boundaries:
 - PC1 to PC2 worker API.
 - PC2 worker to local `llama.cpp`.
 - PC2 private storage to PC2 public-release storage.
-- Addon private result to public card/event/report.
+- Capability private result to public card/event/report.
 - Human approval to runner execution.
 
 ## Attacker-Controlled Inputs
@@ -36,7 +36,7 @@ Main boundaries:
 - Goal IDs, trace IDs, artifact IDs, cursors, and approval payloads.
 - Dataset manifests in synthetic or test mode.
 - LLM outputs from local `llama.cpp`.
-- Addon outputs before release validation.
+- Capability outputs before release validation.
 - Environment variables such as `LLAMA_CPP_BASE_URL`, `PI_AGENT_WORKER_TOKEN`, and `PI_ALLOWED_CLIENTS`.
 
 ## Required Invariants
@@ -135,7 +135,7 @@ No-go if:
 
 Update this threat model when:
 
-- A new addon reads private data.
+- A new capability reads private data.
 - A new public output type is added.
 - A new worker endpoint is added.
 - A new LLM backend or egress path is added.

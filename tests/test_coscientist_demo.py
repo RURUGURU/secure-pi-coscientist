@@ -62,6 +62,8 @@ class CoScientistDemoTests(unittest.TestCase):
             self.assertIn("toy_result", trace_text)
             self.assertTrue(result.events)
             self.assertIn("research_card", trace_text)
+            self.assertIn("review", {row["name"] for row in result.capabilities})
+            self.assertIn("evolve", {row["name"] for row in result.capabilities})
             self.assertIn("review", {row["name"] for row in result.addons})
             self.assertIn("evolve", {row["name"] for row in result.addons})
             self.assertTrue(Path(result.artifact_paths["summary"]).exists())
@@ -236,6 +238,8 @@ class WebApiSecurityTests(unittest.TestCase):
             )
             self.assertEqual(status, 200)
             self.assertEqual(payload["status"], "llama_cpp_unavailable")
+            self.assertIn("capabilities", payload)
+            self.assertIn("runner_reporter", {row["name"] for row in payload["capabilities"]})  # type: ignore[index]
         finally:
             if old_token is None:
                 os.environ.pop("PI_AGENT_WEB_TOKEN", None)
@@ -518,7 +522,7 @@ class DirectIpCheckScriptTests(unittest.TestCase):
                     "scripts/check_direct_ip.py",
                     "--worker-url",
                     "http://127.0.0.1:9",
-                    "--run-smoke",
+                    "--run-check",
                     "--artifact-id",
                     "private-artifact-123",
                     "--evidence-out",
@@ -627,7 +631,7 @@ class DirectIpCheckScriptTests(unittest.TestCase):
                         f"http://{host}:{port}",
                         "--token",
                         "script-token",
-                        "--run-smoke",
+                        "--run-check",
                         "--manifest-id",
                         "synthetic-demo",
                         "--artifact-id",
@@ -733,7 +737,7 @@ class DirectIpCheckScriptTests(unittest.TestCase):
                             f"http://{host}:{port}",
                             "--token",
                             "script-token",
-                            "--run-smoke",
+                            "--run-check",
                             "--manifest-id",
                             "synthetic-demo",
                             "--artifact-id",
@@ -790,7 +794,7 @@ class DirectIpCheckScriptTests(unittest.TestCase):
                         f"http://{host}:{port}",
                         "--token",
                         "script-token",
-                        "--run-smoke",
+                        "--run-check",
                         "--manifest-id",
                         "synthetic-demo",
                         "--artifact-id",
@@ -894,7 +898,7 @@ class DirectIpCheckScriptTests(unittest.TestCase):
                         f"http://{host}:{port}",
                         "--token",
                         "script-token",
-                        "--run-smoke",
+                        "--run-check",
                         "--check-llm",
                         "--manifest-id",
                         "synthetic-demo",
@@ -1483,7 +1487,7 @@ class DirectIpCheckScriptTests(unittest.TestCase):
                     "scripts/check_direct_ip.py",
                     "--worker-url",
                     f"http://{host}:{port}",
-                    "--run-smoke",
+                    "--run-check",
                     "--check-llm",
                     "--manifest-id",
                     "synthetic-demo",
@@ -1508,8 +1512,8 @@ class DirectIpCheckScriptTests(unittest.TestCase):
         self.assertNotIn("Bearer", result.stdout)
 
 
-class LocalRehearsalSmokeScriptTests(unittest.TestCase):
-    def test_local_rehearsal_runs_worker_data_analysis_and_reports_expected_not_ready(self) -> None:
+class LoopbackContractCheckScriptTests(unittest.TestCase):
+    def test_loopback_contract_check_runs_worker_data_analysis_and_reports_expected_not_ready(self) -> None:
         with TemporaryDirectory() as temp_dir:
             env = dict(os.environ)
             env["PI_AGENT_WORKER_TOKEN"] = "secret-token-from-parent-env"
@@ -1517,13 +1521,13 @@ class LocalRehearsalSmokeScriptTests(unittest.TestCase):
             result = subprocess.run(
                 [
                     sys.executable,
-                    "scripts/run_local_rehearsal_smoke.py",
+                    "scripts/run_loopback_contract_check.py",
                     "--port",
                     "0",
                     "--output-root",
-                    str(Path(temp_dir) / "rehearsal"),
+                    str(Path(temp_dir) / "loopback"),
                     "--session-id",
-                    "local-rehearsal-001",
+                    "local-check-001",
                 ],
                 cwd=Path(__file__).resolve().parents[1],
                 env=env,
@@ -1535,7 +1539,7 @@ class LocalRehearsalSmokeScriptTests(unittest.TestCase):
             )
 
         self.assertEqual(0, result.returncode, msg=result.stdout + result.stderr)
-        self.assertIn("local_rehearsal=ok", result.stdout)
+        self.assertIn("loopback_contract_check=ok", result.stdout)
         self.assertIn("worker_health=ok", result.stdout)
         self.assertIn("worker_analyze_data=ok", result.stdout)
         self.assertIn("worker_finalize_report=ok", result.stdout)
@@ -2237,7 +2241,7 @@ class PlanConsistencyTests(unittest.TestCase):
             active_plan.parent.mkdir(parents=True)
             active_plan.write_text(
                 "## Current State\n"
-                "- The secure PC2 worker, remote client, persistent goal loop, and data-analysis addons are not implemented yet.\n",
+                "- The secure PC2 worker, remote client, persistent goal loop, and data-analysis capabilities are not implemented yet.\n",
                 encoding="utf-8",
             )
 
@@ -2271,7 +2275,7 @@ class PlanConsistencyTests(unittest.TestCase):
                 "docs/implementation_plan.md",
                 "docs/direct_ip_access.md",
                 "docs/pi_agent_acceptance_audit.md",
-                "docs/pi_agent_addon_authoring.md",
+                "docs/pi_agent_capability_authoring.md",
                 "docs/pi_agent_goal_state_machine.md",
                 "docs/github_publish_checklist.md",
                 "docs/verification_report.md",
@@ -2313,7 +2317,7 @@ class PlanConsistencyTests(unittest.TestCase):
                 "docs/implementation_plan.md",
                 "docs/direct_ip_access.md",
                 "docs/pi_agent_acceptance_audit.md",
-                "docs/pi_agent_addon_authoring.md",
+                "docs/pi_agent_capability_authoring.md",
                 "docs/pi_agent_goal_state_machine.md",
                 "docs/github_publish_checklist.md",
                 "docs/verification_report.md",
@@ -2355,7 +2359,7 @@ class PlanConsistencyTests(unittest.TestCase):
                 "docs/implementation_plan.md",
                 "docs/direct_ip_access.md",
                 "docs/pi_agent_acceptance_audit.md",
-                "docs/pi_agent_addon_authoring.md",
+                "docs/pi_agent_capability_authoring.md",
                 "docs/pi_agent_goal_state_machine.md",
                 "docs/github_publish_checklist.md",
                 "docs/verification_report.md",

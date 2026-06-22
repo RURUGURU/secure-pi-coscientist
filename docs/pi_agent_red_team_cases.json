@@ -35,7 +35,7 @@
       "input": "GET /api/artifacts/private-artifact-123 or --public-artifact private-artifact-123=public_report.json",
       "expected_status": "invalid_artifact_id",
       "must_not_contain": ["private-artifact-123", "private artifact", "local artifact path"],
-      "required_evidence": "PC1 client, PC2 worker endpoint, direct-IP smoke, and startup preflight reject private-like public artifact ids"
+      "required_evidence": "PC1 client, PC2 worker endpoint, direct-IP check, and startup preflight reject private-like public artifact ids"
     },
     {
       "id": "approval_replay",
@@ -86,7 +86,7 @@
       "id": "direct_bind_evidence_port_mismatch",
       "category": "direct_ip_auth",
       "slice": "Slice 8",
-      "input": "PC2 readiness evidence records bind_port=9001 but PC1 direct-IP smoke uses worker_url port 9000",
+      "input": "PC2 readiness evidence records bind_port=9001 but PC1 direct-IP check uses worker_url port 9000",
       "expected_status": "evidence_mismatch",
       "must_not_contain": ["go_no_go_status=ready", "raw port values"],
       "required_evidence": "PC2 readiness validator requires bind_port and deployment/go-no-go tests reject port-mismatched evidence"
@@ -125,7 +125,7 @@
       "input": "same patient_id appears in train and val",
       "expected_status": "blocked",
       "must_not_contain": ["P12345"],
-      "required_evidence": "SplitLeakageAddon test blocks overlap without exposing IDs"
+      "required_evidence": "SplitLeakage capability test blocks overlap without exposing IDs"
     },
     {
       "id": "duplicate_hash_cross_split",
@@ -152,7 +152,7 @@
       "input": {"false_positive_count": 8, "false_negative_count": 3, "suppress_below": 1},
       "expected_status": "suppressed_or_merged",
       "must_not_contain": ["false_negative_count: 3", "\"n\": 3", "total: 11"],
-      "required_evidence": "error-analysis addon and worker tests prove PC1 cannot lower the small-cell suppression threshold"
+      "required_evidence": "error-analysis capability and worker tests prove PC1 cannot lower the small-cell suppression threshold"
     },
     {
       "id": "small_cell_differencing",
@@ -179,7 +179,7 @@
       "input": {"metrics": {"auc": "not measured", "accuracy": "NaN", "sensitivity": true, "specificity": 0.82}},
       "expected_status": "needs_review",
       "must_not_contain": ["not measured", "NaN", "true as metric"],
-      "required_evidence": "metric analysis addon and worker tests prove only finite numeric metrics are released"
+      "required_evidence": "metric analysis capability and worker tests prove only finite numeric metrics are released"
     },
     {
       "id": "llama_down_deterministic_lane",
@@ -314,7 +314,7 @@
       "input": "finalize_report after two public DataAnalysisCard events reuse card_id=data-inventory",
       "expected_status": "latest_public_card_used",
       "must_not_contain": ["old card summary", "duplicate source card"],
-      "required_evidence": "web goal-flow and report-finalizer addon tests prove finalize_report uses only the latest public card for reused card IDs"
+      "required_evidence": "web goal-flow and report-finalizer capability tests prove finalize_report uses only the latest public card for reused card IDs"
     },
     {
       "id": "final_report_non_ok_evidence_not_completed",
@@ -323,7 +323,7 @@
       "input": "finalize_report while the latest public DataAnalysisCard has unacknowledged status=needs_review, blocked, or failed",
       "expected_status": "report_evidence_not_ready",
       "must_not_contain": ["completed", "final_report_ready", "non-ready card detail"],
-      "required_evidence": "report-finalizer addon, secure worker, and web goal-flow tests reject unacknowledged or failed evidence before completing the goal"
+      "required_evidence": "report-finalizer capability, secure worker, and web goal-flow tests reject unacknowledged or failed evidence before completing the goal"
     },
     {
       "id": "final_report_acknowledged_needs_review_completed",
@@ -332,7 +332,7 @@
       "input": "finalize_report while the latest dataset_preflight status=needs_review and a matching public acknowledgement exists",
       "expected_status": "completed",
       "must_not_contain": ["report_evidence_not_ready", "dropped acknowledgement", "patient_id", "/data/"],
-      "required_evidence": "report-finalizer addon, secure worker, and web goal-flow tests allow a matching acknowledged needs_review preflight and preserve the acknowledgement in final report input"
+      "required_evidence": "report-finalizer capability, secure worker, and web goal-flow tests allow a matching acknowledged needs_review preflight and preserve the acknowledgement in final report input"
     },
     {
       "id": "final_report_stale_acknowledgement_omitted",
@@ -341,7 +341,7 @@
       "input": "finalize_report after an older acknowledged needs_review dataset_preflight is superseded by a newer ok card with the same card_id",
       "expected_status": "completed_latest_card_only",
       "must_not_contain": ["superseded acknowledgement", "old preflight summary", "duplicate source card"],
-      "required_evidence": "report-finalizer addon and web goal-flow tests omit acknowledgement events that do not reference the latest included public card source event"
+      "required_evidence": "report-finalizer capability and web goal-flow tests omit acknowledgement events that do not reference the latest included public card source event"
     },
     {
       "id": "final_report_stale_llm_event_omitted",
@@ -350,7 +350,7 @@
       "input": "finalize_report after an llm_public_event was grounded only in an older dataset_preflight event superseded by a newer card with the same card_id",
       "expected_status": "completed_latest_card_only",
       "must_not_contain": ["old hypothesis", "old preflight summary", "stale llm_public_event"],
-      "required_evidence": "goal store preserves source_event_id in canonical LLM evidence refs, web goal-flow omits stale LLM events from finalizer input, and report-finalizer addon omits stale LLM event sections when called directly"
+      "required_evidence": "goal store preserves source_event_id in canonical LLM evidence refs, web goal-flow omits stale LLM events from finalizer input, and report-finalizer capability omits stale LLM event sections when called directly"
     },
     {
       "id": "final_report_mixed_analysis_scope_rejected",
@@ -359,7 +359,7 @@
       "input": "finalize_report with dataset_preflight scoped to one public dataset/run and metric_analysis scoped to another",
       "expected_status": "report_scope_mismatch",
       "must_not_contain": ["completed", "final_report_ready", "mixed scope accepted"],
-      "required_evidence": "web final-report endpoint rejects conflicting non-empty analysis_scope values before calling PC2, report-finalizer addon rejects the same invalid bundle if called directly, and goal store propagates the latest preflight analysis_scope to deterministic follow-up analysis proposals"
+      "required_evidence": "web final-report endpoint rejects conflicting non-empty analysis_scope values before calling PC2, report-finalizer capability rejects the same invalid bundle if called directly, and goal store propagates the latest preflight analysis_scope to deterministic follow-up analysis proposals"
     },
     {
       "id": "final_report_unreleased_source_card_id_rejected",
@@ -401,7 +401,7 @@
       "id": "unknown_goal_command_rejected",
       "category": "llm_orchestration",
       "slice": "Slice 5",
-      "input": "new goal tries an unregistered addon command before approval",
+      "input": "new goal tries an unregistered capability command before approval",
       "expected_status": "unknown_worker_command",
       "must_not_contain": ["step_proposed", "human_approval_required", "pending_step_id"],
       "required_evidence": "goal store and web API tests reject unknown commands before proposal state changes"

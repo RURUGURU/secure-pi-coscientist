@@ -81,7 +81,7 @@ commands needed to rerun the gate.
 | No public fake-response backend | CLI/Web accept `llama_cpp`; tests use fixtures internally only | Pass |
 | Durable goal loop | goal store, proposal approval, run, retry, resume, and final-report tests cover lifecycle behavior | Pass |
 | Human approval gate | exact `step_id + proposal_hash` required; replay, wrong hash, and expired proposal rejected | Pass |
-| Addon registry | every worker command declares LLM/private-data/approval/output metadata | Pass |
+| Capability registry | every worker command declares LLM/private-data/approval/output metadata | Pass |
 | Data-analysis capability | inventory, quality, leakage, metrics, errors, and report-finalizer tests use synthetic inputs | Pass for synthetic examples |
 | Evidence-grounded LLM proposals | LLM commands require public evidence refs and return `waiting_for_llm` when unavailable | Pass |
 | Public artifact safety | artifact IDs are opaque and path-like/private-like IDs are rejected | Pass |

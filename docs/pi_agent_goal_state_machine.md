@@ -81,7 +81,7 @@ Rules:
 - `approved_step_id` can point to only one unconsumed approval.
 - `blocked_reason` must be public-safe.
 - A newly created goal cannot propose LLM or experiment steps before PC2 returns a public `DataAnalysisCard` from `analyze_data`.
-- Goal proposals must use a registered worker `CommandSpec`; unknown addon/command names are rejected before creating `StepProposal` state.
+- Goal proposals must use a registered worker `CommandSpec`; unknown capability/command names are rejected before creating `StepProposal` state.
 - Lifecycle commands such as `run_approved_step` and `finalize_report` must use their dedicated endpoints, not generic `/messages` proposals.
 - The current minimal implementation enforces the first-step rule at `GoalStore.propose_step`; future orchestrators must not bypass that store policy.
 - A `blocked` goal cannot accept new `/messages` or create new `StepProposal` objects until `POST /api/goals/<goal_id>/resume` succeeds.
@@ -159,7 +159,7 @@ sequenceDiagram
 | worker step or public card returns failed status | `running` | `blocked` | `worker_step_failed` |
 | proposal hash mismatch | `waiting_approval` | no phase change | `proposal_hash_mismatch` |
 | consumed proposal replay | `waiting_approval` or `running` | no phase change | `proposal_already_consumed` |
-| unknown addon/worker command | any proposal request | no phase change | `unknown_worker_command` response only |
+| unknown capability/worker command | any proposal request | no phase change | `unknown_worker_command` response only |
 | lifecycle command submitted as generic proposal | any proposal request | no phase change | `command_not_proposable` response only |
 | release validation failure | any PC2 outbound response | `blocked` or command failure | `release_validation_failed` |
 | new message while blocked | `blocked` | no phase change | `goal_blocked` response only |
@@ -227,7 +227,7 @@ The state machine is not implemented until these tests pass:
 
 - Creating a goal starts in `created`.
 - A plain natural-language `/messages` request without command fields creates the first `analyze_data` proposal for the configured synthetic dataset and still requires human approval.
-- Unknown worker/addon commands are rejected before `step_proposed`, `human_approval_required`, or `pending_step_id` are written.
+- Unknown worker/capability commands are rejected before `step_proposed`, `human_approval_required`, or `pending_step_id` are written.
 - Lifecycle commands such as `run_approved_step` and `finalize_report` are rejected from generic `/messages` proposals before state mutation.
 - First proposed step must be `analyze_data`; `propose_hypothesis` before data preflight returns `data_preflight_required`.
 - Deterministic analysis releases a public `DataAnalysisCard` before LLM or experiment proposals.

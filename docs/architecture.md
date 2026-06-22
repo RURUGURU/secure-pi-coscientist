@@ -30,9 +30,9 @@ flowchart TD
   subgraph PrivatePC2["PC2 Private Boundary"]
     Worker --> Auth["Token Auth + PC1 Allowlist"]
     Auth --> Registry["Worker Command Registry"]
-    Registry --> DataAddons["PI Agent Addons"]
+    Registry --> DataCapabilities["PI Agent Capabilities"]
     Registry --> LLMCommands["LLM Commands"]
-    DataAddons --> Release["Public Release Validator"]
+    DataCapabilities --> Release["Public Release Validator"]
     LLMCommands --> LocalLLM["llama.cpp loopback"]
     LocalLLM --> Release
     Release --> PublicOutputs["Public Cards / Events / Reports"]
@@ -118,9 +118,9 @@ The registry declares each command's security properties:
 
 Unknown commands are rejected before dispatch.
 
-### PI Agent Addons
+### PI Agent Capabilities
 
-The deterministic addon lane runs without LLM:
+The deterministic capability lane runs without LLM:
 
 - inventory,
 - required-field checks,
@@ -221,7 +221,7 @@ metric spans before expanding the public evidence schema.
 The default package contains synthetic examples and the secure harness. Site
 integrations can attach fundus-image training jobs, institution-specific
 registries, long-term storage, access policy, and stronger transport security
-through PC2 addons and deployment configuration.
+through PC2 capabilities and deployment configuration.
 
 This repository does not claim SOTA or clinical performance by itself.
 
@@ -230,10 +230,10 @@ This repository does not claim SOTA or clinical performance by itself.
 Add new capability by adding:
 
 1. a command spec in `src/pi_agent/worker/commands.py`,
-2. a PC2 addon or worker implementation,
+2. a PC2 capability or worker implementation,
 3. a public output contract,
 4. release-validator tests,
 5. goal/Web UI proposal handling if the command is operator-triggered,
 6. runbook and acceptance-audit updates.
 
-See `docs/pi_agent_addon_authoring.md` for the detailed addon contract.
+See `docs/pi_agent_capability_authoring.md` for the detailed capability contract.

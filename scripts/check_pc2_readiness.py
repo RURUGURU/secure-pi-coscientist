@@ -69,7 +69,7 @@ def main() -> int:
     parser.add_argument("--require-llm", action="store_true", help="Fail unless local llama.cpp is reachable.")
     parser.add_argument("--llama-base-url", default=os.environ.get("LLAMA_CPP_BASE_URL", "http://127.0.0.1:8080"))
     parser.add_argument("--llama-model", default=os.environ.get("LLAMA_CPP_MODEL", "qwen3.5-4b"))
-    parser.add_argument("--session-id", default=os.environ.get("PI_AGENT_SESSION_ID", ""), help="Public demo session id recorded in evidence only.")
+    parser.add_argument("--session-id", default=os.environ.get("PI_AGENT_SESSION_ID", ""), help="Public run session id recorded in evidence only.")
     parser.add_argument("--evidence-out", help="Write a public PC2 readiness evidence JSON file.")
     args = parser.parse_args()
 

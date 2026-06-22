@@ -145,7 +145,7 @@ Keep no license for private use if reuse rights are not decided. Choose MIT, Apa
 - Local llama.cpp-backed co-scientist CLI and web UI.
 - Loopback contract check plus PC1/PC2 direct-IP secure worker path.
 - Durable goal loop with approval, retry, resume, and final report.
-- Deterministic PC2-local data analysis addons.
+- Deterministic PC2-local data analysis capabilities.
 - Public release validator and red-team coverage.
 - Synthetic examples only; no patient data included.
 ```

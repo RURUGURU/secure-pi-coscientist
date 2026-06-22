@@ -22,10 +22,10 @@ def run_coscientist_demo(
     *,
     backend: LLMBackend | None = None,
 ) -> CoScientistRunResult:
-    """Run the PI-orchestrated local co-scientist demo.
+    """Run the PI-orchestrated local co-scientist workflow.
 
     The PI orchestrator owns ordering only. LLM generation, Sentinel guardrail,
-    review/evolution, and run/report finalization are delegated to addons.
+    review/evolution, and run/report finalization are delegated to capabilities.
     """
 
     backend = backend or resolve_backend(backend_name)

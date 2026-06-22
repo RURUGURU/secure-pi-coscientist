@@ -31,7 +31,7 @@ def finalize_artifacts(
     context.add_artifact("trace", context.trace_path)
     context.add_artifact(
         "report_html",
-        write_report_html(context.run_dir, f"PI Agent Co-Scientist Demo - {context.case}", report, events),
+        write_report_html(context.run_dir, f"PI Agent Co-Scientist Run - {context.case}", report, events),
     )
     context.add_artifact("summary", context.run_dir / "summary.json")
     public_paths = public_artifact_paths(context)
@@ -41,6 +41,7 @@ def finalize_artifacts(
         "status": status,
         "backend": context.backend_name,
         "blocked_terms": blocked_terms or [],
+        "capabilities": context.capability_statuses,
         "addons": context.addon_statuses,
         "artifact_paths": context.artifact_paths,
         "artifact_paths_public": public_paths,
@@ -58,5 +59,6 @@ def finalize_artifacts(
         artifact_paths_public=public_paths,
         events=events,
         blocked_terms=blocked_terms or [],
+        capabilities=list(context.capability_statuses),
         addons=list(context.addon_statuses),
     )

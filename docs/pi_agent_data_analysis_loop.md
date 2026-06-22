@@ -19,7 +19,7 @@ Every research goal starts with `analyze_data`.
 PC1 create goal
 -> propose analyze_data {"manifest_id": "synthetic-demo"}
 -> human approve
--> PC2 DatasetPreflightAddon
+-> PC2 dataset-preflight capability
 -> PC2 release validator
 -> PC1 records DataAnalysisCard
 ```
@@ -29,6 +29,9 @@ PC1 create goal
 - `DataInventoryAddon`: aggregate row, split, and label counts.
 - `DataQualityAddon`: missing required-field counts.
 - `SplitLeakageAddon`: patient-overlap and duplicate-hash split leakage checks.
+
+The class names retain the historical `Addon` suffix, but the public concept is
+PI Agent capability.
 
 The returned `DataAnalysisCard` is the evidence boundary for the rest of the loop.
 

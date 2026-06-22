@@ -16,16 +16,27 @@ class RunContext:
     trace_path: Path
     status: str = "running"
     artifact_paths: dict[str, str] = field(default_factory=dict)
-    addon_statuses: list[dict[str, str]] = field(default_factory=list)
+    capability_statuses: list[dict[str, str]] = field(default_factory=list)
 
     def add_artifact(self, name: str, path: str | Path) -> None:
         self.artifact_paths[name] = str(path)
 
-    def add_addon_status(self, name: str, status: str, stage: str = "") -> None:
+    @property
+    def addon_statuses(self) -> list[dict[str, str]]:
+        """Legacy alias for callers that still read addon status rows."""
+
+        return self.capability_statuses
+
+    def add_capability_status(self, name: str, status: str, stage: str = "") -> None:
         entry = {"name": name, "status": status}
         if stage:
             entry["stage"] = stage
-        self.addon_statuses.append(entry)
+        self.capability_statuses.append(entry)
+
+    def add_addon_status(self, name: str, status: str, stage: str = "") -> None:
+        """Legacy alias; new code should call add_capability_status."""
+
+        self.add_capability_status(name, status, stage)
 
 
 def create_run_context(

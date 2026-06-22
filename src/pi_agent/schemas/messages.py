@@ -48,10 +48,10 @@ class AgentMessage:
 
 @dataclass(frozen=True)
 class ResearchCard:
-    """Structured card that wraps LLM text before another addon consumes it.
+    """Structured card that wraps LLM text before another capability consumes it.
 
     The LLM is allowed to produce free text, but the harness owns this card
-    shape so downstream addons can trace objective, hypothesis, safety, and
+    shape so downstream capabilities can trace objective, hypothesis, safety, and
     next-action context without parsing arbitrary prose.
     """
 
@@ -114,4 +114,5 @@ class CoScientistRunResult:
     artifact_paths_public: dict[str, str] = field(default_factory=dict)
     events: list[dict[str, Any]] = field(default_factory=list)
     blocked_terms: list[str] = field(default_factory=list)
+    capabilities: list[dict[str, str]] = field(default_factory=list)
     addons: list[dict[str, str]] = field(default_factory=list)

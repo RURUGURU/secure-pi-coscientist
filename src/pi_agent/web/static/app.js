@@ -5,7 +5,7 @@ const runButton = document.getElementById("runButton");
 const reportEl = document.getElementById("report");
 const artifactsEl = document.getElementById("artifacts");
 const timelineEl = document.getElementById("timeline");
-const addonsEl = document.getElementById("addons");
+const capabilitiesEl = document.getElementById("capabilities");
 const goalTitleInput = document.getElementById("goalTitleInput");
 const goalObjectiveInput = document.getElementById("goalObjectiveInput");
 const goalMessageInput = document.getElementById("goalMessageInput");
@@ -107,13 +107,13 @@ function appendGoalEvents(events) {
   }
 }
 
-function renderAddons(addons) {
-  const rows = addons || [];
+function renderCapabilities(capabilities) {
+  const rows = capabilities || [];
   if (rows.length === 0) {
-    addonsEl.textContent = "No addon status.";
+    capabilitiesEl.textContent = "No capability status.";
     return;
   }
-  addonsEl.innerHTML = rows
+  capabilitiesEl.innerHTML = rows
     .map((row) => {
       const stage = row.stage ? `<span>${escapeHtml(row.stage)}</span>` : "<span>-</span>";
       return `<div><strong>${escapeHtml(row.name)}</strong>${stage}<code>${escapeHtml(row.status)}</code></div>`;
@@ -160,10 +160,10 @@ function parseEvidenceRefs() {
 async function runDemo() {
   runButton.disabled = true;
   runButton.textContent = "Running...";
-  reportEl.textContent = "Running demo...";
+  reportEl.textContent = "Running...";
   timelineEl.innerHTML = "";
   artifactsEl.textContent = "Waiting for artifacts...";
-  addonsEl.textContent = "Waiting for addon status...";
+  capabilitiesEl.textContent = "Waiting for capability status...";
 
   try {
     const res = await fetch("/api/run", {
@@ -180,15 +180,15 @@ async function runDemo() {
     }
     reportEl.textContent = payload.report;
     renderArtifacts(payload.artifact_paths);
-    renderAddons(payload.addons);
+    renderCapabilities(payload.capabilities || payload.addons);
     renderTimeline(payload.events);
   } catch (err) {
     reportEl.textContent = `error=${err.message}`;
     artifactsEl.textContent = "No artifacts.";
-    addonsEl.textContent = "No addon status.";
+    capabilitiesEl.textContent = "No capability status.";
   } finally {
     runButton.disabled = false;
-    runButton.textContent = "Run Demo";
+    runButton.textContent = "Run";
   }
 }
 

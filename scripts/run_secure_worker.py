@@ -69,7 +69,7 @@ def _validate_public_artifacts(public_artifacts: dict[str, str]) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run the PC2 PI Agent secure worker.")
-    parser.add_argument("--host", default="127.0.0.1", help="Bind IP. Use the selected PC2 private IP for direct-IP demos.")
+    parser.add_argument("--host", default="127.0.0.1", help="Bind IP. Use the selected PC2 private IP for direct-IP runs.")
     parser.add_argument("--port", type=int, default=9000)
     parser.add_argument("--token", default=os.environ.get("PI_AGENT_WORKER_TOKEN"))
     parser.add_argument(

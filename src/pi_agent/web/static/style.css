@@ -200,14 +200,14 @@ pre {
   gap: 10px;
 }
 
-.addon-grid {
+.capability-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 10px;
   margin-bottom: 18px;
 }
 
-.addon-grid div {
+.capability-grid div {
   display: grid;
   grid-template-columns: 1fr auto;
   gap: 4px 8px;
@@ -218,16 +218,16 @@ pre {
   background: #f6f8fa;
 }
 
-.addon-grid strong {
+.capability-grid strong {
   font-size: 14px;
 }
 
-.addon-grid span {
+.capability-grid span {
   color: var(--muted);
   font-size: 12px;
 }
 
-.addon-grid code {
+.capability-grid code {
   grid-column: 1 / -1;
 }
 

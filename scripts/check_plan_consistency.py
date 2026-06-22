@@ -27,6 +27,7 @@ REQUIRED_FILES = [
     "docs/github_publish_checklist.md",
     "docs/verification_report.md",
     "docs/pi_agent_acceptance_audit.md",
+    "docs/pi_agent_capability_authoring.md",
     "docs/pi_agent_addon_authoring.md",
     "docs/pi_agent_goal_state_machine.md",
     "docs/pi_agent_threat_model.md",
@@ -46,7 +47,7 @@ README_REQUIRED_LINKS = [
     "docs/examples.ko.md",
     "docs/two_machine_setup.ko.md",
     "docs/coscientist_comparison.ko.md",
-    "docs/pi_agent_addon_authoring.md",
+    "docs/pi_agent_capability_authoring.md",
 ]
 
 FORBIDDEN_ACTIVE_PATTERNS = [
@@ -72,6 +73,9 @@ FORBIDDEN_ACTIVE_PATTERNS = [
     (re.compile(r"local\s+LLM\s+smoke", re.IGNORECASE), "use local LLM execution check in user-facing docs"),
     (re.compile(r"synthetic\s+research\s+demo", re.IGNORECASE), "describe shipped synthetic examples plus the secure harness"),
     (re.compile(r"one-machine\s+rehearsal", re.IGNORECASE), "use loopback contract check for compatibility-only local checks"),
+    (re.compile(r"PI\s+Agent\s+addon", re.IGNORECASE), "use PI Agent capability terminology in active docs"),
+    (re.compile(r"addon\s+작성법", re.IGNORECASE), "use PI Agent capability authoring terminology in active docs"),
+    (re.compile(r"Addon\s+Status", re.IGNORECASE), "use PI Agent Capability Status in the UI"),
 ]
 
 REMOVED_NON_DIRECT_IP_PATHS = [
@@ -168,7 +172,7 @@ def _check_forbidden_active_patterns(errors: list[str]) -> None:
         "docs/implementation_plan.md",
         "docs/direct_ip_access.md",
         "docs/pi_agent_acceptance_audit.md",
-        "docs/pi_agent_addon_authoring.md",
+        "docs/pi_agent_capability_authoring.md",
         "docs/pi_agent_goal_state_machine.md",
         "docs/github_publish_checklist.md",
         "docs/verification_report.md",

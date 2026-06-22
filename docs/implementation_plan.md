@@ -23,7 +23,7 @@ In scope:
 - synthetic examples,
 - optional direct numeric-IP PC1/PC2 worker access,
 - loopback worker/client/report contract check,
-- PI Agent addon execution model,
+- PI Agent capability execution model,
 - durable goal state,
 - public release validation,
 - public harness evidence envelope,

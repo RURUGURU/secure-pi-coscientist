@@ -75,20 +75,20 @@ def _artifact_paths() -> tuple[Path, Path, Path]:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run a loopback PI Agent worker/client/report contract check.")
     parser.add_argument("--port", type=int, default=0, help="Loopback worker port. Use 0 to auto-select a free port.")
-    parser.add_argument("--output-root", default="runs/local_rehearsal", help="Directory for public loopback contract-check evidence JSON files.")
+    parser.add_argument("--output-root", default="runs/loopback_contract_check", help="Directory for public loopback contract-check evidence JSON files.")
     parser.add_argument("--session-id", default="local-check-001", help="Public loopback contract-check session id.")
     parser.add_argument("--timeout", type=float, default=10.0)
     args = parser.parse_args()
 
     if not (0 <= args.port <= 65535):
-        print("local_rehearsal=failed")
+        print("loopback_contract_check=failed")
         print("error=invalid_port")
         return 2
 
     manifest, metrics, public_artifact = _artifact_paths()
     for path in (manifest, metrics, public_artifact):
         if not path.exists():
-            print("local_rehearsal=failed")
+            print("loopback_contract_check=failed")
             print("error=missing_example_artifact")
             return 2
 
@@ -100,7 +100,7 @@ def main() -> int:
     worker_url = f"http://127.0.0.1:{port}"
     env = _public_env()
 
-    print("local_rehearsal=started")
+    print("loopback_contract_check=started")
     worker = subprocess.Popen(
         [
             sys.executable,
@@ -126,7 +126,7 @@ def main() -> int:
     )
     try:
         if not _wait_for_worker(worker_url, args.timeout):
-            print("local_rehearsal=failed")
+            print("loopback_contract_check=failed")
             print("error=worker_start_timeout")
             return 3
 
@@ -155,7 +155,7 @@ def main() -> int:
         )
         _print_checked_stdout(readiness)
         if readiness.returncode != 0:
-            print("local_rehearsal=failed")
+            print("loopback_contract_check=failed")
             print("error=pc2_readiness_failed")
             return readiness.returncode
 
@@ -179,7 +179,7 @@ def main() -> int:
         )
         _print_checked_stdout(direct)
         if direct.returncode != 0:
-            print("local_rehearsal=failed")
+            print("loopback_contract_check=failed")
             print("error=direct_ip_check_failed")
             return direct.returncode
 
@@ -195,7 +195,7 @@ def main() -> int:
         )
         _print_checked_stdout(go_no_go)
         if go_no_go.returncode == 0:
-            print("local_rehearsal=failed")
+            print("loopback_contract_check=failed")
             print("error=unexpected_real_deployment_ready")
             return 6
 
@@ -203,7 +203,7 @@ def main() -> int:
         print("direct_ip_evidence=direct_ip_evidence.json")
         print("go_no_go_status=expected_not_ready")
         print("next_step=run_on_real_pc2_private_ip")
-        print("local_rehearsal=ok")
+        print("loopback_contract_check=ok")
         return 0
     finally:
         worker.terminate()

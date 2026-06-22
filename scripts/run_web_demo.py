@@ -6,7 +6,7 @@ from pi_agent.web.server import run_server
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Run the local PI Agent co-scientist web demo.")
+    parser = argparse.ArgumentParser(description="Run the local PI Agent co-scientist web UI.")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--output-root", default="runs/coscientist_demo")

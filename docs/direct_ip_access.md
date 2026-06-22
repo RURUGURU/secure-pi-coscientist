@@ -83,7 +83,7 @@ PYTHONPATH=src python3 scripts/run_loopback_contract_check.py \
 Expected output includes:
 
 ```text
-local_rehearsal=ok
+loopback_contract_check=ok
 worker_health=ok
 worker_analyze_data=ok
 worker_finalize_report=ok

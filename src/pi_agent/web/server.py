@@ -310,7 +310,7 @@ def make_handler(output_root: str | Path):
     goal_store = GoalStore(root / "goals")
 
     class CoScientistHandler(BaseHTTPRequestHandler):
-        server_version = "PICoScientistDemo/0.1"
+        server_version = "PICoScientist/0.1"
 
         def log_message(self, fmt: str, *args: Any) -> None:
             return
@@ -415,6 +415,7 @@ def make_handler(output_root: str | Path):
                     "artifact_paths_public": result.artifact_paths_public,
                     "backend": result.backend,
                     "blocked_terms": result.blocked_terms,
+                    "capabilities": result.capabilities,
                     "addons": result.addons,
                 },
                 HTTPStatus.OK,

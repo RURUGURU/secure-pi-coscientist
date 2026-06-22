@@ -192,7 +192,7 @@
           "ref": "tests/test_coscientist_demo.py::DirectIpCheckScriptTests::test_validate_direct_ip_evidence_rejects_missing_worker_identity_when_two_machine_required"
         }
       ],
-      "residual_risk": "The v1 direct-IP contract allows loopback for local smoke and RFC1918 private LAN IPs; DNS hostnames remain intentionally unsupported. Generated final evidence uses token-HMAC worker_identity, but real network/firewall reachability still needs a split-PC direct-IP smoke."
+      "residual_risk": "The v1 direct-IP contract allows loopback for loopback contract check and RFC1918 private LAN IPs; DNS hostnames remain intentionally unsupported. Generated final evidence uses token-HMAC worker_identity, but real network/firewall reachability still needs a split-PC direct-IP check."
     },
     {
       "case_id": "dns_proxy_residual_dependency",
@@ -267,7 +267,7 @@
           "ref": "tests/test_secure_worker.py::SecureWorkerTests::test_analyze_errors_runs_through_worker_with_small_cell_suppression"
         }
       ],
-      "residual_risk": "Suppression threshold is configurable only in the local addon path; production policy should pin it."
+      "residual_risk": "Suppression threshold is configurable only in the local capability path; production policy should pin it."
     },
     {
       "case_id": "small_cell_threshold_bypass",
@@ -346,7 +346,7 @@
           "ref": "tests/test_worker_llm_boundary.py::WorkerLLMBoundaryTests::test_llm_unavailable_returns_waiting_without_fallback_when_evidence_is_present"
         }
       ],
-      "residual_risk": "Full demo readiness still needs PC2 llama.cpp smoke evidence, not only deterministic commands."
+      "residual_risk": "Full local-LLM readiness still needs PC2 llama.cpp execution-check evidence, not only deterministic commands."
     },
     {
       "case_id": "deterministic_command_waiting_for_llm_protocol_error",

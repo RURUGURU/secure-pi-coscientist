@@ -38,7 +38,7 @@ Core rules:
 | Direct numeric-IP PC1/PC2 verification scripts | Implemented |
 | Loopback worker/client/report contract check | Implemented |
 | Local `llama.cpp` backend | Implemented |
-| PI Agent addon execution model | Implemented |
+| PI Agent capability execution model | Implemented |
 | Sentinel/public release validator | Implemented |
 | Evidence validator and go/no-go gate | Implemented |
 | Public harness evidence envelope | Implemented |
@@ -46,7 +46,7 @@ Core rules:
 
 Included examples use synthetic data. Site-specific integrations should attach
 real private registries, image training jobs, artifact storage, access policy,
-audit logging, and transport security through PC2 addons and deployment
+audit logging, and transport security through PC2 capabilities and deployment
 configuration.
 
 This repository does not make a SOTA or clinical performance claim. The goal is
@@ -74,7 +74,7 @@ flowchart LR
 
   subgraph PC2["PC2 Private Boundary"]
     Worker --> Commands["Command Registry"]
-    Commands --> Data["PI Agent Addons"]
+    Commands --> Data["PI Agent Capabilities"]
     Commands --> LLM["llama.cpp\n127.0.0.1:8080"]
     Data --> Release["Sentinel + Release Validator"]
     LLM --> Release
@@ -224,7 +224,7 @@ public `DataAnalysisCard`.
 
 - [architecture.md](architecture.md): system architecture
 - [direct_ip_access.md](direct_ip_access.md): PC1/PC2 runbook
-- [pi_agent_addon_authoring.md](pi_agent_addon_authoring.md): addon guide
+- [pi_agent_capability_authoring.md](pi_agent_capability_authoring.md): PI Agent capability guide
 - [pi_agent_goal_state_machine.md](pi_agent_goal_state_machine.md): goal state machine
 - [pi_agent_data_analysis_loop.md](pi_agent_data_analysis_loop.md): data-analysis loop
 - [pi_agent_threat_model.md](pi_agent_threat_model.md): threat model

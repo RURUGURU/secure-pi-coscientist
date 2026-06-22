@@ -38,18 +38,26 @@
 
 ## 무엇인가
 
-**Secure PI Co-Scientist**는 병원/연구실 내부망을 위한 co-scientist 스타일
-연구 자동화 시스템입니다.
+**Secure PI Co-Scientist**는 병원/연구실 내부망을 위한 local LLM 기반
+secure co-scientist 실행 하네스입니다.
 
-핵심은 모델 성능 경쟁이 아니라 **PI 역할**과 **secure worker 역할**을
-분리하고, 두 역할이 정해진 harness를 통해서만 소통하게 만드는 것입니다.
-연구자는 PC1에서 질문을 만들고 승인하며, PC2는 private data, local
-`llama.cpp`, Sentinel, PI Agent addon을 이용해 실행합니다. PC1으로 돌아오는
-것은 raw path나 row가 아니라 public card/event/report뿐입니다.
+연구자가 묻는 질문은 PI role에서 goal과 approval로 관리하고, private data와
+local `llama.cpp`는 secure worker role 안에서만 사용합니다. 두 역할은 한
+컴퓨터에서도 논리적으로 나눌 수 있고, 필요하면 숫자 IP로 연결된 두 장비에서
+같은 계약을 확인할 수 있습니다.
 
-한 줄로 말하면, 이 저장소는 **연구 질문 -> data preflight -> human
-approval -> local LLM/data analysis -> Sentinel 검증 -> public report**가
-하나의 안전한 루프로 이어지는지 보여줍니다.
+가장 중요한 약속은 단순합니다.
+
+```text
+PC1/PI role: 질문, goal session, 승인, 공개 report 검토
+PC2/secure worker role: private data, local LLM, Sentinel, data analysis 실행
+PC1으로 돌아오는 것: raw path/row/patient id가 아니라 public card/event/report
+```
+
+따라서 이 저장소는 “모델이 얼마나 좋은가”를 측정하는 프로젝트가 아니라,
+**연구 질문 -> data preflight -> human approval -> local LLM/data analysis
+-> Sentinel 검증 -> public report** 흐름이 실제 코드와 테스트로 분리되어
+동작하는지 확인하는 프로젝트입니다.
 
 ## 왜 필요한가
 
@@ -64,9 +72,9 @@ co-scientist 스타일 agent는 연구 질문을 여러 단계로 쪼개고, 가
 - LLM step은 data preflight가 만든 public evidence가 있을 때만 실행되게 만들 수 있는가?
 - 분석 결과와 LLM 출력이 PC1에 오기 전에 Sentinel/public release validator를 반드시 통과하게 만들 수 있는가?
 
-즉, local LLM 자체보다 **harness engineering**이 핵심입니다. 어떤 command가
-허용되는지, 어떤 evidence만 LLM prompt로 들어가는지, 어떤 output만 공개되는지
-코드와 테스트로 고정합니다.
+즉, local LLM 자체보다 **PI Agent harness engineering**이 핵심입니다. 어떤
+command가 허용되는지, 어떤 evidence만 LLM prompt로 들어가는지, 어떤 output만
+공개되는지 코드와 테스트로 고정합니다.
 
 ## 어떻게 동작하나
 
@@ -77,7 +85,7 @@ flowchart LR
 
   subgraph PC2["PC2 Private Runtime"]
     Worker --> Registry["Command Registry"]
-    Registry --> Data["PI Agent Addons"]
+    Registry --> Data["PI Agent Capabilities"]
     Registry --> LLM["Local llama.cpp<br/>loopback only"]
     Data --> Sentinel["Sentinel + Release Validator"]
     LLM --> Sentinel
@@ -123,10 +131,10 @@ PI role은 `manifest_id`, `artifact_id`, `evidence_ref` 같은 안전한 ID만
 | 할 일 | 실행되는 것 |
 | --- | --- |
 | Web UI | goal 생성, step proposal, human approval, public report review |
-| Secure worker | local LLM 호출, PI Agent addon 실행, Sentinel 검증 |
+| Secure worker | local LLM 호출, PI Agent capability 실행, Sentinel 검증 |
 | Direct-IP 실행 | PC1과 PC2를 숫자 IP로 연결해 같은 harness 경계 확인 |
 | CLI examples | `safe_demo`, `phi_leak`로 통과/차단 흐름 확인 |
-| PI Agent addon 작성 | 새 기능을 `CommandSpec` + addon + public release contract로 연결 |
+| PI Agent capability 작성 | 새 기능을 `CommandSpec` + capability + public release contract로 연결 |
 
 ## 빠른 시작
 
@@ -209,19 +217,22 @@ PYTHONPATH=src python3 scripts/run_web_demo.py --host 127.0.0.1 --port 8765
 
 ## 확장 방식
 
-새 기능은 PI Agent addon으로 붙입니다. 여기서 addon은 임시 plugin이 아니라
-PI Agent가 기능을 호출하는 기본 단위입니다.
+새 기능은 **PI Agent capability**로 붙입니다. capability는 PI Agent가 어디서든
+같은 방식으로 호출할 수 있는 기능 단위입니다. 예를 들어 data preflight,
+metric analysis, local LLM hypothesis proposal, report finalization을 모두
+capability로 연결할 수 있습니다.
 
 ```text
 CommandSpec
--> PI Agent addon / worker function
+-> PI Agent capability / worker function
 -> Sentinel + public release validator
 -> PublicCard / PublicEventEnvelope / PublicReportCard
 ```
 
-addon은 PC2에서 private data나 local LLM을 사용할 수 있지만, PC1으로는
+capability는 PC2에서 private data나 local LLM을 사용할 수 있지만, PC1으로는
 검증된 public output만 반환해야 합니다. 자세한 작성 규칙은
-[addon 작성법](docs/pi_agent_addon_authoring.md)에 있습니다.
+[PI Agent capability 작성법](docs/pi_agent_capability_authoring.md)에
+있습니다.
 
 ## 로컬 계약 검증
 
@@ -238,7 +249,7 @@ PYTHONPATH=src python3 scripts/run_loopback_contract_check.py --session-id local
 
 이 저장소에는 합성 예시와 안전한 기본 harness가 포함되어 있습니다. 실제
 환자 데이터, 안저영상 training, 병원 내부 registry, 장기 artifact storage,
-TLS/mTLS, 접근 정책, 감사 로그는 기관 환경에 맞게 PC2 addon과 운영 설정으로
+TLS/mTLS, 접근 정책, 감사 로그는 기관 환경에 맞게 PC2 capability와 운영 설정으로
 연결해야 합니다.
 
 이 시스템은 SOTA나 임상 성능을 주장하지 않습니다. 목표는 private data를 PC2에
@@ -261,7 +272,7 @@ TLS/mTLS, 접근 정책, 감사 로그는 기관 환경에 맞게 PC2 addon과 �
 | [docs/examples.ko.md](docs/examples.ko.md) | safe/blocked/data-analysis 예시 |
 | [docs/two_machine_setup.ko.md](docs/two_machine_setup.ko.md) | 장비 분리 실행이 필요할 때의 절차 |
 | [docs/coscientist_comparison.ko.md](docs/coscientist_comparison.ko.md) | 논문형 co-scientist와 이 프로젝트의 차이 |
-| [docs/pi_agent_addon_authoring.md](docs/pi_agent_addon_authoring.md) | addon 작성법 |
+| [docs/pi_agent_capability_authoring.md](docs/pi_agent_capability_authoring.md) | PI Agent capability 작성법 |
 
 architecture, threat model, audit, red-team 문서는 [docs/](docs/)에 함께
 정리되어 있습니다.
@@ -270,7 +281,7 @@ architecture, threat model, audit, red-team 문서는 [docs/](docs/)에 함께
 
 ```text
 src/pi_agent/
-  addons/       PI Agent data-analysis and report addons
+  addons/       legacy module path for PI Agent capabilities
   contracts/    public card/report validators
   goals/        durable goal store and approval logic
   llm/          llama.cpp backend
