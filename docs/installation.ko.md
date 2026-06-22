@@ -41,7 +41,7 @@ PYTHONPATH=src python3 scripts/check_plan_consistency.py
 
 현재 검증된 기준:
 
-현재 소스 검증 기준은 `271` tests, `OK`입니다. 실행 시간은 장비와 부하에 따라
+현재 소스 검증 기준은 `272` tests, `OK`입니다. 실행 시간은 장비와 부하에 따라
 달라질 수 있습니다.
 
 ## 4. llama.cpp 설치

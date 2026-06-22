@@ -66,7 +66,7 @@ contract**를 작게 검증하는 것입니다.
   대규모 후보 ranking 결과를 통합하지 않습니다.
 - real `llama.cpp` happy path는 로컬 모델 서버가 준비된 환경에서 별도 smoke로
   확인해야 합니다. 전체 unit test는 fixture와 failure-path 검증을 포함합니다.
-- two-machine readiness/go/no-go evidence는 운영 환경마다 새로 생성해야 하며,
+- split-PC direct-IP readiness/go/no-go evidence는 운영 환경마다 새로 생성해야 하며,
   `runs/`의 raw evidence는 git에 commit하지 않습니다.
 
 ## 왜 이 범위가 맞는가

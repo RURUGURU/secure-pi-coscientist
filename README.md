@@ -4,7 +4,7 @@
   <h1>Secure PI Co-Scientist</h1>
 
   <p>
-    <strong>병원/연구실 내부망에서 local LLM 기반 co-scientist 흐름을 검증하는 2대 PC 데모</strong>
+    <strong>병원/연구실 내부망을 가정한 local LLM 기반 co-scientist와 PC1/PC2 보안 경계 데모</strong>
   </p>
 
   <p>
@@ -23,7 +23,7 @@
     <img alt="Python" src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white">
     <img alt="Dependencies" src="https://img.shields.io/badge/Dependencies-stdlib--only-0B6E4F?style=for-the-badge">
     <img alt="LLM" src="https://img.shields.io/badge/LLM-local%20llama.cpp-6B4EFF?style=for-the-badge">
-    <img alt="Tests" src="https://img.shields.io/badge/Tests-271%20passing-1F883D?style=for-the-badge">
+    <img alt="Tests" src="https://img.shields.io/badge/Tests-272%20passing-1F883D?style=for-the-badge">
   </p>
 
   <p>
@@ -38,9 +38,13 @@
 
 ## 한 줄 요약
 
-**Secure PI Co-Scientist**는 PC1이 연구 질문과 approval을 담당하고, PC2가
-private data, local `llama.cpp`, Sentinel, data analysis를 담당하는
-co-scientist 스타일의 **minimal secure demo**입니다.
+**Secure PI Co-Scientist**는 연구 질문/approval을 담당하는 PC1 역할과
+private data/local `llama.cpp`/Sentinel/data analysis를 담당하는 PC2 역할을
+분리해서 검증하는 co-scientist 스타일의 **local-first minimal secure demo**입니다.
+
+PC1/PC2는 먼저 **논리적 역할 분리**입니다. 한 컴퓨터에서 rehearsal로 흐름을
+확인할 수 있고, 필요할 때만 두 장비를 direct numeric IP로 연결해 같은 경계를
+실제 네트워크에서 검증합니다.
 
 목표는 SOTA 성능 검증이 아니라, 아래 구조가 실제로 분리되어 동작하는지
 보여주는 것입니다.
@@ -114,12 +118,13 @@ LLM step과 experiment step은 data preflight 결과가 public card로 먼저
 | persistent goal mode | 구현 |
 | human approval gate | 구현 |
 | PC2 secure worker | 구현 |
-| direct numeric-IP PC1/PC2 smoke check | 구현 |
+| one-machine worker/client/report rehearsal | 구현 |
+| optional direct numeric-IP PC1/PC2 smoke scripts | 구현 |
 | local `llama.cpp` backend boundary | 구현 |
 | deterministic data-analysis addons | 구현 |
 | Sentinel/public release validator | 구현 |
 | evidence validator와 go/no-go gate | 구현 |
-| regression suite | `271` tests passing |
+| regression suite | `272` tests passing |
 
 구현 범위가 아닌 것:
 
@@ -146,7 +151,7 @@ PYTHONPATH=src python3 scripts/run_local_rehearsal_smoke.py --session-id local-r
 ```
 
 `run_local_rehearsal_smoke.py`는 한 컴퓨터에서 worker/client/report 흐름을
-빠르게 확인합니다. 실제 2대 PC 준비 전 가장 작은 smoke입니다.
+빠르게 확인합니다. 원격 PC2 연결 전 가장 작은 smoke입니다.
 
 local LLM 실사용 smoke는 `llama.cpp`를 준비한 뒤 별도로 실행합니다.
 
@@ -171,7 +176,7 @@ PYTHONPATH=src python3 scripts/run_web_demo.py --host 127.0.0.1 --port 8765
 
 브라우저에서 `http://127.0.0.1:8765`를 엽니다.
 
-## PC1/PC2 데모 흐름
+## 선택: 실제 PC1/PC2 direct-IP 흐름
 
 ```text
 PC2: local LLM 실행
@@ -184,7 +189,7 @@ PC2: data analysis / local LLM step 실행
 PC1: public report 확인
 ```
 
-자세한 2대 PC 명령은 [PC1/PC2 연결 가이드](docs/two_machine_setup.ko.md)와
+분리 실행이 필요할 때는 [PC1/PC2 연결 가이드](docs/two_machine_setup.ko.md)와
 [direct IP runbook](docs/direct_ip_access.md)을 보세요.
 
 ## 예시
@@ -207,7 +212,7 @@ PC1: public report 확인
 | [docs/installation.ko.md](docs/installation.ko.md) | 설치 방법과 환경 준비 |
 | [docs/usage.ko.md](docs/usage.ko.md) | CLI, Web UI, goal mode 사용법 |
 | [docs/examples.ko.md](docs/examples.ko.md) | safe/blocked/data-analysis 예시 |
-| [docs/two_machine_setup.ko.md](docs/two_machine_setup.ko.md) | PC1/PC2 direct-IP 연결 절차 |
+| [docs/two_machine_setup.ko.md](docs/two_machine_setup.ko.md) | 선택적 PC1/PC2 direct-IP 연결 절차 |
 | [docs/coscientist_comparison.ko.md](docs/coscientist_comparison.ko.md) | 논문형 co-scientist와 이 demo의 차이 |
 | [docs/README.en.md](docs/README.en.md) | English guide |
 | [docs/architecture.md](docs/architecture.md) | system architecture |

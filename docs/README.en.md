@@ -1,10 +1,14 @@
 # Secure PI Co-Scientist English Guide
 
-Secure PI Co-Scientist is a **two-machine co-scientist research demo** for
+Secure PI Co-Scientist is a **local-first co-scientist research demo** for
 hospital-style environments where private data and local LLM execution must stay
-inside the secure machine.
+inside the secure worker boundary.
 
-The project is not a performance claim. It demonstrates an operational pattern:
+The project is not a performance claim. PC1/PC2 are first a logical role split:
+you can rehearse the worker/client/report flow on one machine, then optionally
+validate the same boundary with two machines over direct numeric IP.
+
+It demonstrates this operational pattern:
 
 ```text
 PC1: operator UI, goal management, human approval, report review
@@ -28,12 +32,13 @@ Core rules:
 | Persistent goal mode | Implemented |
 | Human approval gate | Implemented |
 | PC2 secure worker | Implemented |
-| Direct numeric-IP PC1/PC2 checks | Implemented |
+| One-machine worker/client/report rehearsal | Implemented |
+| Optional direct numeric-IP PC1/PC2 smoke scripts | Implemented |
 | Local `llama.cpp` backend | Implemented |
 | Data-analysis addons | Implemented |
 | Sentinel/public release validator | Implemented |
 | Evidence validator and go/no-go gate | Implemented |
-| Regression tests | `271` passing |
+| Regression tests | `272` passing |
 
 Out of scope:
 
@@ -79,7 +84,7 @@ PYTHONPATH=src python3 scripts/check_plan_consistency.py
 Current source check summary:
 
 ```text
-Ran 271 tests
+Ran 272 tests
 OK
 ```
 
@@ -143,7 +148,7 @@ export PI_AGENT_WEB_TOKEN='<random-session-token>'
 PYTHONPATH=src python3 scripts/run_web_demo.py --host 127.0.0.1 --port 8765
 ```
 
-## Two-Machine Run
+## Optional PC1/PC2 Direct-IP Run
 
 Start the worker on PC2:
 

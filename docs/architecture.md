@@ -1,7 +1,8 @@
 # Secure PI Co-Scientist Architecture
 
-This document describes the public architecture for the minimal PC1/PC2 PI
-co-scientist demo.
+This document describes the public architecture for the minimal PI co-scientist
+demo. PC1/PC2 are role boundaries first; they can be rehearsed on one machine
+and optionally validated across two machines over direct numeric IP.
 
 ## Design Goal
 
@@ -84,7 +85,7 @@ Each executable step has a stable proposal hash. Execution requires:
 ### RemoteWorkerClient
 
 The PC1 client validates worker base URLs before sending tokens. It accepts only
-loopback for local smoke or private numeric IP ranges for two-machine demos.
+loopback for local smoke or private numeric IP ranges for optional split-PC demos.
 
 ### PC2 Secure Worker
 
@@ -167,7 +168,7 @@ PI objective
 -> public report
 ```
 
-The two-machine goal loop is:
+The split-role goal loop is:
 
 ```text
 goal question
@@ -200,7 +201,8 @@ goal question
 
 The design follows the same high-level separation used by agent frameworks:
 orchestration, tools, guardrails, handoff boundaries, and traces are separate
-units. This keeps the demo debuggable on a small PC1/PC2 setup.
+units. This keeps the demo debuggable on a single-machine rehearsal and on a
+small optional PC1/PC2 direct-IP setup.
 
 Human approval is enforced by the PC1 goal-mode workflow before running an
 approved step. The raw PC2 worker API is still protected by token and client

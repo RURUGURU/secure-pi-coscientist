@@ -192,7 +192,7 @@
           "ref": "tests/test_coscientist_demo.py::DirectIpCheckScriptTests::test_validate_direct_ip_evidence_rejects_missing_worker_identity_when_two_machine_required"
         }
       ],
-      "residual_risk": "The v1 direct-IP contract allows loopback for local smoke and RFC1918 private LAN IPs; DNS hostnames remain intentionally unsupported. Generated final evidence uses token-HMAC worker_identity, but real network/firewall reachability still needs a two-machine smoke."
+      "residual_risk": "The v1 direct-IP contract allows loopback for local smoke and RFC1918 private LAN IPs; DNS hostnames remain intentionally unsupported. Generated final evidence uses token-HMAC worker_identity, but real network/firewall reachability still needs a split-PC direct-IP smoke."
     },
     {
       "case_id": "dns_proxy_residual_dependency",

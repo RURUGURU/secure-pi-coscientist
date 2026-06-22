@@ -125,7 +125,7 @@ def _go_no_go_lines(platform_name: str) -> list[str]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Print a public-safe two-machine PI Agent direct-IP runbook.")
+    parser = argparse.ArgumentParser(description="Print a public-safe split-PC PI Agent direct-IP runbook.")
     parser.add_argument("--pc1-platform", default="Linux", help="PC1 platform name: Linux, macOS, or Windows.")
     parser.add_argument("--pc2-platform", default="Linux", help="PC2 platform name: Linux, macOS, or Windows.")
     parser.add_argument("--port", type=int, default=9000)

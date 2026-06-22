@@ -5,12 +5,14 @@ Secure PI Co-Scientist demo.
 
 ## Objective
 
-Build and maintain a small, reproducible two-machine demo where:
+Build and maintain a small, reproducible local-first demo where:
 
 - PC1 coordinates goals and approvals.
 - PC2 performs private data analysis and local LLM calls.
 - PC1 receives only public-safe outputs.
-- Deployment readiness is proven through public-safe evidence files.
+- The PC1/PC2 boundary can be rehearsed on one machine.
+- Optional direct-IP deployment readiness is proven through public-safe evidence
+  files.
 
 ## Fixed Scope
 
@@ -19,7 +21,8 @@ In scope:
 - stdlib-only Python server/client code,
 - local `llama.cpp` backend,
 - synthetic examples,
-- direct numeric-IP PC1/PC2 worker access,
+- one-machine worker/client/report rehearsal,
+- optional direct numeric-IP PC1/PC2 worker access,
 - deterministic data-analysis addons,
 - durable goal state,
 - public release validation,
@@ -90,7 +93,7 @@ PYTHONPATH=src python3 scripts/run_secure_worker.py \
   --public-artifact pub-report-abc123="$PWD/examples/public_report_artifact.json"
 ```
 
-## Phase 4: Direct-IP Evidence
+## Phase 4: Optional Direct-IP Evidence
 
 Acceptance:
 
@@ -163,11 +166,14 @@ unsafe strings to prove redaction behavior; do not commit real unsafe strings.
 
 ## Ready Criteria
 
-The demo is ready for a synthetic two-machine presentation when:
+The demo is ready for a synthetic local presentation when:
 
 - full unittest suite passes,
 - plan consistency passes,
-- one-machine rehearsal passes,
+- one-machine rehearsal passes.
+
+It is ready for an optional split-PC direct-IP presentation only when:
+
 - PC2 readiness validates under `--require-direct-bind --require-llm-ready`,
 - PC1 smoke validates under `--require-non-loopback --require-llm-ready`,
 - final go/no-go returns `go_no_go_status=ready`,

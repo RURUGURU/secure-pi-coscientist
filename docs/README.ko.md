@@ -11,7 +11,7 @@
 | 1 | [installation.ko.md](installation.ko.md) | Python, llama.cpp, 환경 변수 준비 |
 | 2 | [usage.ko.md](usage.ko.md) | CLI, Web UI, goal mode 사용 |
 | 3 | [examples.ko.md](examples.ko.md) | safe/blocked/data-analysis 예시 |
-| 4 | [two_machine_setup.ko.md](two_machine_setup.ko.md) | PC1/PC2 direct-IP 연결 |
+| 4 | [two_machine_setup.ko.md](two_machine_setup.ko.md) | 선택적 PC1/PC2 direct-IP 연결 |
 | 5 | [coscientist_comparison.ko.md](coscientist_comparison.ko.md) | 논문형 co-scientist와 이 demo의 차이 |
 | 6 | [verification_report.md](verification_report.md) | 검증 범위와 필요한 evidence |
 
@@ -22,8 +22,11 @@ PC1: Web UI, goal session, human approval, report review
 PC2: secure worker, local llama.cpp, private data, Sentinel, public release gate
 ```
 
-PC1은 private path나 patient row를 받지 않습니다. PC2는 local ID를 실제
-파일로 해석하고, 공개 가능한 card/event/report만 반환합니다.
+PC1/PC2는 먼저 논리적 역할 분리입니다. 한 컴퓨터에서 rehearsal로 흐름을
+확인할 수 있고, 필요할 때만 두 장비를 direct numeric IP로 연결합니다.
+
+PC1은 private path나 patient row를 받지 않습니다. PC2 역할은 local ID를
+실제 파일로 해석하고, 공개 가능한 card/event/report만 반환합니다.
 
 ## 현재 구현 상태
 
@@ -34,12 +37,13 @@ PC1은 private path나 patient row를 받지 않습니다. PC2는 local ID를 �
 | persistent goal mode | 구현 |
 | human approval gate | 구현 |
 | PC2 secure worker | 구현 |
-| direct numeric-IP PC1/PC2 smoke check | 구현 |
+| one-machine worker/client/report rehearsal | 구현 |
+| optional direct numeric-IP PC1/PC2 smoke scripts | 구현 |
 | local `llama.cpp` backend boundary | 구현 |
 | deterministic data-analysis addons | 구현 |
 | Sentinel/public release validator | 구현 |
 | evidence validator와 go/no-go gate | 구현 |
-| regression suite | `271` tests passing |
+| regression suite | `272` tests passing |
 
 ## 최신 검증 결과
 
@@ -48,7 +52,7 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
 PYTHONPATH=src python3 scripts/check_plan_consistency.py
 ```
 
-현재 소스 검증 기준은 `271` tests, `OK`입니다. 실행 시간은 장비와 부하에 따라
+현재 소스 검증 기준은 `272` tests, `OK`입니다. 실행 시간은 장비와 부하에 따라
 달라지므로 문서의 acceptance 기준에 포함하지 않습니다.
 
 ## 참고 문서

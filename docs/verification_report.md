@@ -14,7 +14,7 @@ Verified in the source checkout:
 
 Not source-verified by committed evidence:
 
-- actual two-machine direct numeric-IP smoke with a target PC1 and PC2,
+- actual split-PC direct numeric-IP smoke with a target PC1 and PC2,
 - actual PC2-local `llama.cpp` happy path,
 - final deployment go/no-go evidence for a target network.
 
@@ -26,7 +26,7 @@ Data scope:
 
 ## Expected Evidence Files
 
-The final two-machine gate must consume freshly generated target-environment
+The final split-PC direct-IP gate must consume freshly generated target-environment
 evidence:
 
 ```text
@@ -80,7 +80,7 @@ PYTHONPATH=src python3 scripts/check_plan_consistency.py
 Current local source result:
 
 ```text
-Ran 271 tests
+Ran 272 tests
 OK
 ```
 
@@ -96,14 +96,14 @@ red_team_coverage=loaded
 
 ## QA/QC Status
 
-- Unit tests: Pass, 271 tests.
+- Unit tests: Pass, 272 tests.
 - Plan consistency: Pass.
 - Synthetic data only: Pass by repository contents.
 - Real PHI safety: Not applicable.
 - Clinical performance: Not applicable.
 - Generated evidence in git: should be excluded by `.gitignore`.
 - Local model weights in git: should be excluded by `.gitignore`.
-- Two-machine evidence: Not run in a clean source checkout; rerun per target network.
+- Split-PC direct-IP evidence: Not run in a clean source checkout; rerun per target network.
 
 ## Residual Risk
 

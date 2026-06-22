@@ -89,7 +89,7 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
 
 Current measured result is recorded in `docs/pi_agent_acceptance_audit.md`.
 
-Real readiness still requires same-network two-machine evidence:
+Real split-PC readiness still requires same-network direct-IP evidence:
 
 ```bash
 PYTHONPATH=src python3 scripts/check_pc2_readiness.py ...

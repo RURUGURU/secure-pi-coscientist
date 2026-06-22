@@ -9,7 +9,8 @@ environment-specific deployment evidence.
 In scope:
 
 - synthetic local demo,
-- PC1/PC2 direct numeric-IP worker flow,
+- one-machine PC1/PC2 role-boundary rehearsal,
+- optional PC1/PC2 direct numeric-IP worker flow,
 - PC2-local `llama.cpp`,
 - durable goal loop,
 - deterministic data analysis,
@@ -37,7 +38,7 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
 Current local source result:
 
 ```text
-Ran 271 tests
+Ran 272 tests
 OK
 ```
 
@@ -57,7 +58,7 @@ red_team_cases=loaded
 red_team_coverage=loaded
 ```
 
-Target two-machine synthetic deployment smoke must additionally produce fresh
+Target split-PC synthetic deployment smoke must additionally produce fresh
 evidence in the target environment:
 
 ```text
@@ -74,7 +75,8 @@ commands needed to rerun the gate.
 | Requirement | Evidence | Status |
 | --- | --- | --- |
 | PC2 keeps raw data local | release validator tests reject patient IDs, paths, tokens, private artifacts, row-level tables, and small-cell leaks | Pass for included public schemas |
-| PC1/PC2 direct numeric-IP flow | readiness, direct-IP smoke, deployment validator, and go/no-go scripts exist and are covered by regression tests | Pass; rerun on each target network |
+| one-machine PC1/PC2 role rehearsal | local rehearsal script starts a loopback worker/client/report flow and remains `expected_not_ready` for final deployment | Pass |
+| optional PC1/PC2 direct numeric-IP flow | readiness, direct-IP smoke, deployment validator, and go/no-go scripts exist and are covered by regression tests | Pass; rerun on each target network |
 | PC2 local LLM only | loopback `LLAMA_CPP_BASE_URL` guard and unavailable-LLM tests prevent silent fallback | Pass |
 | No public fake-response backend | CLI/Web accept `llama_cpp`; tests use fixtures internally only | Pass |
 | Durable goal loop | goal store, proposal approval, run, retry, resume, and final-report tests cover lifecycle behavior | Pass |
@@ -109,7 +111,7 @@ py -3 -m unittest discover -s tests -v
 py -3 scripts/check_plan_consistency.py
 ```
 
-Run before presenting a two-machine demo:
+Run before presenting an optional split-PC direct-IP demo:
 
 ```bash
 PYTHONPATH=src python3 scripts/validate_pc2_readiness_evidence.py \

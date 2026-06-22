@@ -101,7 +101,7 @@ def _session_consistency_status(pc2_payload: dict, direct_ip_payload: dict) -> s
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Validate complete PI Agent two-machine deployment evidence.")
+    parser = argparse.ArgumentParser(description="Validate complete PI Agent split-PC direct-IP deployment evidence.")
     parser.add_argument("--pc2-readiness", required=True, help="PC2-local readiness evidence JSON.")
     parser.add_argument("--direct-ip", required=True, help="PC1-to-PC2 direct-IP smoke evidence JSON.")
     args = parser.parse_args()

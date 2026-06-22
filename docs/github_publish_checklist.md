@@ -17,7 +17,7 @@ Secure PI Co-Scientist
 Short description:
 
 ```text
-Two-machine secure PI co-scientist demo with local llama.cpp, public-safe data cards, goal approval, and direct-IP PC1/PC2 validation.
+Local-first secure PI co-scientist demo with local llama.cpp, public-safe data cards, goal approval, and optional direct-IP PC1/PC2 validation.
 ```
 
 Suggested topics:
@@ -121,7 +121,7 @@ git diff --cached -- README.md docs/ SECURITY.md CONTRIBUTING.md
 Use:
 
 ```text
-Two-machine secure PI co-scientist demo with local llama.cpp, public-safe data cards, goal approval, and direct-IP PC1/PC2 validation.
+Local-first secure PI co-scientist demo with local llama.cpp, public-safe data cards, goal approval, and optional direct-IP PC1/PC2 validation.
 ```
 
 Website:
@@ -142,7 +142,7 @@ Keep no license for private use if reuse rights are not decided. Choose MIT, Apa
 ## Secure PI Co-Scientist v0.1
 
 - Local llama.cpp-backed co-scientist CLI and web demo.
-- PC1/PC2 direct-IP secure worker path.
+- One-machine rehearsal plus optional PC1/PC2 direct-IP secure worker path.
 - Durable goal loop with approval, retry, resume, and final report.
 - Deterministic PC2-local data analysis addons.
 - Public release validator and red-team coverage.

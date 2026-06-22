@@ -92,7 +92,7 @@ go_no_go_status=expected_not_ready
 next_step=run_on_real_pc2_private_ip
 ```
 
-This starts a loopback worker, uses the synthetic manifest/metrics/artifact in `examples/`, writes public rehearsal evidence, and confirms local loopback evidence cannot pass the final two-machine go/no-go gate. It is a rehearsal for command order and data-analysis plumbing only; it does not prove firewall, non-loopback direct-IP, or real PC2 `llama.cpp` readiness.
+This starts a loopback worker, uses the synthetic manifest/metrics/artifact in `examples/`, writes public rehearsal evidence, and confirms local loopback evidence cannot pass the final split-PC direct-IP go/no-go gate. It is a rehearsal for command order and data-analysis plumbing only; it does not prove firewall, non-loopback direct-IP, or real PC2 `llama.cpp` readiness.
 
 Print a public-safe command sequence for the selected PC1/PC2 operating systems:
 
@@ -154,7 +154,7 @@ PYTHONPATH=src python3 scripts/validate_pc2_readiness_evidence.py \
   --require-llm-ready
 ```
 
-`evidence_status=not_direct_bind` means the PC2 preflight was run in loopback mode and cannot prove the planned two-machine bind. `evidence_status=missing_bind_host`, `evidence_status=missing_bind_port`, or `evidence_status=missing_worker_identity` means the evidence is stale, legacy, or incomplete and cannot be matched against PC1 smoke evidence. `evidence_status=missing_allow_clients` means direct-IP mode is not protected by a recorded PC1 allowlist and cannot be used for final go/no-go. `evidence_status=llm_not_ready` means `llama.cpp` is still missing or unreachable on PC2.
+`evidence_status=not_direct_bind` means the PC2 preflight was run in loopback mode and cannot prove the planned split-PC bind. `evidence_status=missing_bind_host`, `evidence_status=missing_bind_port`, or `evidence_status=missing_worker_identity` means the evidence is stale, legacy, or incomplete and cannot be matched against PC1 smoke evidence. `evidence_status=missing_allow_clients` means direct-IP mode is not protected by a recorded PC1 allowlist and cannot be used for final go/no-go. `evidence_status=llm_not_ready` means `llama.cpp` is still missing or unreachable on PC2.
 
 On PC1, after the PC2 worker exists:
 
@@ -162,7 +162,7 @@ On PC1, after the PC2 worker exists:
 PYTHONPATH=src python3 scripts/check_direct_ip.py --worker-url http://<pc2-ip>:9000
 ```
 
-`<pc2-ip>` must be an RFC1918 private LAN IP or a numeric private overlay IP in `100.64.0.0/10` for two-machine demos. Public IPs, DNS hostnames, and URL userinfo are rejected before worker-token transmission or evidence writing. Use `127.0.0.1` only for local smoke.
+`<pc2-ip>` must be an RFC1918 private LAN IP or a numeric private overlay IP in `100.64.0.0/10` for optional split-PC demos. Public IPs, DNS hostnames, and URL userinfo are rejected before worker-token transmission or evidence writing. Use `127.0.0.1` only for local smoke.
 
 Full PC1-to-PC2 synthetic smoke:
 
@@ -219,7 +219,7 @@ PYTHONPATH=src python3 scripts/validate_direct_ip_evidence.py \
   --require-non-loopback
 ```
 
-For an all-installed two-machine demo, require both non-loopback networking and local LLM readiness:
+For an all-installed split-PC direct-IP demo, require both non-loopback networking and local LLM readiness:
 
 ```bash
 PYTHONPATH=src python3 scripts/validate_direct_ip_evidence.py \

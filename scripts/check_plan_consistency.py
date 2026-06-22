@@ -70,6 +70,9 @@ FORBIDDEN_ACTIVE_PATTERNS = [
     (re.compile(r"tailnet", re.IGNORECASE), "tailnet must not be part of direct-IP plan"),
     (re.compile(r"0\.0\.0\.0 --port"), "worker examples must bind a specific PC2 private IP"),
     (re.compile(r"Ran\s+\d+\s+tests\s+in\s+\d+\.\d+s"), "do not hard-code environment-dependent test runtime"),
+    (re.compile(r"2대\s*PC\s*데모"), "describe PC1/PC2 as role boundaries first, not a mandatory two-PC demo"),
+    (re.compile(r"two-machine co-scientist research demo", re.IGNORECASE), "describe the project as local-first with optional split-PC validation"),
+    (re.compile(r"two-machine secure PI co-scientist demo", re.IGNORECASE), "describe the project as local-first with optional split-PC validation"),
 ]
 
 REMOVED_NON_DIRECT_IP_PATHS = [

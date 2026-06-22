@@ -7,9 +7,9 @@
 
 목적:
 
-- 실제 2대 PC 준비 전에 worker/client/report 흐름 확인
+- PC1/PC2 역할 분리를 한 컴퓨터에서 먼저 확인
 - local LLM 없이도 deterministic data-analysis lane 확인
-- final two-machine go/no-go가 아직 `expected_not_ready`로 남는지 확인
+- final direct-IP go/no-go가 아직 `expected_not_ready`로 남는지 확인
 
 실행:
 
