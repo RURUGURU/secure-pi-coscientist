@@ -126,32 +126,62 @@ PI role은 `manifest_id`, `artifact_id`, `evidence_ref` 같은 안전한 ID만
 텍스트가 아니라 PC2가 이미 release한 public evidence refs로 다시 구성된
 `pi_agent_public_harness.v1` bundle을 받습니다.
 
-## 무엇을 해볼 수 있나
+## 먼저 이렇게 돌려봅니다
 
-| 할 일 | 실행되는 것 |
-| --- | --- |
-| Web UI | goal 생성, step proposal, human approval, public report review |
-| Secure worker | local LLM 호출, PI Agent capability 실행, Sentinel 검증 |
-| Direct-IP 실행 | PC1과 PC2를 숫자 IP로 연결해 같은 harness 경계 확인 |
-| CLI examples | `safe_demo`, `phi_leak`로 통과/차단 흐름 확인 |
-| PI Agent capability 작성 | 새 기능을 `CommandSpec` + capability + public release contract로 연결 |
+처음에는 “서버 두 대를 바로 연결”하지 말고, 아래 순서로 public contract가
+정상인지 확인합니다. 각 단계는 실제로 무엇을 검증하는지가 다릅니다.
 
-## 빠른 시작
+| 순서 | 실행 | 확인되는 것 |
+| --- | --- | --- |
+| 1 | `python3 -m unittest` | release validator, goal state, worker API, LLM boundary가 깨지지 않는지 확인 |
+| 2 | `run_loopback_contract_check.py` | 한 컴퓨터에서 PC2 worker를 잠깐 띄우고 PC1 client가 public card/report만 받는지 확인 |
+| 3 | `llama-server` + `run_coscientist_demo.py` | local `llama.cpp`가 준비됐을 때 2-round co-scientist loop가 도는지 확인 |
+| 4 | `run_web_demo.py` | 브라우저에서 goal 생성, proposal, approval, report review 흐름을 확인 |
+| 5 | `run_secure_worker.py` + direct IP | 필요할 때만 PC1과 PC2를 숫자 IP로 연결해 같은 계약을 네트워크에서 확인 |
 
-패키지 설치 없이 repository 상태와 public contract 테스트를 먼저 확인합니다.
+가장 작은 실제 실행은 loopback contract check입니다.
 
 ```bash
-git clone https://github.com/RURUGURU/secure-pi-coscientist.git
-cd secure-pi-coscientist
-
-PYTHONPATH=src python3 -m unittest discover -s tests -v
-PYTHONPATH=src python3 scripts/check_plan_consistency.py
+PYTHONPATH=src python3 scripts/run_loopback_contract_check.py \
+  --session-id local-check-readme
 ```
 
-Local LLM을 준비한 뒤 PC2 역할에서 `llama.cpp`를 실행합니다.
+이 명령은 내부에서 다음을 순서대로 실행합니다.
+
+```text
+1. PC2 secure worker를 127.0.0.1 임시 포트에 실행
+2. synthetic manifest / metrics / public artifact를 PC2 registry에 등록
+3. PC1 client가 analyze_data를 호출
+4. PC2가 private row/path를 숨긴 DataAnalysisCard를 반환
+5. PC1 client가 finalize_report를 호출
+6. local LLM 준비 상태를 확인
+7. direct-IP go/no-go는 아직 실제 두 장비가 아니므로 expected_not_ready로 남김
+```
+
+정상이라면 핵심 출력은 이런 모양입니다.
+
+```text
+loopback_contract_check=started
+worker_health=ok
+worker_analyze_data=ok
+worker_finalize_report=ok
+worker_llm_propose=waiting_for_llm
+public_payload_safe=True
+go_no_go_status=expected_not_ready
+next_step=run_on_real_pc2_private_ip
+loopback_contract_check=ok
+```
+
+여기서 `waiting_for_llm`은 실패가 아닙니다. local `llama.cpp` 서버를 아직
+켜지 않았다는 뜻입니다. deterministic data-analysis와 public release
+contract는 이 상태에서도 확인됩니다.
+
+local LLM까지 포함해 보려면 PC2 역할에서 `llama.cpp`를 먼저 켭니다.
 
 ```bash
-llama-server -hf unsloth/Qwen3.5-4B-GGUF:UD-Q4_K_XL --host 127.0.0.1 --port 8080
+llama-server -hf unsloth/Qwen3.5-4B-GGUF:UD-Q4_K_XL \
+  --host 127.0.0.1 \
+  --port 8080
 ```
 
 다른 터미널에서:
@@ -162,9 +192,33 @@ export LLAMA_CPP_MODEL=qwen3.5-4b
 
 PYTHONPATH=src python3 scripts/check_llama_cpp.py
 PYTHONPATH=src python3 scripts/run_coscientist_demo.py --case safe_demo --backend llama_cpp
+PYTHONPATH=src python3 scripts/run_coscientist_demo.py --case phi_leak --backend llama_cpp
 ```
 
-브라우저 UI는 이렇게 실행합니다.
+의도한 결과는 다음입니다.
+
+```text
+safe_demo -> completed
+phi_leak -> blocked_by_sentinel_v1
+```
+
+즉, `safe_demo`는 Sentinel을 통과해 report까지 만들고, `phi_leak`는
+patient-like ID/path가 들어가므로 runner 전에 차단됩니다.
+
+## 빠른 시작
+
+저장소를 받은 뒤 최소 확인은 아래 세 명령입니다.
+
+```bash
+git clone https://github.com/RURUGURU/secure-pi-coscientist.git
+cd secure-pi-coscientist
+
+PYTHONPATH=src python3 -m unittest discover -s tests -v
+PYTHONPATH=src python3 scripts/check_plan_consistency.py
+PYTHONPATH=src python3 scripts/run_loopback_contract_check.py --session-id local-check-readme
+```
+
+브라우저 UI는 별도 터미널에서 이렇게 실행합니다.
 
 ```bash
 PYTHONPATH=src python3 scripts/run_web_demo.py --host 127.0.0.1 --port 8765
@@ -233,17 +287,6 @@ capability는 PC2에서 private data나 local LLM을 사용할 수 있지만, PC
 검증된 public output만 반환해야 합니다. 자세한 작성 규칙은
 [PI Agent capability 작성법](docs/pi_agent_capability_authoring.md)에
 있습니다.
-
-## 로컬 계약 검증
-
-PC1/PC2 네트워크 연결 전에도 같은 public contract를 loopback에서 확인할 수
-있습니다.
-
-```bash
-PYTHONPATH=src python3 scripts/run_loopback_contract_check.py --session-id local-check-readme
-```
-
-이 명령은 worker/client/report 계약과 public output 검증을 확인합니다.
 
 ## 기본 패키지와 운영 연결
 
