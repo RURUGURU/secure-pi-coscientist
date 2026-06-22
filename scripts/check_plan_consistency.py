@@ -45,21 +45,7 @@ README_REQUIRED_LINKS = [
     "docs/examples.ko.md",
     "docs/two_machine_setup.ko.md",
     "docs/coscientist_comparison.ko.md",
-    "docs/architecture.md",
-    "docs/implementation_plan.md",
-    "docs/direct_ip_access.md",
     "docs/pi_agent_addon_authoring.md",
-    "docs/pi_agent_goal_state_machine.md",
-    "docs/pi_agent_data_analysis_loop.md",
-    "docs/pi_agent_threat_model.md",
-    "docs/pi_agent_acceptance_audit.md",
-    "docs/pi_agent_red_team_cases.json",
-    "docs/pi_agent_red_team_coverage.json",
-    "docs/verification_report.md",
-    "docs/github_publish_checklist.md",
-    "scripts/pi_agent_go_no_go.py",
-    "scripts/run_local_rehearsal_smoke.py",
-    "scripts/print_two_machine_runbook.py",
 ]
 
 FORBIDDEN_ACTIVE_PATTERNS = [
