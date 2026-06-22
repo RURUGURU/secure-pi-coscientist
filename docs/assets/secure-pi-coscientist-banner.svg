@@ -1,0 +1,40 @@
+<svg width="1400" height="360" viewBox="0 0 1400 360" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="1400" height="360" rx="28" fill="#0B1020"/>
+  <rect x="24" y="24" width="1352" height="312" rx="22" fill="#111827" stroke="#263449" stroke-width="2"/>
+  <path d="M90 270C180 160 250 220 330 140C420 50 520 120 600 84C710 34 820 80 890 154C970 238 1080 194 1160 246C1220 286 1290 276 1330 238" stroke="#2DD4BF" stroke-width="4" stroke-linecap="round" opacity="0.75"/>
+  <path d="M92 276C180 188 244 232 324 172C420 100 520 140 608 120C722 94 798 124 878 180C968 244 1082 218 1160 264C1228 304 1290 292 1328 260" stroke="#60A5FA" stroke-width="3" stroke-linecap="round" opacity="0.55"/>
+
+  <g opacity="0.9">
+    <rect x="102" y="76" width="176" height="88" rx="16" fill="#172033" stroke="#35506F"/>
+    <text x="190" y="112" text-anchor="middle" fill="#DDEBFF" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="700">PC1</text>
+    <text x="190" y="140" text-anchor="middle" fill="#93A4B8" font-family="Inter, Arial, sans-serif" font-size="15">Goal + Approval</text>
+  </g>
+
+  <g opacity="0.95">
+    <rect x="414" y="76" width="214" height="88" rx="16" fill="#13251F" stroke="#2DD4BF"/>
+    <text x="521" y="112" text-anchor="middle" fill="#D9FFF8" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="700">Secure Worker</text>
+    <text x="521" y="140" text-anchor="middle" fill="#93D8CE" font-family="Inter, Arial, sans-serif" font-size="15">PC2 Boundary</text>
+  </g>
+
+  <g opacity="0.95">
+    <rect x="776" y="76" width="214" height="88" rx="16" fill="#201B35" stroke="#A78BFA"/>
+    <text x="883" y="112" text-anchor="middle" fill="#F0E9FF" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="700">Local LLM</text>
+    <text x="883" y="140" text-anchor="middle" fill="#C4B5FD" font-family="Inter, Arial, sans-serif" font-size="15">llama.cpp loopback</text>
+  </g>
+
+  <g opacity="0.95">
+    <rect x="1110" y="76" width="196" height="88" rx="16" fill="#2A1518" stroke="#FB7185"/>
+    <text x="1208" y="112" text-anchor="middle" fill="#FFE4E9" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="700">Sentinel</text>
+    <text x="1208" y="140" text-anchor="middle" fill="#FDA4AF" font-family="Inter, Arial, sans-serif" font-size="15">Public release gate</text>
+  </g>
+
+  <path d="M284 120H402" stroke="#7DD3FC" stroke-width="3" stroke-linecap="round"/>
+  <path d="M388 108L406 120L388 132" stroke="#7DD3FC" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M636 120H764" stroke="#A78BFA" stroke-width="3" stroke-linecap="round"/>
+  <path d="M750 108L768 120L750 132" stroke="#A78BFA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M998 120H1098" stroke="#FB7185" stroke-width="3" stroke-linecap="round"/>
+  <path d="M1084 108L1102 120L1084 132" stroke="#FB7185" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <text x="700" y="232" text-anchor="middle" fill="#F8FAFC" font-family="Inter, Arial, sans-serif" font-size="44" font-weight="800">Secure PI Co-Scientist</text>
+  <text x="700" y="276" text-anchor="middle" fill="#B6C2D1" font-family="Inter, Arial, sans-serif" font-size="22">Two-machine local-LLM co-scientist workflow with public-safe research artifacts</text>
+</svg>
