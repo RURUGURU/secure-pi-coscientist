@@ -126,36 +126,75 @@ PI role은 `manifest_id`, `artifact_id`, `evidence_ref` 같은 안전한 ID만
 텍스트가 아니라 PC2가 이미 release한 public evidence refs로 다시 구성된
 `pi_agent_public_harness.v1` bundle을 받습니다.
 
-## 먼저 이렇게 돌려봅니다
+## 사용 시나리오
 
-처음에는 “서버 두 대를 바로 연결”하지 말고, 아래 순서로 public contract가
-정상인지 확인합니다. 각 단계는 실제로 무엇을 검증하는지가 다릅니다.
+사용자는 테스트 스크립트를 먼저 보는 사람이 아니라, **연구 질문을 던지고
+승인하면서 public evidence 기반 report를 받는 사람**입니다. 기본 흐름은
+아래처럼 진행됩니다.
 
-| 순서 | 실행 | 확인되는 것 |
+```text
+1. 연구자가 Web UI에서 goal을 만든다.
+   예: "안저영상 모델의 오류 패턴을 보고 다음 실험 가설을 제안해줘."
+
+2. PI role이 먼저 data preflight step을 제안한다.
+   예: analyze_data {"manifest_id": "synthetic-demo"}
+
+3. 연구자가 제안된 step을 승인한다.
+
+4. PC2 secure worker가 private manifest를 로컬에서 읽고 data analysis를 수행한다.
+   PC1에는 raw path, patient row, private artifact가 아니라 DataAnalysisCard만 온다.
+
+5. 연구자가 공개 가능한 evidence를 보고 다음 step을 요청한다.
+   예: "이 evidence만 근거로 가설을 하나 제안해줘."
+
+6. PC2 local llama.cpp가 public evidence bundle만 보고 hypothesis/review/evolve step을 실행한다.
+
+7. Sentinel과 public release validator가 LLM 출력과 report를 검사한다.
+
+8. 연구자는 Web UI에서 public report를 검토한다.
+```
+
+즉, 실제 사용 장면은 “CLI 테스트”가 아니라 **goal -> proposal -> approval
+-> PC2 analysis/local LLM -> public report** 루프입니다.
+
+## 바로 만져보는 방법
+
+처음에는 실제 환자 데이터나 병원 registry를 붙이지 않고, 포함된 synthetic
+예시로 같은 흐름을 확인합니다.
+
+| 하고 싶은 일 | 실행 방법 | 사용자가 확인하는 것 |
 | --- | --- | --- |
-| 1 | `python3 -m unittest` | release validator, goal state, worker API, LLM boundary가 깨지지 않는지 확인 |
-| 2 | `run_loopback_contract_check.py` | 한 컴퓨터에서 PC2 worker를 잠깐 띄우고 PC1 client가 public card/report만 받는지 확인 |
-| 3 | `llama-server` + `run_coscientist_demo.py` | local `llama.cpp`가 준비됐을 때 2-round co-scientist loop가 도는지 확인 |
-| 4 | `run_web_demo.py` | 브라우저에서 goal 생성, proposal, approval, report review 흐름을 확인 |
-| 5 | `run_secure_worker.py` + direct IP | 필요할 때만 PC1과 PC2를 숫자 IP로 연결해 같은 계약을 네트워크에서 확인 |
+| 브라우저 화면 보기 | `run_web_demo.py` | goal 생성, proposal, approval 버튼, report 영역 |
+| PC2 분석 흐름 확인 | `run_loopback_contract_check.py` | PC2가 private 입력을 public card/report로만 반환하는지 |
+| local LLM 포함 확인 | `llama-server` + `run_coscientist_demo.py` | local LLM 기반 hypothesis/review/evolve 흐름 |
+| 실제 분리 실행 | `run_secure_worker.py` + direct IP | PC1 Web UI와 PC2 worker가 숫자 IP로 연결되는지 |
 
-가장 작은 실제 실행은 loopback contract check입니다.
+브라우저 UI부터 보고 싶으면:
+
+```bash
+PYTHONPATH=src python3 scripts/run_web_demo.py --host 127.0.0.1 --port 8765
+```
+
+브라우저에서 `http://127.0.0.1:8765`를 열고 다음 순서로 누릅니다.
+
+```text
+Create Goal
+-> Propose Step
+-> Approve
+-> Run Approved Step
+-> Finalize Report
+```
+
+PC2 worker를 아직 연결하지 않았다면 `Run Approved Step`에서 worker
+unavailable 상태가 보일 수 있습니다. 이것은 UI와 goal/approval 흐름을 먼저
+보는 단계입니다. 실제 PC2 실행까지 보려면 아래의 loopback 또는 direct-IP
+실행을 사용합니다.
+
+한 컴퓨터에서 PC2 worker/client/report 흐름까지 같이 확인하려면:
 
 ```bash
 PYTHONPATH=src python3 scripts/run_loopback_contract_check.py \
   --session-id local-check-readme
-```
-
-이 명령은 내부에서 다음을 순서대로 실행합니다.
-
-```text
-1. PC2 secure worker를 127.0.0.1 임시 포트에 실행
-2. synthetic manifest / metrics / public artifact를 PC2 registry에 등록
-3. PC1 client가 analyze_data를 호출
-4. PC2가 private row/path를 숨긴 DataAnalysisCard를 반환
-5. PC1 client가 finalize_report를 호출
-6. local LLM 준비 상태를 확인
-7. direct-IP go/no-go는 아직 실제 두 장비가 아니므로 expected_not_ready로 남김
 ```
 
 정상이라면 핵심 출력은 이런 모양입니다.
@@ -165,18 +204,16 @@ loopback_contract_check=started
 worker_health=ok
 worker_analyze_data=ok
 worker_finalize_report=ok
-worker_llm_propose=waiting_for_llm
 public_payload_safe=True
 go_no_go_status=expected_not_ready
-next_step=run_on_real_pc2_private_ip
 loopback_contract_check=ok
 ```
 
-여기서 `waiting_for_llm`은 실패가 아닙니다. local `llama.cpp` 서버를 아직
-켜지 않았다는 뜻입니다. deterministic data-analysis와 public release
-contract는 이 상태에서도 확인됩니다.
+여기서 `go_no_go_status=expected_not_ready`는 아직 실제 PC1/PC2 direct-IP
+실행이 아니기 때문에 정상입니다.
 
-local LLM까지 포함해 보려면 PC2 역할에서 `llama.cpp`를 먼저 켭니다.
+local LLM 기반 co-scientist loop만 CLI로 확인하려면 PC2 역할에서
+`llama.cpp`를 먼저 실행합니다.
 
 ```bash
 llama-server -hf unsloth/Qwen3.5-4B-GGUF:UD-Q4_K_XL \
@@ -202,8 +239,8 @@ safe_demo -> completed
 phi_leak -> blocked_by_sentinel_v1
 ```
 
-즉, `safe_demo`는 Sentinel을 통과해 report까지 만들고, `phi_leak`는
-patient-like ID/path가 들어가므로 runner 전에 차단됩니다.
+`safe_demo`는 public-safe report까지 만들고, `phi_leak`는 patient-like
+ID/path가 포함되어 Sentinel에서 차단됩니다.
 
 ## 빠른 시작
 
