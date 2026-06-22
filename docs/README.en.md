@@ -1,0 +1,218 @@
+# Secure PI Co-Scientist English Guide
+
+Secure PI Co-Scientist is a **two-machine co-scientist research demo** for
+hospital-style environments where private data and local LLM execution must stay
+inside the secure machine.
+
+The project is not a performance claim. It demonstrates an operational pattern:
+
+```text
+PC1: operator UI, goal management, human approval, report review
+PC2: private data, local llama.cpp, Sentinel, data analysis, experiment worker
+```
+
+Core rules:
+
+- PC2 owns private data and the local LLM.
+- PC1 never receives raw rows, private file paths, or private artifacts.
+- PC2 releases only public-safe cards, events, and reports.
+- If the local LLM is unavailable, the system reports `waiting_for_llm` or
+  `llama_cpp_unavailable`; it does not silently use mock text.
+
+## Implemented Scope
+
+| Feature | Status |
+| --- | --- |
+| Local co-scientist CLI loop | Implemented |
+| stdlib Web UI | Implemented |
+| Persistent goal mode | Implemented |
+| Human approval gate | Implemented |
+| PC2 secure worker | Implemented |
+| Direct numeric-IP PC1/PC2 checks | Implemented |
+| Local `llama.cpp` backend | Implemented |
+| Data-analysis addons | Implemented |
+| Sentinel/public release validator | Implemented |
+| Evidence validator and go/no-go gate | Implemented |
+| Regression tests | `268` passing |
+
+Out of scope:
+
+- real patient data,
+- real fundus-image training,
+- SOTA/performance validation,
+- production TLS/mTLS setup,
+- hospital security certification,
+- medical-device validation.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  User["Researcher"] --> PC1["PC1 Web UI / CLI"]
+  PC1 --> Goal["Goal Store"]
+  Goal --> Approval["Approval Gate"]
+  Approval --> Client["RemoteWorkerClient"]
+  Client -->|"http://<pc2-private-ip>:9000"| Worker["PC2 Secure Worker"]
+
+  subgraph PC2["PC2 Private Boundary"]
+    Worker --> Commands["Command Registry"]
+    Commands --> Data["Data Analysis Addons"]
+    Commands --> LLM["llama.cpp\n127.0.0.1:8080"]
+    Data --> Release["Sentinel + Release Validator"]
+    LLM --> Release
+    Release --> Public["Public Cards / Events / Reports"]
+  end
+
+  Public --> Client
+  Client --> Goal
+```
+
+## Verify Without Installing Packages
+
+The repository uses Python stdlib only.
+
+```bash
+PYTHONPATH=src python3 -m unittest discover -s tests -v
+PYTHONPATH=src python3 scripts/check_plan_consistency.py
+```
+
+Latest verified result:
+
+```text
+Ran 268 tests in 96.406s
+OK
+```
+
+## Prepare Local LLM
+
+Run `llama.cpp` on PC2 or on the local test machine:
+
+```bash
+llama-server -hf unsloth/Qwen3.5-4B-GGUF:UD-Q4_K_XL --host 127.0.0.1 --port 8080
+```
+
+In another terminal:
+
+```bash
+export LLAMA_CPP_BASE_URL=http://127.0.0.1:8080
+export LLAMA_CPP_MODEL=qwen3.5-4b
+PYTHONPATH=src python3 scripts/check_llama_cpp.py
+```
+
+Default policy:
+
+- `LLAMA_CPP_BASE_URL` must be loopback.
+- remote LLM endpoints are blocked by default.
+- unavailable LLM means explicit failure, not fallback.
+
+## Local Co-Scientist CLI
+
+```bash
+export LLAMA_CPP_BASE_URL=http://127.0.0.1:8080
+export LLAMA_CPP_MODEL=qwen3.5-4b
+
+PYTHONPATH=src python3 scripts/run_coscientist_demo.py --case safe_demo --backend llama_cpp
+PYTHONPATH=src python3 scripts/run_coscientist_demo.py --case phi_leak --backend llama_cpp
+```
+
+Expected behavior:
+
+```text
+safe_demo -> completed
+phi_leak -> blocked_by_sentinel_v1
+```
+
+## Web UI
+
+```bash
+PYTHONPATH=src python3 scripts/run_web_demo.py --host 127.0.0.1 --port 8765
+```
+
+Open:
+
+```text
+http://127.0.0.1:8765
+```
+
+For a shared or remote-access machine, enable an API token:
+
+```bash
+export PI_AGENT_WEB_TOKEN='<random-session-token>'
+PYTHONPATH=src python3 scripts/run_web_demo.py --host 127.0.0.1 --port 8765
+```
+
+## Two-Machine Run
+
+Start the worker on PC2:
+
+```bash
+export PI_AGENT_WORKER_TOKEN='<random-session-token>'
+export PI_ALLOWED_CLIENTS='<pc1-private-ip>'
+export LLAMA_CPP_BASE_URL=http://127.0.0.1:8080
+export LLAMA_CPP_MODEL=qwen3.5-4b
+
+PYTHONPATH=src python3 scripts/run_secure_worker.py \
+  --host <pc2-private-ip> \
+  --port 9000 \
+  --dataset-manifest synthetic-demo=/absolute/path/on/pc2/manifest.csv \
+  --metrics-file baseline-metrics=/absolute/path/on/pc2/metrics.json \
+  --public-artifact pub-report-abc123=/absolute/path/on/pc2/public_report.json
+```
+
+Check the worker from PC1:
+
+```bash
+export PI_WORKER_URL='http://<pc2-private-ip>:9000'
+export PI_AGENT_WORKER_TOKEN='<same-random-session-token>'
+
+PYTHONPATH=src python3 scripts/check_direct_ip.py \
+  --worker-url "$PI_WORKER_URL" \
+  --run-smoke \
+  --check-llm \
+  --manifest-id synthetic-demo \
+  --artifact-id pub-report-abc123 \
+  --session-id demo-session-001
+```
+
+Final go/no-go:
+
+```bash
+PYTHONPATH=src python3 scripts/pi_agent_go_no_go.py \
+  --pc2-readiness runs/direct_ip_smoke/<pc2>_readiness.json \
+  --direct-ip runs/direct_ip_smoke/<pc1>_to_<pc2>_with_llm.json
+```
+
+## Goal Mode Flow
+
+```text
+Create Goal
+-> Ask research question
+-> propose analyze_data
+-> human approval
+-> run PC2 data analysis
+-> review public DataAnalysisCard
+-> propose hypothesis/review/evolve
+-> human approval
+-> run PC2 local LLM step
+-> finalize public report
+```
+
+LLM or experiment steps are rejected until the data preflight has produced a
+public `DataAnalysisCard`.
+
+## Documentation
+
+- [architecture.md](architecture.md): system architecture
+- [direct_ip_access.md](direct_ip_access.md): PC1/PC2 runbook
+- [pi_agent_addon_authoring.md](pi_agent_addon_authoring.md): addon guide
+- [pi_agent_goal_state_machine.md](pi_agent_goal_state_machine.md): goal state machine
+- [pi_agent_data_analysis_loop.md](pi_agent_data_analysis_loop.md): data-analysis loop
+- [pi_agent_threat_model.md](pi_agent_threat_model.md): threat model
+- [pi_agent_acceptance_audit.md](pi_agent_acceptance_audit.md): acceptance audit
+- [verification_report.md](verification_report.md): verification report
+
+## Safety Notice
+
+This is a private synthetic demo. Patient-adjacent use requires separate
+transport security, access policy, audit logging, privacy review, and red-team
+validation.

@@ -14,6 +14,8 @@ REQUIRED_FILES = [
     "README.md",
     "CONTRIBUTING.md",
     "SECURITY.md",
+    "docs/README.ko.md",
+    "docs/README.en.md",
     "docs/architecture.md",
     "docs/implementation_plan.md",
     "docs/direct_ip_access.md",
@@ -31,6 +33,8 @@ REQUIRED_FILES = [
 ]
 
 README_REQUIRED_LINKS = [
+    "docs/README.ko.md",
+    "docs/README.en.md",
     "docs/architecture.md",
     "docs/implementation_plan.md",
     "docs/direct_ip_access.md",
@@ -140,6 +144,8 @@ def _check_readme_links(errors: list[str]) -> None:
 def _check_forbidden_active_patterns(errors: list[str]) -> None:
     active_files = [
         "README.md",
+        "docs/README.ko.md",
+        "docs/README.en.md",
         "docs/architecture.md",
         "docs/implementation_plan.md",
         "docs/direct_ip_access.md",

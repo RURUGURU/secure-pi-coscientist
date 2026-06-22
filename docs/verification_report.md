@@ -75,7 +75,7 @@ PYTHONPATH=src python3 scripts/check_plan_consistency.py
 Latest local source result:
 
 ```text
-Ran 268 tests in 98.264s
+Ran 268 tests in 96.406s
 OK
 ```
 
