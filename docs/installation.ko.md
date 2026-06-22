@@ -41,10 +41,8 @@ PYTHONPATH=src python3 scripts/check_plan_consistency.py
 
 현재 검증된 기준:
 
-```text
-Ran 268 tests in 96.978s
-OK
-```
+현재 소스 검증 기준은 `271` tests, `OK`입니다. 실행 시간은 장비와 부하에 따라
+달라질 수 있습니다.
 
 ## 4. llama.cpp 설치
 
@@ -84,6 +82,15 @@ PYTHONPATH=src python3 scripts/check_llama_cpp.py
 - LLM이 없으면 가짜 응답으로 조용히 넘어가지 않고 명확히 실패합니다.
 
 ## 6. 설치 확인 smoke
+
+먼저 local LLM 없이도 가능한 one-machine rehearsal을 실행합니다.
+
+```bash
+PYTHONPATH=src python3 scripts/run_local_rehearsal_smoke.py \
+  --session-id local-rehearsal-install
+```
+
+그 다음 local LLM 서버가 준비된 환경에서 `llama.cpp` smoke를 실행합니다.
 
 ```bash
 export LLAMA_CPP_BASE_URL=http://127.0.0.1:8080

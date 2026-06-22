@@ -33,7 +33,7 @@ Core rules:
 | Data-analysis addons | Implemented |
 | Sentinel/public release validator | Implemented |
 | Evidence validator and go/no-go gate | Implemented |
-| Regression tests | `268` passing |
+| Regression tests | `271` passing |
 
 Out of scope:
 
@@ -76,12 +76,14 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
 PYTHONPATH=src python3 scripts/check_plan_consistency.py
 ```
 
-Latest verified result:
+Current source check summary:
 
 ```text
-Ran 268 tests in 96.978s
+Ran 271 tests
 OK
 ```
+
+Runtime is environment-dependent and is not an acceptance criterion.
 
 ## Prepare Local LLM
 

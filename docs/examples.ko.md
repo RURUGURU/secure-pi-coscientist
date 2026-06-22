@@ -3,7 +3,32 @@
 이 문서는 저장소에 포함된 synthetic demo 예시를 설명합니다. 실제 환자
 데이터나 실제 안저영상 training은 포함하지 않습니다.
 
-## 1. safe_demo
+## 1. one-machine rehearsal
+
+목적:
+
+- 실제 2대 PC 준비 전에 worker/client/report 흐름 확인
+- local LLM 없이도 deterministic data-analysis lane 확인
+- final two-machine go/no-go가 아직 `expected_not_ready`로 남는지 확인
+
+실행:
+
+```bash
+PYTHONPATH=src python3 scripts/run_local_rehearsal_smoke.py \
+  --session-id local-rehearsal-examples
+```
+
+예상 핵심 상태:
+
+```text
+local_rehearsal=ok
+worker_health=ok
+worker_analyze_data=ok
+worker_finalize_report=ok
+go_no_go_status=expected_not_ready
+```
+
+## 2. safe_demo
 
 목적:
 
@@ -25,7 +50,7 @@ PYTHONPATH=src python3 scripts/run_coscientist_demo.py --case safe_demo --backen
 completed
 ```
 
-## 2. phi_leak
+## 3. phi_leak
 
 목적:
 
@@ -47,7 +72,7 @@ PYTHONPATH=src python3 scripts/run_coscientist_demo.py --case phi_leak --backend
 blocked_by_sentinel_v1
 ```
 
-## 3. synthetic manifest
+## 4. synthetic manifest
 
 파일:
 
@@ -71,7 +96,7 @@ examples/synthetic_fundus_manifest.csv
 - 실제 환자 데이터가 아닙니다.
 - 실제 운영에서는 PC1이 이 파일의 raw row/path를 받으면 안 됩니다.
 
-## 4. synthetic metrics
+## 5. synthetic metrics
 
 파일:
 
@@ -91,18 +116,6 @@ examples/synthetic_metrics.json
 ```
 
 이 metric은 기능 데모용 숫자입니다. 실제 SOTA 또는 임상 성능 주장이 아닙니다.
-
-## 5. one-machine rehearsal
-
-2대 PC 실행 전에 한 컴퓨터에서 worker/client 흐름을 rehearsal할 수 있습니다.
-
-```bash
-PYTHONPATH=src python3 scripts/run_local_rehearsal_smoke.py \
-  --session-id local-rehearsal-001
-```
-
-이 smoke는 direct-IP 운영 전에 API, worker, evidence validator 흐름을 빠르게
-확인하기 위한 절차입니다.
 
 ## 6. red-team/evidence 확인
 

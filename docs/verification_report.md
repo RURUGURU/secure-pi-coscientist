@@ -3,16 +3,20 @@
 This report records public-safe verification state for the repository. Generated
 raw evidence files stay under `runs/` and are not committed.
 
-## Latest Verified Scope
+## Current Source-Verified Scope
 
-Verified scope:
+Verified in the source checkout:
 
 - local stdlib test suite,
 - local plan consistency checks,
-- local synthetic web/worker goal flow,
-- two-machine direct numeric-IP smoke with PC1 and PC2,
-- PC2-local `llama.cpp` readiness,
-- final deployment evidence gate.
+- local synthetic web/worker goal flow through unit tests,
+- one-machine rehearsal smoke when run locally.
+
+Not source-verified by committed evidence:
+
+- actual two-machine direct numeric-IP smoke with a target PC1 and PC2,
+- actual PC2-local `llama.cpp` happy path,
+- final deployment go/no-go evidence for a target network.
 
 Data scope:
 
@@ -22,7 +26,8 @@ Data scope:
 
 ## Expected Evidence Files
 
-The final two-machine gate consumes:
+The final two-machine gate must consume freshly generated target-environment
+evidence:
 
 ```text
 runs/direct_ip_smoke/<pc2>_readiness.json
@@ -31,7 +36,7 @@ runs/direct_ip_smoke/<pc1>_to_<pc2>_with_llm.json
 
 These files must not be committed. They may contain public-safe HMAC identity
 and session information, but they are operational evidence rather than source
-code.
+code. A clean source checkout is expected to contain only `runs/.gitignore`.
 
 ## Required Validation Commands
 
@@ -72,14 +77,16 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
 PYTHONPATH=src python3 scripts/check_plan_consistency.py
 ```
 
-Latest local source result:
+Current local source result:
 
 ```text
-Ran 268 tests in 96.978s
+Ran 271 tests
 OK
 ```
 
-Latest local plan result:
+Runtime is environment-dependent and is not an acceptance criterion.
+
+Current local plan result:
 
 ```text
 plan_consistency=ok
@@ -89,13 +96,14 @@ red_team_coverage=loaded
 
 ## QA/QC Status
 
-- Unit tests: Pass, 268 tests.
+- Unit tests: Pass, 271 tests.
 - Plan consistency: Pass.
 - Synthetic data only: Pass by repository contents.
 - Real PHI safety: Not applicable.
 - Clinical performance: Not applicable.
 - Generated evidence in git: should be excluded by `.gitignore`.
 - Local model weights in git: should be excluded by `.gitignore`.
+- Two-machine evidence: Not run in a clean source checkout; rerun per target network.
 
 ## Residual Risk
 

@@ -1044,7 +1044,7 @@
           "ref": "tests/test_coscientist_demo.py::DirectIpCheckScriptTests::test_validate_direct_ip_evidence_rejects_internal_llm_base_url"
         }
       ],
-      "residual_risk": "Operators can override remote LLM egress only through explicit environment policy."
+      "residual_risk": "Remote LLM egress is out of scope for v1; future support must add a separate reviewed policy and tests."
     },
     {
       "case_id": "unsuppressed_small_count_metric",

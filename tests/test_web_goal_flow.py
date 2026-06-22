@@ -140,6 +140,42 @@ class WebGoalFlowTests(unittest.TestCase):
         self.assertEqual(200, status)
         self.assertEqual(["goal_created"], [event["event_type"] for event in events_payload["events"]])
 
+    def test_usage_doc_goal_api_payloads_work_with_token_mode(self) -> None:
+        old_token = os.environ.get("PI_AGENT_WEB_TOKEN")
+        os.environ["PI_AGENT_WEB_TOKEN"] = "usage-doc-token"
+        auth = {"Authorization": "Bearer usage-doc-token"}
+        try:
+            status, payload = self._request(
+                "POST",
+                "/api/goals",
+                {
+                    "title": "synthetic fundus demo",
+                    "objective": "Run one reviewed safe aggregate data-analysis step.",
+                },
+                headers=auth,
+            )
+            self.assertEqual(201, status)
+            goal_id = payload["goal"]["goal_id"]
+
+            status, payload = self._request(
+                "POST",
+                f"/api/goals/{goal_id}/messages",
+                {
+                    "message": "Please propose one safe aggregate data-analysis step.",
+                    "command": "analyze_data",
+                    "command_args": {"manifest_id": "synthetic-demo"},
+                    "evidence_refs": ["operator-question"],
+                },
+                headers=auth,
+            )
+            self.assertEqual(200, status)
+            self.assertEqual("analyze_data", payload["proposal"]["command"])
+        finally:
+            if old_token is None:
+                os.environ.pop("PI_AGENT_WEB_TOKEN", None)
+            else:
+                os.environ["PI_AGENT_WEB_TOKEN"] = old_token
+
     def test_goal_creation_rejects_url_or_token_like_public_text(self) -> None:
         status, payload = self._request(
             "POST",
@@ -187,6 +223,15 @@ class WebGoalFlowTests(unittest.TestCase):
         self.assertIn("evidence_refs: evidenceRefs", js)
         self.assertNotIn('command_args: {manifest_id: "synthetic-demo"}', js)
         self.assertNotIn('evidence_refs: ["data-inventory"]', js)
+
+    def test_goal_ui_uses_session_storage_for_web_token(self) -> None:
+        static_dir = Path(__file__).resolve().parents[1] / "src" / "pi_agent" / "web" / "static"
+        js = (static_dir / "app.js").read_text(encoding="utf-8")
+
+        self.assertIn('window.sessionStorage.setItem("pi_agent_web_token"', js)
+        self.assertIn('window.sessionStorage.getItem("pi_agent_web_token"', js)
+        self.assertIn('window.sessionStorage.removeItem("pi_agent_web_token"', js)
+        self.assertNotIn("window.localStorage", js)
 
     def test_goal_ui_uses_incremental_event_cursor_for_continuous_updates(self) -> None:
         static_dir = Path(__file__).resolve().parents[1] / "src" / "pi_agent" / "web" / "static"

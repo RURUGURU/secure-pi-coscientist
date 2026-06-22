@@ -44,9 +44,10 @@ async function checkHealth() {
 function authHeaders() {
   const token = tokenInput.value.trim();
   if (!token) {
+    window.sessionStorage.removeItem("pi_agent_web_token");
     return {};
   }
-  window.localStorage.setItem("pi_agent_web_token", token);
+  window.sessionStorage.setItem("pi_agent_web_token", token);
   return {"Authorization": `Bearer ${token}`};
 }
 
@@ -428,5 +429,5 @@ refreshGoalButton.addEventListener("click", () => {
     goalStateEl.textContent = `error=${err.message}`;
   });
 });
-tokenInput.value = window.localStorage.getItem("pi_agent_web_token") || "";
+tokenInput.value = window.sessionStorage.getItem("pi_agent_web_token") || "";
 checkHealth();

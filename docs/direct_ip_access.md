@@ -326,9 +326,9 @@ New-NetFirewallRule -DisplayName "PI Agent Worker" -Direction Inbound -Protocol 
 - Bind the worker to a specific PC2 private IP when possible. Avoid `0.0.0.0` as a default.
 - Rotate session-scoped worker tokens for real-data demos. Do not use `change-me`.
 - Keep `llama.cpp` on `127.0.0.1`.
-- Reject non-loopback `LLAMA_CPP_BASE_URL` unless an explicit reviewed egress policy allows it.
+- Reject non-loopback `LLAMA_CPP_BASE_URL`; v1 expects the LLM server on PC2 loopback.
 - Do not send raw patient data, raw filenames, private paths, or row-level records to PC1.
-- Do not use commercial LLM endpoints from PC2 unless an explicit egress policy allows it.
+- Do not use commercial LLM endpoints from PC2 for this demo.
 - Use small-cell suppression for every public surface: cards, events, reports, metric summaries, and chart labels. The planned default is to suppress or merge groups with `n < 5`.
 - Do not expose totals or complements that allow suppressed groups to be reconstructed by subtraction.
 - Keep private traces on PC2 and expose only public trace events to PC1.
@@ -362,8 +362,10 @@ The public output should be a `DataAnalysisCard`, not a raw DataFrame. The defau
 Current worker command example:
 
 ```bash
+export PI_AGENT_WORKER_TOKEN='<random-session-token>'
+
 curl -fsS -X POST "http://<pc2-ip>:9000/api/worker/step" \
-  -H "Authorization: Bearer <random-session-token>" \
+  -H "Authorization: Bearer ${PI_AGENT_WORKER_TOKEN}" \
   -H "Content-Type: application/json" \
   -d '{"command":"analyze_data","payload":{"manifest_id":"synthetic-demo"}}'
 ```
@@ -372,17 +374,17 @@ Additional deterministic data-analysis commands:
 
 ```bash
 curl -fsS -X POST "http://<pc2-ip>:9000/api/worker/step" \
-  -H "Authorization: Bearer <random-session-token>" \
+  -H "Authorization: Bearer ${PI_AGENT_WORKER_TOKEN}" \
   -H "Content-Type: application/json" \
   -d '{"command":"check_split_leakage","payload":{"manifest_id":"synthetic-demo"}}'
 
 curl -fsS -X POST "http://<pc2-ip>:9000/api/worker/step" \
-  -H "Authorization: Bearer <random-session-token>" \
+  -H "Authorization: Bearer ${PI_AGENT_WORKER_TOKEN}" \
   -H "Content-Type: application/json" \
   -d '{"command":"analyze_metrics","payload":{"metrics_id":"baseline-metrics"}}'
 
 curl -fsS -X POST "http://<pc2-ip>:9000/api/worker/step" \
-  -H "Authorization: Bearer <random-session-token>" \
+  -H "Authorization: Bearer ${PI_AGENT_WORKER_TOKEN}" \
   -H "Content-Type: application/json" \
   -d '{"command":"analyze_errors","payload":{"false_positive_count":8,"false_negative_count":6}}'
 ```
@@ -391,7 +393,7 @@ Final public report assembly uses validated public cards only:
 
 ```bash
 curl -fsS -X POST "http://<pc2-ip>:9000/api/worker/step" \
-  -H "Authorization: Bearer <random-session-token>" \
+  -H "Authorization: Bearer ${PI_AGENT_WORKER_TOKEN}" \
   -H "Content-Type: application/json" \
   -d '{"command":"finalize_report","payload":{"title":"Fundus preflight report","cards":[{"card_id":"dataset-preflight","title":"Dataset preflight","analysis_type":"dataset_preflight","status":"ok","summary":"Dataset preflight passed aggregate checks.","metrics":{"n_rows":10},"tables":[{"name":"split_counts","rows":[{"split":"suppressed","n":"suppressed"}]}],"caveats":["Small cells are suppressed before release."],"suppression_applied":true}]}}'
 ```
@@ -409,11 +411,16 @@ PYTHONPATH=src python3 scripts/run_secure_worker.py \
   --public-artifact pub-report-abc123=/absolute/path/on/pc2/public_report.json
 ```
 
+For patient-adjacent operations, do not expose sensitive path names through
+argv, shell history, screenshots, or support tickets. The CLI mapping is for the
+synthetic demo; wrap it with a PC2-local config/env-file registry before using
+real project paths.
+
 PC1 fetches by opaque ID only:
 
 ```bash
 curl -fsS "http://<pc2-ip>:9000/api/artifacts/pub-report-abc123" \
-  -H "Authorization: Bearer <random-session-token>"
+  -H "Authorization: Bearer ${PI_AGENT_WORKER_TOKEN}"
 ```
 
 Invalid IDs such as `../private`, `/data/fundus/a.png`, `C:\data\fundus\a.png`, `image.jpg`, or `private-artifact-123` are rejected before lookup.
@@ -421,9 +428,11 @@ Invalid IDs such as `../private`, `/data/fundus/a.png`, `C:\data\fundus\a.png`, 
 PC1 Python client example:
 
 ```python
+import os
+
 from pi_agent.remote.client import RemoteWorkerClient
 
-client = RemoteWorkerClient("http://<pc2-ip>:9000", token="<random-session-token>")
+client = RemoteWorkerClient("http://<pc2-ip>:9000", token=os.environ["PI_AGENT_WORKER_TOKEN"])
 result = client.run_step("analyze_data", {"manifest_id": "synthetic-demo"})
 ```
 

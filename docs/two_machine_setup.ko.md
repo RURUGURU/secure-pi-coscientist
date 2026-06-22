@@ -72,6 +72,14 @@ PYTHONPATH=src python3 scripts/check_pc2_readiness.py \
   --evidence-out runs/direct_ip_smoke/pc2_readiness.json
 ```
 
+주의:
+
+- 실제 patient-adjacent 경로를 `--dataset-manifest ID=/absolute/path` 형태로
+  장기 프로세스 argv, shell history, 화면 녹화, 지원 티켓에 남기지 마세요.
+- 이 저장소의 CLI는 synthetic demo 편의를 위해 argv 매핑을 지원하지만,
+  실제 운영 전에는 PC2 내부 config/env-file 방식으로 registry를 감싸는 별도
+  wrapper를 두는 것이 안전합니다.
+
 readiness evidence 검증:
 
 ```bash

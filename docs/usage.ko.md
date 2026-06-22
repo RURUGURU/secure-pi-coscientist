@@ -50,6 +50,9 @@ export PI_AGENT_WEB_TOKEN='<random-session-token>'
 PYTHONPATH=src python3 scripts/run_web_demo.py --host 127.0.0.1 --port 8765
 ```
 
+브라우저 UI는 token을 현재 탭 session에만 저장합니다. 공유 브라우저 프로필,
+화면 녹화, 원격 지원 세션에서는 사용 후 탭을 닫고 token을 재사용하지 마세요.
+
 ## 3. Goal mode 기본 흐름
 
 ```text
@@ -75,9 +78,12 @@ Create Goal
 Goal 생성:
 
 ```bash
+export PI_AGENT_WEB_TOKEN='<random-session-token>'
+
 curl -fsS -X POST http://127.0.0.1:8765/api/goals \
   -H 'Content-Type: application/json' \
-  -d '{"title":"synthetic fundus demo"}'
+  -H "Authorization: Bearer ${PI_AGENT_WEB_TOKEN}" \
+  -d '{"title":"synthetic fundus demo","objective":"Run one reviewed safe aggregate data-analysis step."}'
 ```
 
 질문 또는 명령 입력:
@@ -85,7 +91,8 @@ curl -fsS -X POST http://127.0.0.1:8765/api/goals \
 ```bash
 curl -fsS -X POST http://127.0.0.1:8765/api/goals/<goal-id>/messages \
   -H 'Content-Type: application/json' \
-  -d '{"message":"analyze synthetic-demo first","command_args":{},"evidence_refs":[]}'
+  -H "Authorization: Bearer ${PI_AGENT_WEB_TOKEN}" \
+  -d '{"message":"Please propose one safe aggregate data-analysis step.","command":"analyze_data","command_args":{"manifest_id":"synthetic-demo"},"evidence_refs":["operator-question"]}'
 ```
 
 proposal 승인:
@@ -93,6 +100,7 @@ proposal 승인:
 ```bash
 curl -fsS -X POST http://127.0.0.1:8765/api/goals/<goal-id>/approve-proposal \
   -H 'Content-Type: application/json' \
+  -H "Authorization: Bearer ${PI_AGENT_WEB_TOKEN}" \
   -d '{"step_id":"<step-id>","proposal_hash":"<proposal-hash>"}'
 ```
 
@@ -101,6 +109,7 @@ curl -fsS -X POST http://127.0.0.1:8765/api/goals/<goal-id>/approve-proposal \
 ```bash
 curl -fsS -X POST http://127.0.0.1:8765/api/goals/<goal-id>/run-approved-step \
   -H 'Content-Type: application/json' \
+  -H "Authorization: Bearer ${PI_AGENT_WEB_TOKEN}" \
   -d '{"step_id":"<step-id>","proposal_hash":"<proposal-hash>"}'
 ```
 
@@ -109,8 +118,12 @@ curl -fsS -X POST http://127.0.0.1:8765/api/goals/<goal-id>/run-approved-step \
 ```bash
 curl -fsS -X POST http://127.0.0.1:8765/api/goals/<goal-id>/finalize-report \
   -H 'Content-Type: application/json' \
+  -H "Authorization: Bearer ${PI_AGENT_WEB_TOKEN}" \
   -d '{"title":"Synthetic co-scientist report"}'
 ```
+
+토큰 모드를 사용하지 않는 local-only 테스트에서는 `Authorization` 헤더 줄을
+제거할 수 있습니다.
 
 ## 5. 생성 산출물
 

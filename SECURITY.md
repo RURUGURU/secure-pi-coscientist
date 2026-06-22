@@ -41,8 +41,8 @@ open public issues containing:
 
 - PC2 holds private data and local model execution.
 - PC1 receives public-safe outputs only.
-- `LLAMA_CPP_BASE_URL` stays on `127.0.0.1` or `localhost` unless a separate
-  egress review approves otherwise.
+- `LLAMA_CPP_BASE_URL` stays on `127.0.0.1` or `localhost`; v1 does not support
+  remote LLM egress.
 - Worker URLs are base URLs with private numeric IPs only.
 - Plain HTTP is limited to synthetic demos or isolated lab networks.
 

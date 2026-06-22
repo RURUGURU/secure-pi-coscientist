@@ -24,7 +24,7 @@ Out of scope:
 - public internet exposure,
 - production security certification.
 
-## Current Verified State
+## Current Source-Verified State
 
 Date checked: 2026-06-22
 
@@ -34,12 +34,14 @@ Source validation command:
 PYTHONPATH=src python3 -m unittest discover -s tests -v
 ```
 
-Latest local result:
+Current local source result:
 
 ```text
-Ran 268 tests in 96.978s
+Ran 271 tests
 OK
 ```
+
+Runtime is environment-dependent and is not part of the acceptance criterion.
 
 Plan validation command:
 
@@ -55,7 +57,8 @@ red_team_cases=loaded
 red_team_coverage=loaded
 ```
 
-The latest two-machine synthetic deployment smoke should additionally produce:
+Target two-machine synthetic deployment smoke must additionally produce fresh
+evidence in the target environment:
 
 ```text
 deployment_evidence_status=ok
@@ -94,6 +97,16 @@ find . -type d -name __pycache__ -prune -exec rm -rf {} +
 find runs -type f ! -name .gitignore -delete
 PYTHONPATH=src python3 -m unittest discover -s tests -v
 PYTHONPATH=src python3 scripts/check_plan_consistency.py
+```
+
+Windows PowerShell equivalent:
+
+```powershell
+Get-ChildItem -Recurse -Directory -Filter __pycache__ | Remove-Item -Recurse -Force
+Get-ChildItem runs -Recurse -File | Where-Object {$_.Name -ne '.gitignore'} | Remove-Item -Force
+$env:PYTHONPATH = 'src'
+py -3 -m unittest discover -s tests -v
+py -3 scripts/check_plan_consistency.py
 ```
 
 Run before presenting a two-machine demo:

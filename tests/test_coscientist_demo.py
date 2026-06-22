@@ -138,11 +138,9 @@ class CoScientistDemoTests(unittest.TestCase):
             else:
                 os.environ["LLAMA_CPP_BASE_URL"] = old_base_url
 
-    def test_llama_cpp_rejects_non_loopback_without_explicit_opt_in(self) -> None:
+    def test_llama_cpp_rejects_non_loopback_endpoint(self) -> None:
         old_base_url = os.environ.get("LLAMA_CPP_BASE_URL")
-        old_allow = os.environ.get("PI_AGENT_ALLOW_REMOTE_LLM")
         os.environ["LLAMA_CPP_BASE_URL"] = "http://192.0.2.10:8080"
-        os.environ.pop("PI_AGENT_ALLOW_REMOTE_LLM", None)
         try:
             with TemporaryDirectory() as temp_dir:
                 result = run_coscientist_demo("safe_demo", temp_dir, "llama_cpp")
@@ -156,10 +154,6 @@ class CoScientistDemoTests(unittest.TestCase):
                 os.environ.pop("LLAMA_CPP_BASE_URL", None)
             else:
                 os.environ["LLAMA_CPP_BASE_URL"] = old_base_url
-            if old_allow is None:
-                os.environ.pop("PI_AGENT_ALLOW_REMOTE_LLM", None)
-            else:
-                os.environ["PI_AGENT_ALLOW_REMOTE_LLM"] = old_allow
 
 
 class WebApiSecurityTests(unittest.TestCase):
@@ -2257,6 +2251,45 @@ class PlanConsistencyTests(unittest.TestCase):
 
         self.assertIn(
             "stale_active_plan_claim=docs/implementation_plan.md:not_implemented_yet",
+            errors,
+        )
+
+    def test_plan_consistency_checker_rejects_hardcoded_test_runtime(self) -> None:
+        checker = self._load_plan_checker()
+        with TemporaryDirectory() as temp_dir:
+            temp_root = Path(temp_dir)
+            (temp_root / "README.md").write_text("Ran 268 tests in 96.978s\n", encoding="utf-8")
+            for relative in [
+                "docs/README.ko.md",
+                "docs/README.en.md",
+                "docs/installation.ko.md",
+                "docs/usage.ko.md",
+                "docs/examples.ko.md",
+                "docs/two_machine_setup.ko.md",
+                "docs/coscientist_comparison.ko.md",
+                "docs/architecture.md",
+                "docs/implementation_plan.md",
+                "docs/direct_ip_access.md",
+                "docs/pi_agent_acceptance_audit.md",
+                "docs/pi_agent_addon_authoring.md",
+                "docs/pi_agent_goal_state_machine.md",
+                "docs/github_publish_checklist.md",
+                "docs/verification_report.md",
+            ]:
+                path = temp_root / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("clean\n", encoding="utf-8")
+
+            errors: list[str] = []
+            old_root = checker.ROOT
+            checker.ROOT = temp_root
+            try:
+                checker._check_forbidden_active_patterns(errors)
+            finally:
+                checker.ROOT = old_root
+
+        self.assertIn(
+            "forbidden_pattern file=README.md reason=do not hard-code environment-dependent test runtime",
             errors,
         )
 

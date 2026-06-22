@@ -23,7 +23,7 @@
     <img alt="Python" src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white">
     <img alt="Dependencies" src="https://img.shields.io/badge/Dependencies-stdlib--only-0B6E4F?style=for-the-badge">
     <img alt="LLM" src="https://img.shields.io/badge/LLM-local%20llama.cpp-6B4EFF?style=for-the-badge">
-    <img alt="Tests" src="https://img.shields.io/badge/Tests-268%20passing-1F883D?style=for-the-badge">
+    <img alt="Tests" src="https://img.shields.io/badge/Tests-271%20passing-1F883D?style=for-the-badge">
   </p>
 
   <p>
@@ -40,7 +40,7 @@
 
 **Secure PI Co-Scientist**는 PC1이 연구 질문과 approval을 담당하고, PC2가
 private data, local `llama.cpp`, Sentinel, data analysis를 담당하는
-co-scientist 스타일 연구 데모입니다.
+co-scientist 스타일의 **minimal secure demo**입니다.
 
 목표는 SOTA 성능 검증이 아니라, 아래 구조가 실제로 분리되어 동작하는지
 보여주는 것입니다.
@@ -119,7 +119,7 @@ LLM step과 experiment step은 data preflight 결과가 public card로 먼저
 | deterministic data-analysis addons | 구현 |
 | Sentinel/public release validator | 구현 |
 | evidence validator와 go/no-go gate | 구현 |
-| regression suite | `268` tests passing |
+| regression suite | `271` tests passing |
 
 구현 범위가 아닌 것:
 
@@ -129,6 +129,7 @@ LLM step과 experiment step은 data preflight 결과가 public card로 먼저
 - production TLS/mTLS 구성
 - 병원 보안 심의 완료
 - 의료기기 수준 검증
+- 논문형 ranking tournament, proximity search, 다중 후보 debate loop
 
 ## 빠른 시작
 
@@ -141,9 +142,13 @@ cd secure-pi-coscientist
 
 PYTHONPATH=src python3 -m unittest discover -s tests -v
 PYTHONPATH=src python3 scripts/check_plan_consistency.py
+PYTHONPATH=src python3 scripts/run_local_rehearsal_smoke.py --session-id local-rehearsal-readme
 ```
 
-local LLM을 준비한 뒤:
+`run_local_rehearsal_smoke.py`는 한 컴퓨터에서 worker/client/report 흐름을
+빠르게 확인합니다. 실제 2대 PC 준비 전 가장 작은 smoke입니다.
+
+local LLM 실사용 smoke는 `llama.cpp`를 준비한 뒤 별도로 실행합니다.
 
 ```bash
 llama-server -hf unsloth/Qwen3.5-4B-GGUF:UD-Q4_K_XL --host 127.0.0.1 --port 8080
@@ -203,6 +208,7 @@ PC1: public report 확인
 | [docs/usage.ko.md](docs/usage.ko.md) | CLI, Web UI, goal mode 사용법 |
 | [docs/examples.ko.md](docs/examples.ko.md) | safe/blocked/data-analysis 예시 |
 | [docs/two_machine_setup.ko.md](docs/two_machine_setup.ko.md) | PC1/PC2 direct-IP 연결 절차 |
+| [docs/coscientist_comparison.ko.md](docs/coscientist_comparison.ko.md) | 논문형 co-scientist와 이 demo의 차이 |
 | [docs/README.en.md](docs/README.en.md) | English guide |
 | [docs/architecture.md](docs/architecture.md) | system architecture |
 | [docs/implementation_plan.md](docs/implementation_plan.md) | implementation phases |

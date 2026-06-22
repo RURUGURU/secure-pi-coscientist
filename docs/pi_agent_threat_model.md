@@ -43,7 +43,7 @@ Main boundaries:
 
 - Raw patient data never leaves PC2.
 - PC2 `llama.cpp` endpoint stays loopback-only.
-- Non-loopback LLM endpoints are rejected unless a reviewed egress override is explicitly enabled.
+- Non-loopback LLM endpoints are rejected; v1 does not support remote LLM egress.
 - Public responses contain no patient IDs, MRNs, accessions, absolute paths, raw filenames, row-level records, or private artifact IDs.
 - Every public artifact ref is opaque and server-resolved.
 - `goal_id`, `trace_id`, and artifact IDs are validated before filesystem lookup.

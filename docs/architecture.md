@@ -182,22 +182,36 @@ goal question
 -> final public report
 ```
 
-## Co-Scientist Best-Practice Mapping
+## Minimal Co-Scientist Analog Mapping
 
-| External pattern | Minimal implementation |
-| --- | --- |
-| Supervisor / PI | PC1 orchestrator and goal store |
-| Tool use | PC2 worker command registry |
-| Guardrails | Sentinel and public release validator |
-| Tracing | trace files and public event streams |
-| Human-in-the-loop | proposal approval and review acknowledgements |
-| Reflection | `review_plan` and critic/review events |
-| Evolution | `evolve_plan` and revised plan events |
-| Meta-review | `finalize_report` |
+| External pattern | Minimal analog in this repo | Status |
+| --- | --- | --- |
+| Supervisor / PI | PC1 orchestrator and goal store | Implemented |
+| Tool use | PC2 worker command registry | Implemented |
+| Guardrails | Sentinel and public release validator | Implemented |
+| Tracing | trace files and public event streams | Implemented |
+| Human-in-the-loop | PC1 goal-mode proposal approval and review acknowledgements | Implemented |
+| Reflection | `review_plan` and critic/review events | Implemented |
+| Evolution | `evolve_plan` and revised plan events | Implemented |
+| Meta-review | `finalize_report` deterministic report assembly | Limited |
+| Ranking tournament | Multi-candidate Elo/tournament selection | Not implemented |
+| Proximity search | Literature/embedding proximity search | Not implemented |
+| Multi-agent debate | Pairwise debate across multiple candidates | Not implemented |
 
 The design follows the same high-level separation used by agent frameworks:
 orchestration, tools, guardrails, handoff boundaries, and traces are separate
 units. This keeps the demo debuggable on a small PC1/PC2 setup.
+
+Human approval is enforced by the PC1 goal-mode workflow before running an
+approved step. The raw PC2 worker API is still protected by token and client
+allowlist, but it is not a universal signed-approval enforcement layer for every
+command. The local CLI harness is a single-machine presentation flow, not the
+approval-gated production path.
+
+LLM grounding is summary-level public grounding: LLM commands use released
+public evidence references and summaries, not private rows or raw file paths.
+Future richer grounding should add command-specific allowlisted fields and
+metric spans before expanding the public evidence schema.
 
 ## Non-Goals
 

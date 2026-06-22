@@ -66,10 +66,6 @@ class LlamaCppBackend:
             return self._get_json("/health")
 
     def _ensure_loopback_or_explicit_remote(self) -> None:
-        allow_remote = os.environ.get("PI_AGENT_ALLOW_REMOTE_LLM", "").lower() in {"1", "true", "yes"}
-        if allow_remote:
-            return
-
         parsed = urlparse(self.base_url)
         host = parsed.hostname
         if not host:
@@ -81,9 +77,7 @@ class LlamaCppBackend:
                 return
         except ValueError:
             pass
-        raise LLMBackendError(
-            "non_loopback_llama_cpp_blocked: set PI_AGENT_ALLOW_REMOTE_LLM=1 to use a non-loopback endpoint"
-        )
+        raise LLMBackendError("non_loopback_llama_cpp_blocked: LLAMA_CPP_BASE_URL must be loopback for this demo")
 
     def _get_json(self, path: str) -> dict[str, Any]:
         url = f"{self.base_url}{path}"

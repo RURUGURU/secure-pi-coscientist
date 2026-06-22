@@ -20,6 +20,7 @@ REQUIRED_FILES = [
     "docs/usage.ko.md",
     "docs/examples.ko.md",
     "docs/two_machine_setup.ko.md",
+    "docs/coscientist_comparison.ko.md",
     "docs/architecture.md",
     "docs/implementation_plan.md",
     "docs/direct_ip_access.md",
@@ -43,6 +44,7 @@ README_REQUIRED_LINKS = [
     "docs/usage.ko.md",
     "docs/examples.ko.md",
     "docs/two_machine_setup.ko.md",
+    "docs/coscientist_comparison.ko.md",
     "docs/architecture.md",
     "docs/implementation_plan.md",
     "docs/direct_ip_access.md",
@@ -67,6 +69,7 @@ FORBIDDEN_ACTIVE_PATTERNS = [
     (re.compile(r"magic" r"dns", re.IGNORECASE), "managed DNS must not be part of direct-IP plan"),
     (re.compile(r"tailnet", re.IGNORECASE), "tailnet must not be part of direct-IP plan"),
     (re.compile(r"0\.0\.0\.0 --port"), "worker examples must bind a specific PC2 private IP"),
+    (re.compile(r"Ran\s+\d+\s+tests\s+in\s+\d+\.\d+s"), "do not hard-code environment-dependent test runtime"),
 ]
 
 REMOVED_NON_DIRECT_IP_PATHS = [
@@ -158,6 +161,7 @@ def _check_forbidden_active_patterns(errors: list[str]) -> None:
         "docs/usage.ko.md",
         "docs/examples.ko.md",
         "docs/two_machine_setup.ko.md",
+        "docs/coscientist_comparison.ko.md",
         "docs/architecture.md",
         "docs/implementation_plan.md",
         "docs/direct_ip_access.md",

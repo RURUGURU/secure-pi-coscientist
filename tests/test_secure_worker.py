@@ -852,9 +852,7 @@ class SecureWorkerTests(unittest.TestCase):
 
     def test_non_loopback_llm_endpoint_is_rejected_by_default(self) -> None:
         old_base_url = os.environ.get("LLAMA_CPP_BASE_URL")
-        old_allow = os.environ.get("PI_AGENT_ALLOW_REMOTE_LLM")
         os.environ["LLAMA_CPP_BASE_URL"] = "http://192.0.2.10:8080"
-        os.environ.pop("PI_AGENT_ALLOW_REMOTE_LLM", None)
         try:
             status, payload = self._request(
                 "POST",
@@ -885,10 +883,6 @@ class SecureWorkerTests(unittest.TestCase):
                 os.environ.pop("LLAMA_CPP_BASE_URL", None)
             else:
                 os.environ["LLAMA_CPP_BASE_URL"] = old_base_url
-            if old_allow is None:
-                os.environ.pop("PI_AGENT_ALLOW_REMOTE_LLM", None)
-            else:
-                os.environ["PI_AGENT_ALLOW_REMOTE_LLM"] = old_allow
 
 
 if __name__ == "__main__":

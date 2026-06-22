@@ -12,7 +12,8 @@
 | 2 | [usage.ko.md](usage.ko.md) | CLI, Web UI, goal mode 사용 |
 | 3 | [examples.ko.md](examples.ko.md) | safe/blocked/data-analysis 예시 |
 | 4 | [two_machine_setup.ko.md](two_machine_setup.ko.md) | PC1/PC2 direct-IP 연결 |
-| 5 | [verification_report.md](verification_report.md) | 현재 검증 결과 |
+| 5 | [coscientist_comparison.ko.md](coscientist_comparison.ko.md) | 논문형 co-scientist와 이 demo의 차이 |
+| 6 | [verification_report.md](verification_report.md) | 검증 범위와 필요한 evidence |
 
 ## 핵심 구조
 
@@ -38,7 +39,7 @@ PC1은 private path나 patient row를 받지 않습니다. PC2는 local ID를 �
 | deterministic data-analysis addons | 구현 |
 | Sentinel/public release validator | 구현 |
 | evidence validator와 go/no-go gate | 구현 |
-| regression suite | `268` tests passing |
+| regression suite | `271` tests passing |
 
 ## 최신 검증 결과
 
@@ -47,16 +48,15 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
 PYTHONPATH=src python3 scripts/check_plan_consistency.py
 ```
 
-```text
-Ran 268 tests in 96.978s
-OK
-```
+현재 소스 검증 기준은 `271` tests, `OK`입니다. 실행 시간은 장비와 부하에 따라
+달라지므로 문서의 acceptance 기준에 포함하지 않습니다.
 
 ## 참고 문서
 
 - [architecture.md](architecture.md): 전체 구조
 - [implementation_plan.md](implementation_plan.md): 구현 단계와 범위
 - [direct_ip_access.md](direct_ip_access.md): 상세 direct-IP runbook
+- [coscientist_comparison.ko.md](coscientist_comparison.ko.md): 외부 co-scientist 대비 범위
 - [pi_agent_addon_authoring.md](pi_agent_addon_authoring.md): addon 작성법
 - [pi_agent_goal_state_machine.md](pi_agent_goal_state_machine.md): goal 상태 전이
 - [pi_agent_data_analysis_loop.md](pi_agent_data_analysis_loop.md): data-analysis loop
