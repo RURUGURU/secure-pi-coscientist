@@ -23,7 +23,7 @@
     <img alt="Python" src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white">
     <img alt="Dependencies" src="https://img.shields.io/badge/Dependencies-stdlib--only-0B6E4F?style=for-the-badge">
     <img alt="LLM" src="https://img.shields.io/badge/LLM-local%20llama.cpp-6B4EFF?style=for-the-badge">
-    <img alt="Tests" src="https://img.shields.io/badge/Tests-273%20passing-1F883D?style=for-the-badge">
+    <img alt="Tests" src="https://img.shields.io/badge/Tests-274%20passing-1F883D?style=for-the-badge">
   </p>
 
   <p>
@@ -38,16 +38,18 @@
 
 ## 무엇인가
 
-**Secure PI Co-Scientist**는 병원/연구실처럼 외부 LLM에 데이터를 바로 보내기
-어려운 환경을 위한 local-first co-scientist 프로토타입입니다.
+**Secure PI Co-Scientist**는 병원/연구실 내부망을 위한 co-scientist 스타일
+연구 프로토타입입니다.
 
-연구자가 질문을 입력하면 시스템은 합성 데이터를 기준으로 데이터 점검,
-가설 제안, 검토, 수정안 생성, 리포트 생성을 순서대로 실행합니다. LLM은
-`llama.cpp`로 로컬에서 호출하고, 외부로 보여줄 수 있는 내용은
-public card/report 형태로만 정리합니다.
+핵심은 모델 성능 경쟁이 아니라 **PI 역할**과 **secure worker 역할**을
+분리하고, 두 역할이 정해진 harness를 통해서만 소통하게 만드는 것입니다.
+연구자는 PC1에서 질문을 만들고 승인하며, PC2는 private data, local
+`llama.cpp`, Sentinel, data-analysis addon을 이용해 실행합니다. PC1으로
+돌아오는 것은 raw path나 row가 아니라 public card/event/report뿐입니다.
 
-첫 실행은 한 컴퓨터에서 가능합니다. 필요하면 나중에 사용자 화면과 secure
-worker를 서로 다른 장비로 나누어 direct numeric IP로 연결할 수 있습니다.
+한 줄로 말하면, 이 저장소는 **연구 질문 -> data preflight -> human
+approval -> local LLM/data analysis -> Sentinel 검증 -> public report**가
+하나의 안전한 루프로 이어지는지 보여줍니다.
 
 ## 왜 필요한가
 
@@ -55,32 +57,35 @@ co-scientist 스타일 agent는 연구 질문을 여러 단계로 쪼개고, 가
 검토하고, 다시 고치는 흐름을 자동화합니다. 문제는 병원/연구실 데이터는
 상용 LLM이나 외부 서버로 쉽게 보낼 수 없다는 점입니다.
 
-이 저장소는 아래 질문에 답하기 위한 작은 실행 예시입니다.
+이 저장소는 그래서 “LLM이 똑똑한가?”보다 아래 질문에 집중합니다.
 
-- local LLM만 써도 co-scientist처럼 질문-분석-가설-리포트 흐름을 만들 수 있는가?
-- private data는 secure worker 쪽에 두고, UI에는 안전한 요약만 보여줄 수 있는가?
-- LLM이 만든 문장이나 분석 결과를 공개하기 전에 Sentinel/release validator로 점검할 수 있는가?
-- 한 컴퓨터에서 먼저 연습하고, 필요할 때 내부망의 다른 장비로 분리할 수 있는가?
+- PC1은 연구 질문, goal session, approval, report review만 맡고 private data를 보지 않게 만들 수 있는가?
+- PC2는 private data와 local LLM을 가지고 있으면서도 공개 가능한 evidence만 반환할 수 있는가?
+- LLM step은 data preflight가 만든 public evidence가 있을 때만 실행되게 만들 수 있는가?
+- 분석 결과와 LLM 출력이 PC1에 오기 전에 Sentinel/public release validator를 반드시 통과하게 만들 수 있는가?
+
+즉, local LLM 자체보다 **harness engineering**이 핵심입니다. 어떤 command가
+허용되는지, 어떤 evidence만 LLM prompt로 들어가는지, 어떤 output만 공개되는지
+코드와 테스트로 고정합니다.
 
 ## 어떻게 동작하나
 
 ```mermaid
 flowchart LR
-  User["연구자"] --> UI["Web UI / CLI"]
-  UI --> Goal["Goal + Approval"]
-  Goal --> Worker["Secure Worker"]
+  User["연구자"] --> PC1["PC1 PI Role<br/>Web UI / Goal / Approval"]
+  PC1 -->|"manifest_id, artifact_id,<br/>approved command"| Worker["PC2 Secure Worker"]
 
-  subgraph Local["Local Secure Runtime"]
+  subgraph PC2["PC2 Private Runtime"]
     Worker --> Registry["Command Registry"]
     Registry --> Data["Data Analysis Addons"]
-    Registry --> LLM["Local llama.cpp<br/>127.0.0.1:8080"]
-    Data --> Release["Sentinel + Public Release Validator"]
-    LLM --> Release
-    Release --> Public["Public Cards / Events / Reports"]
+    Registry --> LLM["Local llama.cpp<br/>loopback only"]
+    Data --> Sentinel["Sentinel + Release Validator"]
+    LLM --> Sentinel
+    Sentinel --> Public["Public Cards / Events / Reports"]
   end
 
-  Public --> Goal
-  Goal --> Report["Final Report"]
+  Public -->|"public-safe evidence only"| PC1
+  PC1 --> Report["Reviewed Public Report"]
 ```
 
 실행 흐름은 다음과 같습니다.
@@ -88,42 +93,44 @@ flowchart LR
 ```mermaid
 sequenceDiagram
   participant R as 연구자
-  participant P as PI Orchestrator
-  participant W as Secure Worker
-  participant L as Local LLM
+  participant P as PC1 PI Role
+  participant W as PC2 Secure Worker
+  participant L as PC2 Local LLM
   participant S as Sentinel
 
   R->>P: goal 생성 / 연구 질문 입력
   P->>P: 안전한 step proposal 생성
   R->>P: human approval
   P->>W: manifest_id 기반 data preflight 요청
-  W->>S: 공개 가능 card 검증
+  W->>S: private row/path 제거 및 공개 가능 card 검증
   W-->>P: public DataAnalysisCard 반환
-  P->>P: hypothesis / review / evolve proposal 생성
+  P->>P: released evidence refs로 LLM step proposal 생성
   R->>P: human approval
-  P->>W: local LLM step 요청
-  W->>L: loopback LLM 호출
+  P->>W: public harness evidence bundle 전달
+  W->>L: local llama.cpp 호출
   W->>S: LLM 출력 공개 가능성 검증
   W-->>P: public event/report 반환
 ```
 
-즉, private row/path를 직접 UI로 가져오는 대신, worker가 data를 확인하고
-공개 가능한 card만 돌려줍니다. LLM step은 data preflight 결과가 public card로
-먼저 나온 뒤에만 진행됩니다.
+PI role은 `manifest_id`, `artifact_id`, `evidence_ref` 같은 안전한 ID만
+보냅니다. Secure worker는 그 ID를 PC2 내부 registry에서 private file로
+해석하고, 공개 가능한 요약만 되돌립니다. LLM step은 PC1이 직접 작성한 자유
+텍스트가 아니라 PC2가 이미 release한 public evidence refs로 다시 구성된
+`pi_agent_public_harness.v1` bundle을 받습니다.
 
-## 바로 해볼 수 있는 것
+## 무엇을 해볼 수 있나
 
 | 할 일 | 실행되는 것 |
 | --- | --- |
-| one-machine rehearsal | 한 컴퓨터에서 worker/client/report 흐름 확인 |
-| Web UI | 브라우저에서 goal 생성, approval, public report 확인 |
-| local LLM 확인 | `llama.cpp`가 준비된 경우 실제 local LLM 호출 |
-| safe/blocked examples | safe flow와 Sentinel 차단 flow 확인 |
-| 장비 분리 실행 | 필요할 때 UI 장비와 worker 장비를 direct-IP로 분리 |
+| Web UI | goal 생성, step proposal, human approval, public report review |
+| Secure worker | local LLM 호출, data-analysis addon 실행, Sentinel 검증 |
+| Direct-IP 실행 | PC1과 PC2를 숫자 IP로 연결해 같은 harness 경계 확인 |
+| CLI examples | `safe_demo`, `phi_leak`로 통과/차단 흐름 확인 |
+| Addon 작성 | 새 data-analysis 또는 report addon을 같은 public contract에 연결 |
 
 ## 빠른 시작
 
-패키지 설치 없이 먼저 전체 동작과 테스트를 확인합니다.
+패키지 설치 없이 repository 상태와 public contract 테스트를 먼저 확인합니다.
 
 ```bash
 git clone https://github.com/RURUGURU/secure-pi-coscientist.git
@@ -131,23 +138,9 @@ cd secure-pi-coscientist
 
 PYTHONPATH=src python3 -m unittest discover -s tests -v
 PYTHONPATH=src python3 scripts/check_plan_consistency.py
-PYTHONPATH=src python3 scripts/run_local_rehearsal_smoke.py --session-id local-rehearsal-readme
 ```
 
-`run_local_rehearsal_smoke.py`는 한 컴퓨터에서 worker/client/report 흐름을
-빠르게 확인합니다.
-
-브라우저 UI는 이렇게 실행합니다.
-
-```bash
-PYTHONPATH=src python3 scripts/run_web_demo.py --host 127.0.0.1 --port 8765
-```
-
-브라우저에서 `http://127.0.0.1:8765`를 엽니다.
-
-## Local LLM 연결
-
-`llama.cpp`가 준비되어 있으면 실제 local LLM으로 흐름을 확인할 수 있습니다.
+Local LLM을 준비한 뒤 PC2 역할에서 `llama.cpp`를 실행합니다.
 
 ```bash
 llama-server -hf unsloth/Qwen3.5-4B-GGUF:UD-Q4_K_XL --host 127.0.0.1 --port 8080
@@ -159,19 +152,45 @@ llama-server -hf unsloth/Qwen3.5-4B-GGUF:UD-Q4_K_XL --host 127.0.0.1 --port 8080
 export LLAMA_CPP_BASE_URL=http://127.0.0.1:8080
 export LLAMA_CPP_MODEL=qwen3.5-4b
 
+PYTHONPATH=src python3 scripts/check_llama_cpp.py
 PYTHONPATH=src python3 scripts/run_coscientist_demo.py --case safe_demo --backend llama_cpp
 ```
 
-LLM이 없거나 연결되지 않으면 fake 답변으로 조용히 넘어가지 않고
-`waiting_for_llm` 또는 `llama_cpp_unavailable` 상태를 반환합니다.
+브라우저 UI는 이렇게 실행합니다.
 
-## 장비를 나누고 싶을 때
+```bash
+PYTHONPATH=src python3 scripts/run_web_demo.py --host 127.0.0.1 --port 8765
+```
 
-처음부터 두 대가 필요하지는 않습니다. 한 컴퓨터에서 rehearsal을 통과한 뒤,
-필요할 때만 UI 장비와 secure worker 장비를 분리합니다.
+브라우저에서 `http://127.0.0.1:8765`를 엽니다.
 
-- worker 장비: local LLM, data analysis, Sentinel, artifact 관리
-- UI 장비: Web UI, goal 관리, approval, public report 확인
+## PC1/PC2로 나누어 실행
+
+PC2는 local LLM과 private registry를 가진 secure worker입니다.
+
+```bash
+export PI_AGENT_WORKER_TOKEN='<random-session-token>'
+export PI_ALLOWED_CLIENTS='<pc1-private-ip>'
+export LLAMA_CPP_BASE_URL=http://127.0.0.1:8080
+export LLAMA_CPP_MODEL=qwen3.5-4b
+
+PYTHONPATH=src python3 scripts/run_secure_worker.py \
+  --host <pc2-private-ip> \
+  --port 9000 \
+  --dataset-manifest synthetic-demo=/absolute/path/on/pc2/manifest.csv \
+  --metrics-file baseline-metrics=/absolute/path/on/pc2/metrics.json \
+  --public-artifact pub-report-abc123=/absolute/path/on/pc2/public_report.json
+```
+
+PC1은 worker URL과 token만 알고 Web UI를 실행합니다.
+
+```bash
+export PI_WORKER_URL='http://<pc2-private-ip>:9000'
+export PI_AGENT_WORKER_TOKEN='<same-random-session-token>'
+export PI_AGENT_WEB_TOKEN='<web-session-token>'
+
+PYTHONPATH=src python3 scripts/run_web_demo.py --host 127.0.0.1 --port 8765
+```
 
 자세한 절차는 [장비 분리 가이드](docs/two_machine_setup.ko.md)와
 [direct IP runbook](docs/direct_ip_access.md)에 있습니다.
@@ -188,16 +207,28 @@ LLM이 없거나 연결되지 않으면 fake 답변으로 조용히 넘어가지
 
 실행 예시는 [예시 문서](docs/examples.ko.md)에 정리되어 있습니다.
 
+## 개발용 smoke
+
+네트워크를 나누기 전, 개발자는 같은 public contract를 loopback에서 빠르게
+확인할 수 있습니다.
+
+```bash
+PYTHONPATH=src python3 scripts/run_local_rehearsal_smoke.py --session-id local-smoke-readme
+```
+
+이 smoke는 배포 방식이 아니라 worker/client/report 계약을 빠르게 보는
+개발용 확인 절차입니다.
+
 ## 현재 범위
 
-이 프로젝트는 연구실용 프로토타입입니다. 실제 환자 데이터 처리, 실제 안저영상
-training, SOTA 또는 임상 성능 검증, production TLS/mTLS 구성, 병원 보안 심의,
-의료기기 수준 검증은 포함하지 않습니다.
+이 프로젝트는 합성 데이터 기반 연구 프로토타입입니다. 실제 환자 데이터 처리,
+실제 안저영상 training, SOTA 또는 임상 성능 검증, production TLS/mTLS 구성,
+병원 보안 심의, 의료기기 수준 검증은 포함하지 않습니다.
 
 현재 source check 기준:
 
 ```text
-273 tests passing
+274 tests passing
 ```
 
 ## 문서 구조

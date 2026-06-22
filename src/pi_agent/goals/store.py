@@ -9,6 +9,7 @@ import time
 from typing import Any
 
 from pi_agent.contracts.cards import PublicEventEnvelope
+from pi_agent.contracts.harness import make_public_harness_evidence_bundle
 from pi_agent.contracts.release import validate_public_payload
 from pi_agent.goals.approval import ProposalApprovalError, StepProposal
 from pi_agent.worker.commands import get_command_spec
@@ -423,7 +424,7 @@ class GoalStore:
         refs = self._released_evidence_refs(goal_id, evidence_refs)
         if not refs:
             raise ValueError("insufficient_evidence")
-        canonical_args["evidence_bundle"] = {"refs": refs}
+        canonical_args["evidence_bundle"] = make_public_harness_evidence_bundle(refs)
         return canonical_args
 
     def _released_evidence_refs(self, goal_id: str, evidence_refs: list[str]) -> list[dict[str, str]]:

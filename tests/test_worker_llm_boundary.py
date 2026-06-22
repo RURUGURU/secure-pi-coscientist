@@ -208,7 +208,48 @@ class WorkerLLMBoundaryTests(unittest.TestCase):
             self.assertEqual("ok", payload["status"])
             self.assertEqual("Propose one public-safe aggregate analysis step.", payload["public_event"]["text"])
             self.assertEqual(1, len(backend.requests))
-            self.assertIn("evidence_bundle", backend.requests[0].prompt)
+            prompt_payload = json.loads(backend.requests[0].prompt)
+            evidence_bundle = prompt_payload["evidence_bundle"]
+            self.assertEqual("pi_agent_public_harness.v1", evidence_bundle["protocol"])
+            self.assertEqual("pc1_pi_orchestrator", evidence_bundle["sender_role"])
+            self.assertEqual("pc2_secure_worker_llm", evidence_bundle["receiver_role"])
+            self.assertEqual("released_public_evidence_refs", evidence_bundle["exchange_type"])
+            self.assertEqual("data-inventory", evidence_bundle["refs"][0]["id"])
+        finally:
+            self._stop_server(server, thread)
+
+    def test_invalid_evidence_protocol_blocks_llm_backend_call(self) -> None:
+        backend = FixtureLLMBackend("This should not be called.")
+        token, server, thread = self._start_server(backend=backend)
+        try:
+            status, payload = self._request(
+                server,
+                token,
+                {
+                    "command": "propose_hypothesis",
+                    "payload": {
+                        "goal": "improve fundus classifier",
+                        "evidence_bundle": {
+                            "protocol": "caller_private_chat.v1",
+                            "sender_role": "untrusted_client",
+                            "receiver_role": "pc2_secure_worker_llm",
+                            "exchange_type": "raw_prompt",
+                            "refs": [
+                                {
+                                    "id": "data-inventory",
+                                    "type": "DataAnalysisCard",
+                                    "summary": "Synthetic aggregate evidence.",
+                                }
+                            ],
+                        },
+                    },
+                },
+            )
+
+            self.assertEqual(200, status)
+            self.assertEqual("insufficient_evidence", payload["status"])
+            self.assertEqual("invalid_evidence_protocol", payload["error"])
+            self.assertEqual([], backend.requests)
         finally:
             self._stop_server(server, thread)
 

@@ -10,7 +10,7 @@ Verified in the source checkout:
 - local stdlib test suite,
 - local plan consistency checks,
 - local synthetic web/worker goal flow through unit tests,
-- one-machine rehearsal smoke when run locally.
+- developer loopback smoke when run locally.
 
 Not source-verified by committed evidence:
 
@@ -80,7 +80,7 @@ PYTHONPATH=src python3 scripts/check_plan_consistency.py
 Current local source result:
 
 ```text
-Ran 273 tests
+Ran 274 tests
 OK
 ```
 
@@ -96,7 +96,7 @@ red_team_coverage=loaded
 
 ## QA/QC Status
 
-- Unit tests: Pass, 273 tests.
+- Unit tests: Pass, 274 tests.
 - Plan consistency: Pass.
 - Synthetic data only: Pass by repository contents.
 - Real PHI safety: Not applicable.

@@ -76,7 +76,8 @@ Each step is proposed, approved, run, and recorded separately. Do not batch seve
 - Counts below the public threshold are represented as `suppressed`.
 - A table without an aggregate `n` column is rejected.
 - A final report is rejected if multiple cards can reconstruct a suppressed small cell by subtraction.
-- LLM prompts receive canonical `evidence_bundle.refs` rebuilt from released public events; caller-authored evidence text is ignored.
+- LLM prompts receive a canonical `pi_agent_public_harness.v1` evidence bundle
+  rebuilt from released public events; caller-authored evidence text is ignored.
 - `llama.cpp` unavailability pauses LLM-backed steps as `waiting_for_llm`; deterministic data analysis still runs.
 
 ## Current Evidence

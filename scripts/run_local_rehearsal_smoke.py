@@ -73,10 +73,10 @@ def _artifact_paths() -> tuple[Path, Path, Path]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Run a one-machine PI Agent rehearsal before real PC1/PC2 direct-IP setup.")
+    parser = argparse.ArgumentParser(description="Run a developer loopback PI Agent worker/client/report smoke.")
     parser.add_argument("--port", type=int, default=0, help="Loopback worker port. Use 0 to auto-select a free port.")
-    parser.add_argument("--output-root", default="runs/local_rehearsal", help="Directory for public rehearsal evidence JSON files.")
-    parser.add_argument("--session-id", default="local-rehearsal-001", help="Public rehearsal session id.")
+    parser.add_argument("--output-root", default="runs/local_rehearsal", help="Directory for public loopback smoke evidence JSON files.")
+    parser.add_argument("--session-id", default="local-smoke-001", help="Public loopback smoke session id.")
     parser.add_argument("--timeout", type=float, default=10.0)
     args = parser.parse_args()
 

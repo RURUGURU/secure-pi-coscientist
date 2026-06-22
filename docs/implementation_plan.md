@@ -1,18 +1,18 @@
 # Implementation Plan
 
 This plan is the public, GitHub-facing implementation guide for the minimal
-Secure PI Co-Scientist demo.
+Secure PI Co-Scientist prototype.
 
 ## Objective
 
-Build and maintain a small, reproducible local-first demo where:
+Build and maintain a small, reproducible co-scientist harness where:
 
 - PC1 coordinates goals and approvals.
 - PC2 performs private data analysis and local LLM calls.
-- PC1 receives only public-safe outputs.
-- The PC1/PC2 boundary can be rehearsed on one machine.
-- Optional direct-IP deployment readiness is proven through public-safe evidence
-  files.
+- PC1 receives only public-safe cards, events, reports, and opaque IDs.
+- LLM-backed steps receive a canonical public evidence envelope, not private
+  rows or caller-authored prompt text.
+- Direct-IP deployment readiness is proven through public-safe evidence files.
 
 ## Fixed Scope
 
@@ -21,11 +21,12 @@ In scope:
 - stdlib-only Python server/client code,
 - local `llama.cpp` backend,
 - synthetic examples,
-- one-machine worker/client/report rehearsal,
 - optional direct numeric-IP PC1/PC2 worker access,
+- developer loopback worker/client/report smoke,
 - deterministic data-analysis addons,
 - durable goal state,
 - public release validation,
+- public harness evidence envelope,
 - go/no-go evidence checks.
 
 Out of scope:
@@ -126,6 +127,8 @@ Acceptance:
 - resume preserves approved step state,
 - final report requires current public evidence,
 - completed goals reject late mutation.
+- LLM-backed proposals contain `pi_agent_public_harness.v1` evidence bundles
+  rebuilt from released public cards/events.
 
 Verification:
 
@@ -137,7 +140,7 @@ PYTHONPATH=src python3 -m unittest tests.test_goal_loop tests.test_web_goal_flow
 
 Acceptance:
 
-- README names the architecture, requirements, commands, and limitations.
+- README names the purpose, architecture, command flow, requirements, and usage.
 - direct-IP runbook uses placeholders only.
 - generated `runs/` evidence is ignored.
 - model weights and local datasets are ignored.
@@ -170,7 +173,7 @@ The demo is ready for a synthetic local presentation when:
 
 - full unittest suite passes,
 - plan consistency passes,
-- one-machine rehearsal passes.
+- developer loopback smoke passes.
 
 It is ready for an optional split-PC direct-IP presentation only when:
 

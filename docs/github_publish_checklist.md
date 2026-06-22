@@ -142,7 +142,7 @@ Keep no license for private use if reuse rights are not decided. Choose MIT, Apa
 ## Secure PI Co-Scientist v0.1
 
 - Local llama.cpp-backed co-scientist CLI and web demo.
-- One-machine rehearsal plus optional PC1/PC2 direct-IP secure worker path.
+- Developer loopback smoke plus PC1/PC2 direct-IP secure worker path.
 - Durable goal loop with approval, retry, resume, and final report.
 - Deterministic PC2-local data analysis addons.
 - Public release validator and red-team coverage.

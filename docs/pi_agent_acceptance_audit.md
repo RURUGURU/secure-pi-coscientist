@@ -9,7 +9,7 @@ environment-specific deployment evidence.
 In scope:
 
 - synthetic local demo,
-- one-machine PC1/PC2 role-boundary rehearsal,
+- developer loopback worker/client/report smoke,
 - optional PC1/PC2 direct numeric-IP worker flow,
 - PC2-local `llama.cpp`,
 - durable goal loop,
@@ -38,7 +38,7 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
 Current local source result:
 
 ```text
-Ran 273 tests
+Ran 274 tests
 OK
 ```
 
@@ -75,7 +75,7 @@ commands needed to rerun the gate.
 | Requirement | Evidence | Status |
 | --- | --- | --- |
 | PC2 keeps raw data local | release validator tests reject patient IDs, paths, tokens, private artifacts, row-level tables, and small-cell leaks | Pass for included public schemas |
-| one-machine PC1/PC2 role rehearsal | local rehearsal script starts a loopback worker/client/report flow and remains `expected_not_ready` for final deployment | Pass |
+| developer loopback public-contract smoke | local smoke script starts a loopback worker/client/report flow and remains `expected_not_ready` for final deployment | Pass |
 | optional PC1/PC2 direct numeric-IP flow | readiness, direct-IP smoke, deployment validator, and go/no-go scripts exist and are covered by regression tests | Pass; rerun on each target network |
 | PC2 local LLM only | loopback `LLAMA_CPP_BASE_URL` guard and unavailable-LLM tests prevent silent fallback | Pass |
 | No public fake-response backend | CLI/Web accept `llama_cpp`; tests use fixtures internally only | Pass |

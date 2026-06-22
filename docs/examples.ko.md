@@ -3,11 +3,11 @@
 이 문서는 저장소에 포함된 synthetic demo 예시를 설명합니다. 실제 환자
 데이터나 실제 안저영상 training은 포함하지 않습니다.
 
-## 1. one-machine rehearsal
+## 1. developer loopback smoke
 
 목적:
 
-- PC1/PC2 역할 분리를 한 컴퓨터에서 먼저 확인
+- worker/client/report public contract를 loopback에서 빠르게 확인
 - local LLM 없이도 deterministic data-analysis lane 확인
 - final direct-IP go/no-go가 아직 `expected_not_ready`로 남는지 확인
 
@@ -15,7 +15,7 @@
 
 ```bash
 PYTHONPATH=src python3 scripts/run_local_rehearsal_smoke.py \
-  --session-id local-rehearsal-examples
+  --session-id local-smoke-examples
 ```
 
 예상 핵심 상태:

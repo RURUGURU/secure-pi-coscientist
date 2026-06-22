@@ -1,18 +1,19 @@
 # Secure PI Co-Scientist English Guide
 
-Secure PI Co-Scientist is a **local-first co-scientist research demo** for
-hospital-style environments where private data and local LLM execution must stay
-inside the secure worker boundary.
+Secure PI Co-Scientist is a co-scientist-style research prototype for
+hospital/research-lab intranets where private data and local LLM execution must
+stay inside the secure worker side.
 
-The project is not a performance claim. PC1/PC2 are first a logical role split:
-you can rehearse the worker/client/report flow on one machine, then optionally
-validate the same boundary with two machines over direct numeric IP.
+The project is not a performance claim. Its main purpose is harness
+engineering: PC1 manages the research goal, approval, and report review, while
+PC2 owns private data, local `llama.cpp`, data analysis, Sentinel checks, and
+artifact release.
 
 It demonstrates this operational pattern:
 
 ```text
-PC1: operator UI, goal management, human approval, report review
-PC2: private data, local llama.cpp, Sentinel, data analysis, experiment worker
+PC1 PI role: operator UI, goal management, human approval, report review
+PC2 secure worker: private registry, local llama.cpp, data analysis, Sentinel
 ```
 
 Core rules:
@@ -20,6 +21,8 @@ Core rules:
 - PC2 owns private data and the local LLM.
 - PC1 never receives raw rows, private file paths, or private artifacts.
 - PC2 releases only public-safe cards, events, and reports.
+- LLM steps receive a canonical `pi_agent_public_harness.v1` evidence bundle
+  rebuilt from already released public evidence.
 - If the local LLM is unavailable, the system reports `waiting_for_llm` or
   `llama_cpp_unavailable`; it does not silently use placeholder text.
 
@@ -32,13 +35,14 @@ Core rules:
 | Persistent goal mode | Implemented |
 | Human approval gate | Implemented |
 | PC2 secure worker | Implemented |
-| One-machine worker/client/report rehearsal | Implemented |
-| Optional direct numeric-IP PC1/PC2 smoke scripts | Implemented |
+| Direct numeric-IP PC1/PC2 smoke scripts | Implemented |
+| Developer loopback worker/client/report smoke | Implemented |
 | Local `llama.cpp` backend | Implemented |
 | Data-analysis addons | Implemented |
 | Sentinel/public release validator | Implemented |
 | Evidence validator and go/no-go gate | Implemented |
-| Regression tests | `273` passing |
+| Public harness evidence envelope | Implemented |
+| Regression tests | `274` passing |
 
 Out of scope:
 
@@ -84,7 +88,7 @@ PYTHONPATH=src python3 scripts/check_plan_consistency.py
 Current source check summary:
 
 ```text
-Ran 273 tests
+Ran 274 tests
 OK
 ```
 

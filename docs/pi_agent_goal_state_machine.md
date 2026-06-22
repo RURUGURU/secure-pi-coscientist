@@ -233,7 +233,10 @@ The state machine is not implemented until these tests pass:
 - Deterministic analysis releases a public `DataAnalysisCard` before LLM or experiment proposals.
 - The latest released `dataset_preflight` card controls LLM proposal eligibility; an older ok card cannot override a newer blocked or failed card.
 - A latest `dataset_preflight` with `status=needs_review` blocks LLM proposals until `data_preflight_review_acknowledged` references that exact preflight event.
-- LLM-backed proposals rebuild `evidence_bundle.refs` from released public events, including immutable `source_event_id` provenance for data-analysis cards; caller-authored evidence text in `command_args` is ignored.
+- LLM-backed proposals rebuild a `pi_agent_public_harness.v1` evidence bundle
+  from released public events, including immutable `source_event_id`
+  provenance for data-analysis cards; caller-authored evidence text in
+  `command_args` is ignored.
 - Deterministic follow-up analysis proposals inherit the latest public dataset-preflight `analysis_scope` unless the operator explicitly supplies a public-safe scope.
 - Data review acknowledgement rejects private paths, patient IDs, and image filenames without writing the acknowledgement event.
 - Missing LLM moves the approved LLM step into `waiting_for_llm` without consuming approval or writing a new `step_started`.

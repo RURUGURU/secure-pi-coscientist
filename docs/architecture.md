@@ -201,8 +201,8 @@ goal question
 
 The design follows the same high-level separation used by agent frameworks:
 orchestration, tools, guardrails, handoff boundaries, and traces are separate
-units. This keeps the demo debuggable on a single-machine rehearsal and on a
-small optional PC1/PC2 direct-IP setup.
+units. This keeps the public harness contract debuggable in developer loopback
+smokes and in PC1/PC2 direct-IP runs.
 
 Human approval is enforced by the PC1 goal-mode workflow before running an
 approved step. The raw PC2 worker API is still protected by token and client

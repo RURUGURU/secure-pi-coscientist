@@ -242,6 +242,16 @@ class GoalStoreTests(unittest.TestCase):
             )
 
             self.assertEqual("propose_hypothesis", proposal.command)
+            evidence_bundle = proposal.command_args["evidence_bundle"]
+            self.assertEqual("pi_agent_public_harness.v1", evidence_bundle["protocol"])
+            self.assertEqual("pc1_pi_orchestrator", evidence_bundle["sender_role"])
+            self.assertEqual("pc2_secure_worker_llm", evidence_bundle["receiver_role"])
+            self.assertEqual("released_public_evidence_refs", evidence_bundle["exchange_type"])
+            self.assertEqual("dataset-preflight", evidence_bundle["refs"][0]["id"])
+            self.assertEqual(
+                "Dataset preflight passed aggregate checks.",
+                evidence_bundle["refs"][0]["summary"],
+            )
             self.assertEqual("waiting_approval", store.load_goal(goal.goal_id).phase)
 
     def test_latest_data_preflight_card_controls_llm_proposals(self) -> None:

@@ -41,7 +41,7 @@ PYTHONPATH=src python3 scripts/check_plan_consistency.py
 
 현재 검증된 기준:
 
-현재 소스 검증 기준은 `273` tests, `OK`입니다. 실행 시간은 장비와 부하에 따라
+현재 소스 검증 기준은 `274` tests, `OK`입니다. 실행 시간은 장비와 부하에 따라
 달라질 수 있습니다.
 
 ## 4. llama.cpp 설치
@@ -81,16 +81,9 @@ PYTHONPATH=src python3 scripts/check_llama_cpp.py
 - 외부 LLM endpoint는 기본 차단됩니다.
 - LLM이 없으면 가짜 응답으로 조용히 넘어가지 않고 명확히 실패합니다.
 
-## 6. 설치 확인 smoke
+## 6. local LLM smoke
 
-먼저 local LLM 없이도 가능한 one-machine rehearsal을 실행합니다.
-
-```bash
-PYTHONPATH=src python3 scripts/run_local_rehearsal_smoke.py \
-  --session-id local-rehearsal-install
-```
-
-그 다음 local LLM 서버가 준비된 환경에서 `llama.cpp` smoke를 실행합니다.
+`llama.cpp` 서버가 준비된 환경에서 실제 local LLM 경로를 확인합니다.
 
 ```bash
 export LLAMA_CPP_BASE_URL=http://127.0.0.1:8080
@@ -103,6 +96,17 @@ PYTHONPATH=src python3 scripts/run_coscientist_demo.py --case safe_demo --backen
 
 ```text
 completed
+```
+
+## 7. 개발용 loopback smoke
+
+PC1/PC2를 네트워크로 분리하기 전, 같은 public contract를 loopback에서 빠르게
+확인할 수 있습니다. 이 명령은 배포 방식이 아니라 worker/client/report 계약을
+점검하는 개발용 smoke입니다.
+
+```bash
+PYTHONPATH=src python3 scripts/run_local_rehearsal_smoke.py \
+  --session-id local-smoke-install
 ```
 
 ## 다음 단계

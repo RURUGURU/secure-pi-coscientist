@@ -18,15 +18,17 @@
 ## 핵심 구조
 
 ```text
-PC1: Web UI, goal session, human approval, report review
-PC2: secure worker, local llama.cpp, private data, Sentinel, public release gate
+PC1 PI role: Web UI, goal session, human approval, report review
+PC2 secure worker: private registry, local llama.cpp, data analysis, Sentinel, public release gate
 ```
 
-PC1/PC2는 먼저 논리적 역할 분리입니다. 한 컴퓨터에서 rehearsal로 흐름을
-확인할 수 있고, 필요할 때만 두 장비를 direct numeric IP로 연결합니다.
+PC1은 private path나 patient row를 받지 않습니다. PC2는 PC1이 보낸
+`manifest_id`, `artifact_id`, `evidence_ref`를 내부 registry에서 해석하고,
+공개 가능한 card/event/report만 반환합니다.
 
-PC1은 private path나 patient row를 받지 않습니다. PC2 역할은 local ID를
-실제 파일로 해석하고, 공개 가능한 card/event/report만 반환합니다.
+LLM step은 PC1이 쓴 임의 텍스트를 그대로 받지 않습니다. PC1 goal store가
+이미 release된 public evidence를 `pi_agent_public_harness.v1` bundle로
+다시 만들고, PC2 worker는 그 bundle만 local `llama.cpp` prompt에 넣습니다.
 
 ## 현재 구현 상태
 
@@ -37,13 +39,14 @@ PC1은 private path나 patient row를 받지 않습니다. PC2 역할은 local I
 | persistent goal mode | 구현 |
 | human approval gate | 구현 |
 | PC2 secure worker | 구현 |
-| one-machine worker/client/report rehearsal | 구현 |
-| optional direct numeric-IP PC1/PC2 smoke scripts | 구현 |
+| direct numeric-IP PC1/PC2 smoke scripts | 구현 |
+| developer loopback worker/client/report smoke | 구현 |
 | local `llama.cpp` backend boundary | 구현 |
 | deterministic data-analysis addons | 구현 |
 | Sentinel/public release validator | 구현 |
 | evidence validator와 go/no-go gate | 구현 |
-| regression suite | `273` tests passing |
+| public harness evidence envelope | 구현 |
+| regression suite | `274` tests passing |
 
 ## 최신 검증 결과
 
@@ -52,7 +55,7 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
 PYTHONPATH=src python3 scripts/check_plan_consistency.py
 ```
 
-현재 소스 검증 기준은 `273` tests, `OK`입니다. 실행 시간은 장비와 부하에 따라
+현재 소스 검증 기준은 `274` tests, `OK`입니다. 실행 시간은 장비와 부하에 따라
 달라지므로 문서의 acceptance 기준에 포함하지 않습니다.
 
 ## 참고 문서

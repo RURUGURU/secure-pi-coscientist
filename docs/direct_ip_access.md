@@ -73,11 +73,11 @@ Get-NetIPAddress -AddressFamily IPv4 | Where-Object {$_.IPAddress -notlike '127.
 
 ## Preflight
 
-Before touching the real PC2 network bind, run the one-machine rehearsal:
+Optional developer loopback smoke:
 
 ```bash
 PYTHONPATH=src python3 scripts/run_local_rehearsal_smoke.py \
-  --session-id local-rehearsal-001
+  --session-id local-smoke-001
 ```
 
 Expected output includes:
@@ -92,7 +92,11 @@ go_no_go_status=expected_not_ready
 next_step=run_on_real_pc2_private_ip
 ```
 
-This starts a loopback worker, uses the synthetic manifest/metrics/artifact in `examples/`, writes public rehearsal evidence, and confirms local loopback evidence cannot pass the final split-PC direct-IP go/no-go gate. It is a rehearsal for command order and data-analysis plumbing only; it does not prove firewall, non-loopback direct-IP, or real PC2 `llama.cpp` readiness.
+This starts a loopback worker, uses the synthetic manifest/metrics/artifact in
+`examples/`, writes public smoke evidence, and confirms local loopback evidence
+cannot pass the final direct-IP go/no-go gate. It is only a development check
+for command order and data-analysis plumbing; it does not prove firewall,
+non-loopback direct-IP, or real PC2 `llama.cpp` readiness.
 
 Print a public-safe command sequence for the selected PC1/PC2 operating systems:
 

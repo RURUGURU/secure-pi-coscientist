@@ -117,9 +117,17 @@ Required input shape:
 {
     "goal_id": "goal-abc123def456",
     "evidence_bundle": {
-        "public_card_refs": ["card:data-inventory"],
-        "private_result_refs": ["private:split-leakage"],
-        "literature_refs": ["fixed-ref:coscientist-overview"]
+        "protocol": "pi_agent_public_harness.v1",
+        "sender_role": "pc1_pi_orchestrator",
+        "receiver_role": "pc2_secure_worker_llm",
+        "exchange_type": "released_public_evidence_refs",
+        "refs": [
+            {
+                "id": "dataset-preflight",
+                "type": "DataAnalysisCard",
+                "summary": "Dataset preflight passed aggregate checks."
+            }
+        ]
     }
 }
 ```
@@ -130,7 +138,9 @@ If the bundle is missing or empty, return:
 {"status": "insufficient_evidence"}
 ```
 
-Do not ask the LLM to guess.
+Do not ask the LLM to guess. PC1 must rebuild this bundle from already released
+public events; caller-authored private result refs or raw paths are not valid
+LLM context.
 
 ## Approval Rule
 
