@@ -1554,6 +1554,50 @@ class LoopbackContractCheckScriptTests(unittest.TestCase):
         self.assertNotIn("/data/fundus", result.stdout)
 
 
+class LocalUserFlowScriptTests(unittest.TestCase):
+    def test_local_user_flow_self_check_runs_goal_approval_and_report_flow(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            env = dict(os.environ)
+            env["PI_AGENT_WORKER_TOKEN"] = "secret-token-from-parent-env"
+            env["PI_WORKER_URL"] = "http://192.168.0.25:9000"
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "scripts/run_local_user_flow.py",
+                    "--web-port",
+                    "0",
+                    "--worker-port",
+                    "0",
+                    "--output-root",
+                    str(Path(temp_dir) / "local_user_flow"),
+                    "--self-check",
+                ],
+                cwd=Path(__file__).resolve().parents[1],
+                env=env,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                check=False,
+                timeout=60,
+            )
+
+        self.assertEqual(0, result.returncode, msg=result.stdout + result.stderr)
+        self.assertIn("local_user_flow=started", result.stdout)
+        self.assertIn("web_health=ok", result.stdout)
+        self.assertIn("goal_created=ok", result.stdout)
+        self.assertIn("proposal_created=ok", result.stdout)
+        self.assertIn("proposal_approved=ok", result.stdout)
+        self.assertIn("approved_step_run=ok", result.stdout)
+        self.assertIn("final_report=ok", result.stdout)
+        self.assertIn("public_payload_safe=True", result.stdout)
+        self.assertIn("local_user_flow_check=ok", result.stdout)
+        self.assertNotIn("secret-token-from-parent-env", result.stdout)
+        self.assertNotIn("192.168.0.25", result.stdout)
+        self.assertNotIn(temp_dir, result.stdout)
+        self.assertNotIn("/private/synthetic", result.stdout)
+        self.assertNotIn("patient_id", result.stdout)
+
+
 class SecureWorkerStartupPreflightTests(unittest.TestCase):
     def _run_worker_script(self, args: list[str], env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
         command_env = dict(os.environ)

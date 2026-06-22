@@ -9,11 +9,33 @@
 | 순서 | 문서 | 목적 |
 | --- | --- | --- |
 | 1 | [installation.ko.md](installation.ko.md) | Python, llama.cpp, 환경 변수 준비 |
-| 2 | [usage.ko.md](usage.ko.md) | CLI, Web UI, goal mode 사용 |
+| 2 | [usage.ko.md](usage.ko.md) | 사용자용 local flow, Web UI, goal mode 사용 |
 | 3 | [examples.ko.md](examples.ko.md) | safe/blocked/data-analysis 예시 |
 | 4 | [two_machine_setup.ko.md](two_machine_setup.ko.md) | 선택적 PC1/PC2 direct-IP 연결 |
 | 5 | [coscientist_comparison.ko.md](coscientist_comparison.ko.md) | 논문형 co-scientist와 이 시스템의 차이 |
 | 6 | [verification_report.md](verification_report.md) | 검증 범위와 필요한 evidence |
+
+## 처음 실행
+
+사용자가 처음 확인할 흐름은 Web UI와 loopback secure worker를 함께 띄우는
+local user flow입니다.
+
+```bash
+PYTHONPATH=src python3 scripts/run_local_user_flow.py
+```
+
+브라우저에서 출력된 `web_url`을 열고 아래 순서로 진행합니다.
+
+```text
+Create Goal
+-> Propose Step
+-> Approve
+-> Run Approved Step
+-> Finalize Report
+```
+
+`python3 -m unittest`와 `run_loopback_contract_check.py`는 사용자 첫 실행이
+아니라 개발/검증용 명령입니다.
 
 ## 핵심 구조
 
@@ -46,7 +68,7 @@ LLM step은 PC1이 쓴 임의 텍스트를 그대로 받지 않습니다. PC1 go
 | Sentinel/public release validator | 구현 |
 | evidence validator와 go/no-go gate | 구현 |
 | public harness evidence envelope | 구현 |
-| regression suite | `274` tests passing |
+| regression suite | `275` tests passing |
 
 ## 최신 검증 결과
 
@@ -55,7 +77,7 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
 PYTHONPATH=src python3 scripts/check_plan_consistency.py
 ```
 
-현재 소스 검증 기준은 `274` tests, `OK`입니다. 실행 시간은 장비와 부하에 따라
+현재 소스 검증 기준은 `275` tests, `OK`입니다. 실행 시간은 장비와 부하에 따라
 달라지므로 문서의 acceptance 기준에 포함하지 않습니다.
 
 ## 참고 문서

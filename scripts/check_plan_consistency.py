@@ -35,6 +35,7 @@ REQUIRED_FILES = [
     "docs/pi_agent_red_team_coverage.json",
     "scripts/pi_agent_go_no_go.py",
     "scripts/run_local_rehearsal_smoke.py",
+    "scripts/run_local_user_flow.py",
     "scripts/run_loopback_contract_check.py",
     "scripts/print_two_machine_runbook.py",
 ]

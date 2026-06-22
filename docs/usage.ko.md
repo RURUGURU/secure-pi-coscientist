@@ -1,26 +1,72 @@
 # 사용 방법
 
-이 문서는 Secure PI Co-Scientist의 CLI, Web UI, goal mode 사용 흐름을
-정리합니다.
+이 문서는 Secure PI Co-Scientist를 실제로 만져보는 순서부터 정리합니다.
+처음에는 개발자용 contract check가 아니라, Web UI에서 goal을 만들고 승인한
+뒤 public report를 받는 흐름을 먼저 실행합니다.
 
-## 1. local co-scientist CLI
+## 1. 가장 쉬운 local user flow
+
+아래 명령은 Web UI와 loopback secure worker를 한 번에 띄웁니다.
+
+```bash
+PYTHONPATH=src python3 scripts/run_local_user_flow.py
+```
+
+브라우저에서 터미널에 출력된 `web_url`을 엽니다.
+
+```text
+Create Goal
+-> Propose Step
+-> Approve
+-> Run Approved Step
+-> Finalize Report
+```
+
+이 흐름에서 확인하는 것은 다음입니다.
+
+- goal이 생성된다.
+- PI role이 `analyze_data {"manifest_id":"synthetic-demo"}` step을 제안한다.
+- 사용자가 승인해야만 worker가 실행된다.
+- worker는 synthetic manifest를 로컬에서 읽고 public `DataAnalysisCard`만 반환한다.
+- 최종 report에는 private row/path/patient-like identifier가 들어가지 않는다.
+
+끝까지 자동 확인하려면 self-check를 실행합니다.
+
+```bash
+PYTHONPATH=src python3 scripts/run_local_user_flow.py --self-check
+```
+
+정상 출력의 핵심은 아래입니다.
+
+```text
+web_health=ok
+goal_created=ok
+proposal_created=ok
+proposal_approved=ok
+approved_step_run=ok
+final_report=ok
+public_payload_safe=True
+local_user_flow_check=ok
+```
+
+## 2. local LLM co-scientist CLI
 
 local `llama.cpp` 서버가 실행 중이어야 합니다.
 
 ```bash
+llama-server -hf unsloth/Qwen3.5-4B-GGUF:UD-Q4_K_XL \
+  --host 127.0.0.1 \
+  --port 8080
+```
+
+다른 터미널에서:
+
+```bash
 export LLAMA_CPP_BASE_URL=http://127.0.0.1:8080
 export LLAMA_CPP_MODEL=qwen3.5-4b
-```
 
-안전 케이스:
-
-```bash
+PYTHONPATH=src python3 scripts/check_llama_cpp.py
 PYTHONPATH=src python3 scripts/run_coscientist_demo.py --case safe_demo --backend llama_cpp
-```
-
-차단 케이스:
-
-```bash
 PYTHONPATH=src python3 scripts/run_coscientist_demo.py --case phi_leak --backend llama_cpp
 ```
 
@@ -31,7 +77,7 @@ safe_demo -> completed
 phi_leak -> blocked_by_sentinel_v1
 ```
 
-## 2. Web UI 실행
+## 3. Web UI만 따로 실행
 
 ```bash
 PYTHONPATH=src python3 scripts/run_web_demo.py --host 127.0.0.1 --port 8765
@@ -53,7 +99,11 @@ PYTHONPATH=src python3 scripts/run_web_demo.py --host 127.0.0.1 --port 8765
 브라우저 UI는 token을 현재 탭 session에만 저장합니다. 공유 브라우저 프로필,
 화면 녹화, 원격 지원 세션에서는 사용 후 탭을 닫고 token을 재사용하지 마세요.
 
-## 3. Goal mode 기본 흐름
+주의: `run_web_demo.py`는 Web UI만 띄웁니다. worker가 연결되어 있지 않으면
+승인 후 실행 단계에서 `worker_unavailable`이 나올 수 있습니다. 처음 사용자는
+`run_local_user_flow.py`를 먼저 쓰는 것이 맞습니다.
+
+## 4. Goal mode 기본 흐름
 
 ```text
 Create Goal
@@ -73,7 +123,7 @@ Create Goal
 - PC2 worker가 실패하면 goal은 blocked 상태가 되고, 명시적 resume 후 재시도합니다.
 - PC1 응답에는 local absolute path, token, patient row가 포함되면 안 됩니다.
 
-## 4. Web API 흐름
+## 5. Web API 흐름
 
 Goal 생성:
 
@@ -125,7 +175,27 @@ curl -fsS -X POST http://127.0.0.1:8765/api/goals/<goal-id>/finalize-report \
 토큰 모드를 사용하지 않는 local-only 테스트에서는 `Authorization` 헤더 줄을
 제거할 수 있습니다.
 
-## 5. 생성 산출물
+## 6. 개발/검증용 contract check
+
+아래 명령은 사용자 첫 실행이 아니라 저장소 수정 후 public contract 회귀를
+확인하는 smoke입니다.
+
+```bash
+PYTHONPATH=src python3 scripts/run_loopback_contract_check.py --session-id local-check-readme
+```
+
+정상 출력에는 아래 항목이 포함됩니다.
+
+```text
+worker_health=ok
+worker_analyze_data=ok
+worker_finalize_report=ok
+public_payload_safe=True
+go_no_go_status=expected_not_ready
+loopback_contract_check=ok
+```
+
+## 7. 생성 산출물
 
 기본 산출물은 `runs/` 아래에 생성됩니다. Git에는 `runs/.gitignore`만
 유지하고, 실행 산출물은 commit하지 않습니다.

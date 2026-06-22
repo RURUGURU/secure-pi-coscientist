@@ -42,7 +42,7 @@ Core rules:
 | Sentinel/public release validator | Implemented |
 | Evidence validator and go/no-go gate | Implemented |
 | Public harness evidence envelope | Implemented |
-| Regression tests | `274` passing |
+| Regression tests | `275` passing |
 
 Included examples use synthetic data. Site-specific integrations should attach
 real private registries, image training jobs, artifact storage, access policy,
@@ -85,6 +85,28 @@ flowchart LR
   Client --> Goal
 ```
 
+## First User Flow
+
+For the first hands-on run, start the Web UI and a loopback secure worker
+together:
+
+```bash
+PYTHONPATH=src python3 scripts/run_local_user_flow.py
+```
+
+Open the printed `web_url` and use:
+
+```text
+Create Goal
+-> Propose Step
+-> Approve
+-> Run Approved Step
+-> Finalize Report
+```
+
+This is the user-facing path. `python3 -m unittest` and
+`run_loopback_contract_check.py` are developer/verification commands.
+
 ## Verify Without Installing Packages
 
 The repository uses Python stdlib only.
@@ -97,7 +119,7 @@ PYTHONPATH=src python3 scripts/check_plan_consistency.py
 Current source check summary:
 
 ```text
-Ran 274 tests
+Ran 275 tests
 OK
 ```
 

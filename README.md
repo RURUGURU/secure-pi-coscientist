@@ -23,7 +23,7 @@
     <img alt="Python" src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white">
     <img alt="Dependencies" src="https://img.shields.io/badge/Dependencies-stdlib--only-0B6E4F?style=for-the-badge">
     <img alt="LLM" src="https://img.shields.io/badge/LLM-local%20llama.cpp-6B4EFF?style=for-the-badge">
-    <img alt="Tests" src="https://img.shields.io/badge/Tests-274%20passing-1F883D?style=for-the-badge">
+    <img alt="Tests" src="https://img.shields.io/badge/Tests-275%20passing-1F883D?style=for-the-badge">
   </p>
 
   <p>
@@ -128,15 +128,15 @@ PI role은 `manifest_id`, `artifact_id`, `evidence_ref` 같은 안전한 ID만
 
 ## 사용 시나리오
 
-사용자는 테스트 스크립트를 먼저 보는 사람이 아니라, **연구 질문을 던지고
-승인하면서 public evidence 기반 report를 받는 사람**입니다. 기본 흐름은
-아래처럼 진행됩니다.
+사용자는 테스트 스크립트를 먼저 보는 사람이 아니라, **연구 질문을 만들고,
+제안된 실행 단계를 승인하고, 공개 가능한 근거와 report를 확인하는 사람**입니다.
+기본 흐름은 아래처럼 진행됩니다.
 
 ```text
 1. 연구자가 Web UI에서 goal을 만든다.
    예: "안저영상 모델의 오류 패턴을 보고 다음 실험 가설을 제안해줘."
 
-2. PI role이 먼저 data preflight step을 제안한다.
+2. PI role이 먼저 안전한 data preflight step을 제안한다.
    예: analyze_data {"manifest_id": "synthetic-demo"}
 
 3. 연구자가 제안된 step을 승인한다.
@@ -147,7 +147,8 @@ PI role은 `manifest_id`, `artifact_id`, `evidence_ref` 같은 안전한 ID만
 5. 연구자가 공개 가능한 evidence를 보고 다음 step을 요청한다.
    예: "이 evidence만 근거로 가설을 하나 제안해줘."
 
-6. PC2 local llama.cpp가 public evidence bundle만 보고 hypothesis/review/evolve step을 실행한다.
+6. local llama.cpp가 준비되어 있으면 PC2가 public evidence bundle만 보고
+   hypothesis/review/evolve step을 실행한다.
 
 7. Sentinel과 public release validator가 LLM 출력과 report를 검사한다.
 
@@ -157,25 +158,26 @@ PI role은 `manifest_id`, `artifact_id`, `evidence_ref` 같은 안전한 ID만
 즉, 실제 사용 장면은 “CLI 테스트”가 아니라 **goal -> proposal -> approval
 -> PC2 analysis/local LLM -> public report** 루프입니다.
 
-## 바로 만져보는 방법
+## 가장 쉬운 실행
 
 처음에는 실제 환자 데이터나 병원 registry를 붙이지 않고, 포함된 synthetic
-예시로 같은 흐름을 확인합니다.
-
-| 하고 싶은 일 | 실행 방법 | 사용자가 확인하는 것 |
-| --- | --- | --- |
-| 브라우저 화면 보기 | `run_web_demo.py` | goal 생성, proposal, approval 버튼, report 영역 |
-| PC2 분석 흐름 확인 | `run_loopback_contract_check.py` | PC2가 private 입력을 public card/report로만 반환하는지 |
-| local LLM 포함 확인 | `llama-server` + `run_coscientist_demo.py` | local LLM 기반 hypothesis/review/evolve 흐름 |
-| 실제 분리 실행 | `run_secure_worker.py` + direct IP | PC1 Web UI와 PC2 worker가 숫자 IP로 연결되는지 |
-
-브라우저 UI부터 보고 싶으면:
+예시로 Web UI와 secure worker를 한 번에 띄워 흐름을 확인합니다.
 
 ```bash
-PYTHONPATH=src python3 scripts/run_web_demo.py --host 127.0.0.1 --port 8765
+PYTHONPATH=src python3 scripts/run_local_user_flow.py
 ```
 
-브라우저에서 `http://127.0.0.1:8765`를 열고 다음 순서로 누릅니다.
+터미널에 아래처럼 표시됩니다.
+
+```text
+local_user_flow=started
+web_url=http://127.0.0.1:8765
+worker_url=http://127.0.0.1:<auto-port>
+dataset=synthetic-demo
+next_steps=Create Goal -> Propose Step -> Approve -> Run Approved Step -> Finalize Report
+```
+
+브라우저에서 `web_url`을 열고 다음 순서로 누릅니다.
 
 ```text
 Create Goal
@@ -185,35 +187,44 @@ Create Goal
 -> Finalize Report
 ```
 
-PC2 worker를 아직 연결하지 않았다면 `Run Approved Step`에서 worker
-unavailable 상태가 보일 수 있습니다. 이것은 UI와 goal/approval 흐름을 먼저
-보는 단계입니다. 실제 PC2 실행까지 보려면 아래의 loopback 또는 direct-IP
-실행을 사용합니다.
-
-한 컴퓨터에서 PC2 worker/client/report 흐름까지 같이 확인하려면:
-
-```bash
-PYTHONPATH=src python3 scripts/run_loopback_contract_check.py \
-  --session-id local-check-readme
-```
-
-정상이라면 핵심 출력은 이런 모양입니다.
+이 한 명령은 한 컴퓨터 안에서 두 역할을 동시에 실행합니다.
 
 ```text
-loopback_contract_check=started
-worker_health=ok
-worker_analyze_data=ok
-worker_finalize_report=ok
-public_payload_safe=True
-go_no_go_status=expected_not_ready
-loopback_contract_check=ok
+Web UI / PI role
+-> loopback secure worker
+-> synthetic manifest 분석
+-> public DataAnalysisCard 반환
+-> public report 생성
 ```
 
-여기서 `go_no_go_status=expected_not_ready`는 아직 실제 PC1/PC2 direct-IP
-실행이 아니기 때문에 정상입니다.
+따라서 처음부터 두 장비를 연결하지 않아도 사용자는 goal/approval/report 흐름을
+브라우저에서 확인할 수 있습니다. 실제 private registry와 local LLM을 붙일 때도
+같은 Web UI와 approval 흐름을 사용합니다.
 
-local LLM 기반 co-scientist loop만 CLI로 확인하려면 PC2 역할에서
-`llama.cpp`를 먼저 실행합니다.
+스크립트가 실제로 끝까지 도는지 CLI로 확인하려면 self-check 모드를 사용합니다.
+
+```bash
+PYTHONPATH=src python3 scripts/run_local_user_flow.py --self-check
+```
+
+정상 출력의 핵심은 아래입니다.
+
+```text
+web_health=ok
+goal_created=ok
+proposal_created=ok
+proposal_approved=ok
+approved_step_run=ok
+final_report=ok
+public_payload_safe=True
+local_user_flow_check=ok
+```
+
+## local LLM까지 붙여 보기
+
+`run_local_user_flow.py`는 synthetic data-analysis와 report 흐름을 바로 확인하는
+가장 작은 사용자 실행입니다. local LLM 기반 co-scientist loop까지 확인하려면
+PC2 역할에서 `llama.cpp`를 먼저 실행합니다.
 
 ```bash
 llama-server -hf unsloth/Qwen3.5-4B-GGUF:UD-Q4_K_XL \
@@ -242,26 +253,38 @@ phi_leak -> blocked_by_sentinel_v1
 `safe_demo`는 public-safe report까지 만들고, `phi_leak`는 patient-like
 ID/path가 포함되어 Sentinel에서 차단됩니다.
 
-## 빠른 시작
+## 개발/검증용 명령
 
-저장소를 받은 뒤 최소 확인은 아래 세 명령입니다.
+아래 명령은 사용자가 처음 만지는 흐름이 아니라, 저장소를 수정하거나 배포 전
+public contract가 깨지지 않았는지 확인하는 개발자용 검증입니다.
 
 ```bash
-git clone https://github.com/RURUGURU/secure-pi-coscientist.git
-cd secure-pi-coscientist
-
 PYTHONPATH=src python3 -m unittest discover -s tests -v
 PYTHONPATH=src python3 scripts/check_plan_consistency.py
 PYTHONPATH=src python3 scripts/run_loopback_contract_check.py --session-id local-check-readme
 ```
 
-브라우저 UI는 별도 터미널에서 이렇게 실행합니다.
+`run_loopback_contract_check.py`는 한 컴퓨터에서 worker/client/report 계약을
+검증하는 내부 smoke입니다. 정상 출력에는 `worker_analyze_data=ok`,
+`worker_finalize_report=ok`, `public_payload_safe=True`가 포함됩니다.
+
+## 빠른 시작
+
+저장소를 받은 뒤 사용자가 가장 먼저 실행할 명령은 아래입니다.
 
 ```bash
-PYTHONPATH=src python3 scripts/run_web_demo.py --host 127.0.0.1 --port 8765
+git clone https://github.com/RURUGURU/secure-pi-coscientist.git
+cd secure-pi-coscientist
+
+PYTHONPATH=src python3 scripts/run_local_user_flow.py
 ```
 
-브라우저에서 `http://127.0.0.1:8765`를 엽니다.
+개발자라면 그 다음에 전체 회귀를 확인합니다.
+
+```bash
+PYTHONPATH=src python3 -m unittest discover -s tests -v
+PYTHONPATH=src python3 scripts/check_plan_consistency.py
+```
 
 ## PC1/PC2로 나누어 실행
 
@@ -339,7 +362,7 @@ TLS/mTLS, 접근 정책, 감사 로그는 기관 환경에 맞게 PC2 capability
 현재 source check 기준:
 
 ```text
-274 tests passing
+275 tests passing
 ```
 
 ## 문서 구조
