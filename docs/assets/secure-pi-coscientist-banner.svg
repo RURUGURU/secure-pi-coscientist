@@ -36,5 +36,5 @@
   <path d="M1084 108L1102 120L1084 132" stroke="#FB7185" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
 
   <text x="700" y="232" text-anchor="middle" fill="#F8FAFC" font-family="Inter, Arial, sans-serif" font-size="44" font-weight="800">Secure PI Co-Scientist</text>
-  <text x="700" y="276" text-anchor="middle" fill="#B6C2D1" font-family="Inter, Arial, sans-serif" font-size="22">Two-machine local-LLM co-scientist workflow with public-safe research artifacts</text>
+  <text x="700" y="276" text-anchor="middle" fill="#B6C2D1" font-family="Inter, Arial, sans-serif" font-size="22">로컬 LLM 기반 2대 PC co-scientist 데모와 public-safe research artifacts</text>
 </svg>

@@ -67,7 +67,7 @@ Main boundaries:
 | LLM hallucinates unsupported step | Bad experiment or misleading report | Evidence bundle requirement, critic review, human approval |
 | Small-cell aggregate leaks rare subgroup | Re-identification risk | Suppression/merge and complement protection |
 | Worker crashes mid-run | Duplicated execution or lost state | Durable goal state, cursor replay, idempotency |
-| Old mock path reappears in public API | Demo works without real local LLM | Plan consistency checker and no public mock backend gate |
+| Old fake-response path reappears in public API | Demo works without real local LLM | Plan consistency checker and no public fake-response backend gate |
 
 ## Go / No-Go Gates
 
@@ -82,7 +82,7 @@ Go if:
 No-go if:
 
 - Public traces include local absolute paths.
-- Public mock backend is exposed via CLI/API.
+- Public fake-response backend is exposed via CLI/API.
 
 ### Single-Machine Worker Smoke
 

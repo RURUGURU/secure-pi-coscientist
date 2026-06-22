@@ -4,17 +4,19 @@
   <h1>Secure PI Co-Scientist</h1>
 
   <p>
-    <strong>Privacy-first, local-LLM co-scientist demo for two-machine research workflows.</strong>
+    <strong>병원/연구실 내부망에서 local LLM 기반 co-scientist 흐름을 검증하는 2대 PC 데모</strong>
   </p>
 
   <p>
-    <a href="docs/README.ko.md"><strong>한국어 가이드</strong></a>
+    <a href="docs/installation.ko.md"><strong>설치 방법</strong></a>
     ·
-    <a href="docs/README.en.md"><strong>English Guide</strong></a>
+    <a href="docs/usage.ko.md"><strong>사용 방법</strong></a>
     ·
-    <a href="docs/architecture.md"><strong>Architecture</strong></a>
+    <a href="docs/examples.ko.md"><strong>예시</strong></a>
     ·
-    <a href="docs/direct_ip_access.md"><strong>PC1/PC2 Runbook</strong></a>
+    <a href="docs/two_machine_setup.ko.md"><strong>PC1/PC2 연결</strong></a>
+    ·
+    <a href="docs/README.en.md"><strong>English</strong></a>
   </p>
 
   <p>
@@ -34,65 +36,32 @@
 
 ---
 
-## Why This Exists
+## 한 줄 요약
 
-Commercial or external LLMs are hard to use in patient-adjacent hospital
-workflows. This project demonstrates a smaller architecture where the research
-operator and the private execution environment are separated:
+**Secure PI Co-Scientist**는 PC1이 연구 질문과 approval을 담당하고, PC2가
+private data, local `llama.cpp`, Sentinel, data analysis를 담당하는
+co-scientist 스타일 연구 데모입니다.
 
-| Machine | Responsibility | Private Data Access |
+목표는 SOTA 성능 검증이 아니라, 아래 구조가 실제로 분리되어 동작하는지
+보여주는 것입니다.
+
+| 구분 | 역할 | private data 접근 |
 | --- | --- | --- |
-| **PC1** | Web UI, goal session, human approval, report review | No |
-| **PC2** | secure worker, local `llama.cpp`, data analysis, Sentinel, artifacts | Yes |
+| **PC1** | Web UI, goal session, human approval, report review | 없음 |
+| **PC2** | secure worker, local LLM, data analysis, Sentinel, artifacts | 있음 |
 
-PC1 sends safe IDs such as `manifest_id`. PC2 resolves private files locally and
-releases only public-safe cards, events, reports, and opaque artifact refs.
+PC1은 `manifest_id`, `artifact_id` 같은 안전한 ID만 보내고, PC2는 raw path,
+patient row, private artifact를 외부로 내보내지 않습니다. PC2가 공개해도
+되는 card/event/report만 PC1으로 반환합니다.
 
-## Feature Highlights
-
-| Capability | What is implemented |
-| --- | --- |
-| **Local LLM boundary** | PC2-local `llama.cpp`; no silent fallback when unavailable |
-| **PI-style goal loop** | durable goal state, proposal, approval, retry, resume, final report |
-| **Secure worker** | token auth, PC1 allowlist, safe command registry |
-| **Data analysis lane** | deterministic preflight, leakage checks, metrics, error analysis |
-| **Sentinel and release gate** | blocks patient IDs, paths, tokens, unsafe URLs, small-cell leaks |
-| **Evidence gates** | PC2 readiness, PC1 direct-IP smoke, deployment validator, go/no-go |
-| **No package burden** | Python stdlib-only project code |
-
-## Implementation Status
-
-This repository is implemented and tested for the synthetic demo scope.
-
-| Area | Status |
-| --- | --- |
-| Local co-scientist CLI loop | Done |
-| stdlib Web UI and goal API | Done |
-| PC2 secure worker | Done |
-| Direct numeric-IP PC1/PC2 smoke checks | Done |
-| Local `llama.cpp` backend boundary | Done |
-| Durable goal, approval, retry, resume | Done |
-| Deterministic data-analysis addons | Done |
-| Public release validator and Sentinel checks | Done |
-| Evidence validators and go/no-go gate | Done |
-| Regression suite | `268` tests passing |
-
-Not claimed:
-
-- real patient-data processing,
-- real fundus-image training,
-- SOTA or clinical-performance validation,
-- production TLS/mTLS deployment,
-- hospital security certification,
-- medical-device readiness.
-
-## Architecture At A Glance
+## 처음에 보는 구성도
 
 ```mermaid
 flowchart LR
-  Operator["Researcher / Operator"] --> PC1["PC1 Web UI / CLI"]
-  PC1 --> Goal["Goal Store + Approval Gate"]
-  Goal --> Client["RemoteWorkerClient"]
+  User["연구자"] --> PC1["PC1: Web UI / CLI"]
+  PC1 --> Goal["Goal Store"]
+  Goal --> Approval["Human Approval"]
+  Approval --> Client["RemoteWorkerClient"]
   Client -->|"http://<pc2-private-ip>:9000"| Worker["PC2 Secure Worker"]
 
   subgraph Private["PC2 Private Boundary"]
@@ -106,129 +75,152 @@ flowchart LR
 
   Public --> Client
   Client --> Goal
+  Goal --> Report["Final Report"]
 ```
 
-## Quick Start
+## 동작 흐름
 
-Run the regression suite:
+```mermaid
+sequenceDiagram
+  participant R as 연구자
+  participant P as PC1 PI Orchestrator
+  participant W as PC2 Secure Worker
+  participant L as PC2 Local LLM
+  participant S as Sentinel
+
+  R->>P: goal 생성 / 연구 질문 입력
+  P->>P: 안전한 step proposal 생성
+  R->>P: human approval
+  P->>W: manifest_id 기반 data preflight 요청
+  W->>S: 공개 가능 card 검증
+  W-->>P: public DataAnalysisCard 반환
+  P->>P: hypothesis / review / evolve proposal 생성
+  R->>P: human approval
+  P->>W: local LLM step 요청
+  W->>L: loopback LLM 호출
+  W->>S: LLM 출력 공개 가능성 검증
+  W-->>P: public event/report 반환
+```
+
+LLM step과 experiment step은 data preflight 결과가 public card로 먼저
+나오기 전에는 실행되지 않습니다.
+
+## 구현된 기능
+
+| 기능 | 상태 |
+| --- | --- |
+| local co-scientist CLI loop | 구현 |
+| stdlib Web UI와 goal API | 구현 |
+| persistent goal mode | 구현 |
+| human approval gate | 구현 |
+| PC2 secure worker | 구현 |
+| direct numeric-IP PC1/PC2 smoke check | 구현 |
+| local `llama.cpp` backend boundary | 구현 |
+| deterministic data-analysis addons | 구현 |
+| Sentinel/public release validator | 구현 |
+| evidence validator와 go/no-go gate | 구현 |
+| regression suite | `268` tests passing |
+
+구현 범위가 아닌 것:
+
+- 실제 환자 데이터 처리
+- 실제 안저영상 training
+- SOTA 또는 임상 성능 검증
+- production TLS/mTLS 구성
+- 병원 보안 심의 완료
+- 의료기기 수준 검증
+
+## 빠른 시작
+
+자세한 절차는 [설치 방법](docs/installation.ko.md)과
+[사용 방법](docs/usage.ko.md)을 보세요.
 
 ```bash
+git clone https://github.com/RURUGURU/secure-pi-coscientist.git
+cd secure-pi-coscientist
+
 PYTHONPATH=src python3 -m unittest discover -s tests -v
 PYTHONPATH=src python3 scripts/check_plan_consistency.py
 ```
 
-Start a local `llama.cpp` server:
+local LLM을 준비한 뒤:
 
 ```bash
 llama-server -hf unsloth/Qwen3.5-4B-GGUF:UD-Q4_K_XL --host 127.0.0.1 --port 8080
 ```
 
-Run the local co-scientist demo:
+다른 터미널에서:
 
 ```bash
 export LLAMA_CPP_BASE_URL=http://127.0.0.1:8080
 export LLAMA_CPP_MODEL=qwen3.5-4b
 
 PYTHONPATH=src python3 scripts/run_coscientist_demo.py --case safe_demo --backend llama_cpp
-PYTHONPATH=src python3 scripts/run_coscientist_demo.py --case phi_leak --backend llama_cpp
 ```
 
-Expected behavior:
-
-```text
-safe_demo -> completed
-phi_leak -> blocked_by_sentinel_v1
-```
-
-Run the Web UI:
+Web UI:
 
 ```bash
 PYTHONPATH=src python3 scripts/run_web_demo.py --host 127.0.0.1 --port 8765
 ```
 
-Open:
+브라우저에서 `http://127.0.0.1:8765`를 엽니다.
+
+## PC1/PC2 데모 흐름
 
 ```text
-http://127.0.0.1:8765
+PC2: local LLM 실행
+PC2: secure worker 실행
+PC1: Web UI 실행
+PC1: worker smoke check
+PC1: goal 생성
+PC1: proposal 확인 후 승인
+PC2: data analysis / local LLM step 실행
+PC1: public report 확인
 ```
 
-## Two-Machine Demo
+자세한 2대 PC 명령은 [PC1/PC2 연결 가이드](docs/two_machine_setup.ko.md)와
+[direct IP runbook](docs/direct_ip_access.md)을 보세요.
 
-PC2 runs private execution:
+## 예시
 
-```bash
-export PI_AGENT_WORKER_TOKEN='<random-session-token>'
-export PI_ALLOWED_CLIENTS='<pc1-private-ip>'
-export LLAMA_CPP_BASE_URL=http://127.0.0.1:8080
-export LLAMA_CPP_MODEL=qwen3.5-4b
-
-PYTHONPATH=src python3 scripts/run_secure_worker.py \
-  --host <pc2-private-ip> \
-  --port 9000 \
-  --dataset-manifest synthetic-demo=/absolute/path/on/pc2/manifest.csv \
-  --metrics-file baseline-metrics=/absolute/path/on/pc2/metrics.json \
-  --public-artifact pub-report-abc123=/absolute/path/on/pc2/public_report.json
-```
-
-PC1 validates the worker:
-
-```bash
-export PI_WORKER_URL='http://<pc2-private-ip>:9000'
-export PI_AGENT_WORKER_TOKEN='<same-random-session-token>'
-
-PYTHONPATH=src python3 scripts/check_direct_ip.py \
-  --worker-url "$PI_WORKER_URL" \
-  --run-smoke \
-  --check-llm \
-  --manifest-id synthetic-demo \
-  --artifact-id pub-report-abc123 \
-  --session-id demo-session-001
-```
-
-Use the full operator guide in
-[docs/direct_ip_access.md](docs/direct_ip_access.md) for readiness evidence and
-final go/no-go validation.
-
-## Workflow
-
-```text
-Create Goal
--> Ask research question
--> propose analyze_data
--> human approval
--> PC2 data preflight
--> public DataAnalysisCard
--> propose hypothesis / review / evolve
--> human approval
--> PC2 local LLM step
--> finalize public report
-```
-
-LLM and experiment steps are rejected until a public data-preflight card exists.
-
-## Documentation
-
-| Document | Purpose |
+| 예시 | 설명 |
 | --- | --- |
-| [docs/README.ko.md](docs/README.ko.md) | Korean full guide |
-| [docs/README.en.md](docs/README.en.md) | English full guide |
-| [docs/architecture.md](docs/architecture.md) | System architecture |
-| [docs/implementation_plan.md](docs/implementation_plan.md) | Implementation phases |
-| [docs/direct_ip_access.md](docs/direct_ip_access.md) | PC1/PC2 direct-IP runbook |
-| [docs/pi_agent_addon_authoring.md](docs/pi_agent_addon_authoring.md) | Addon authoring guide |
-| [docs/pi_agent_goal_state_machine.md](docs/pi_agent_goal_state_machine.md) | Goal lifecycle |
-| [docs/pi_agent_data_analysis_loop.md](docs/pi_agent_data_analysis_loop.md) | Data-analysis loop |
-| [docs/pi_agent_threat_model.md](docs/pi_agent_threat_model.md) | Threat model |
-| [docs/pi_agent_acceptance_audit.md](docs/pi_agent_acceptance_audit.md) | Acceptance audit |
-| [docs/pi_agent_red_team_cases.json](docs/pi_agent_red_team_cases.json) | Red-team case registry |
-| [docs/pi_agent_red_team_coverage.json](docs/pi_agent_red_team_coverage.json) | Red-team evidence map |
-| [docs/verification_report.md](docs/verification_report.md) | Verification summary |
-| [docs/github_publish_checklist.md](docs/github_publish_checklist.md) | Private GitHub checklist |
-| [scripts/run_local_rehearsal_smoke.py](scripts/run_local_rehearsal_smoke.py) | One-machine rehearsal |
-| [scripts/print_two_machine_runbook.py](scripts/print_two_machine_runbook.py) | Generated PC1/PC2 commands |
-| [scripts/pi_agent_go_no_go.py](scripts/pi_agent_go_no_go.py) | Final deployment gate |
+| `safe_demo` | Sentinel을 통과하고 2-round co-scientist loop가 완료되는 합성 예시 |
+| `phi_leak` | patient-like ID/path가 포함되어 Sentinel에서 차단되는 예시 |
+| `examples/synthetic_fundus_manifest.csv` | PC2가 private 파일을 갖고 있다는 전제를 흉내 내는 합성 manifest |
+| `examples/synthetic_metrics.json` | public metric 분석 예시 |
+| `examples/public_report_artifact.json` | PC2가 공개해도 되는 artifact 예시 |
 
-## Repository Layout
+실행 예시는 [예시 문서](docs/examples.ko.md)에 정리되어 있습니다.
+
+## 문서 구조
+
+| 문서 | 내용 |
+| --- | --- |
+| [docs/README.ko.md](docs/README.ko.md) | 한국어 문서 허브 |
+| [docs/installation.ko.md](docs/installation.ko.md) | 설치 방법과 환경 준비 |
+| [docs/usage.ko.md](docs/usage.ko.md) | CLI, Web UI, goal mode 사용법 |
+| [docs/examples.ko.md](docs/examples.ko.md) | safe/blocked/data-analysis 예시 |
+| [docs/two_machine_setup.ko.md](docs/two_machine_setup.ko.md) | PC1/PC2 direct-IP 연결 절차 |
+| [docs/README.en.md](docs/README.en.md) | English guide |
+| [docs/architecture.md](docs/architecture.md) | system architecture |
+| [docs/implementation_plan.md](docs/implementation_plan.md) | implementation phases |
+| [docs/direct_ip_access.md](docs/direct_ip_access.md) | detailed PC1/PC2 runbook |
+| [docs/pi_agent_addon_authoring.md](docs/pi_agent_addon_authoring.md) | addon 작성법 |
+| [docs/pi_agent_goal_state_machine.md](docs/pi_agent_goal_state_machine.md) | goal 상태 전이 |
+| [docs/pi_agent_data_analysis_loop.md](docs/pi_agent_data_analysis_loop.md) | data-analysis loop |
+| [docs/pi_agent_threat_model.md](docs/pi_agent_threat_model.md) | threat model |
+| [docs/pi_agent_acceptance_audit.md](docs/pi_agent_acceptance_audit.md) | acceptance audit |
+| [docs/pi_agent_red_team_cases.json](docs/pi_agent_red_team_cases.json) | red-team case registry |
+| [docs/pi_agent_red_team_coverage.json](docs/pi_agent_red_team_coverage.json) | red-team evidence map |
+| [docs/verification_report.md](docs/verification_report.md) | verification summary |
+| [docs/github_publish_checklist.md](docs/github_publish_checklist.md) | private GitHub checklist |
+| [scripts/run_local_rehearsal_smoke.py](scripts/run_local_rehearsal_smoke.py) | one-machine rehearsal |
+| [scripts/print_two_machine_runbook.py](scripts/print_two_machine_runbook.py) | generated PC1/PC2 commands |
+| [scripts/pi_agent_go_no_go.py](scripts/pi_agent_go_no_go.py) | final deployment gate |
+
+## 저장소 구조
 
 ```text
 src/pi_agent/
@@ -241,17 +233,16 @@ src/pi_agent/
   worker/       PC2 secure worker
 
 scripts/        runbooks, preflights, smoke checks, validators
-docs/           bilingual guides, architecture, threat model, audit docs
+docs/           한국어/영어 문서, architecture, threat model, audit docs
 examples/       synthetic manifests, metrics, public artifacts
 tests/          stdlib unittest suite
 ```
 
-## Safety Notice
+## 안전 고지
 
-This repository is a synthetic research demo. It is not a medical device, not a
-clinical validation package, and not approved for real PHI. Before any
-patient-adjacent use, add transport security, run red-team checks in the target
-environment, and complete local governance review.
+이 저장소는 private synthetic demo입니다. 실제 환자 데이터, 실제 병원망,
+임상 연구 workflow에 붙이려면 transport security, access policy, audit
+logging, privacy review, red-team 검증을 별도로 수행해야 합니다.
 
 ## License
 

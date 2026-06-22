@@ -37,7 +37,7 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
 Latest local result:
 
 ```text
-Ran 268 tests in 96.150s
+Ran 268 tests in 96.978s
 OK
 ```
 
@@ -73,7 +73,7 @@ commands needed to rerun the gate.
 | PC2 keeps raw data local | release validator tests reject patient IDs, paths, tokens, private artifacts, row-level tables, and small-cell leaks | Pass for included public schemas |
 | PC1/PC2 direct numeric-IP flow | readiness, direct-IP smoke, deployment validator, and go/no-go scripts exist and are covered by regression tests | Pass; rerun on each target network |
 | PC2 local LLM only | loopback `LLAMA_CPP_BASE_URL` guard and unavailable-LLM tests prevent silent fallback | Pass |
-| No public mock backend | CLI/Web accept `llama_cpp`; tests use fixtures internally only | Pass |
+| No public fake-response backend | CLI/Web accept `llama_cpp`; tests use fixtures internally only | Pass |
 | Durable goal loop | goal store, proposal approval, run, retry, resume, and final-report tests cover lifecycle behavior | Pass |
 | Human approval gate | exact `step_id + proposal_hash` required; replay, wrong hash, and expired proposal rejected | Pass |
 | Addon registry | every worker command declares LLM/private-data/approval/output metadata | Pass |

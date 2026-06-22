@@ -17,7 +17,7 @@ Core rules:
 - PC1 never receives raw rows, private file paths, or private artifacts.
 - PC2 releases only public-safe cards, events, and reports.
 - If the local LLM is unavailable, the system reports `waiting_for_llm` or
-  `llama_cpp_unavailable`; it does not silently use mock text.
+  `llama_cpp_unavailable`; it does not silently use placeholder text.
 
 ## Implemented Scope
 
@@ -79,7 +79,7 @@ PYTHONPATH=src python3 scripts/check_plan_consistency.py
 Latest verified result:
 
 ```text
-Ran 268 tests in 96.150s
+Ran 268 tests in 96.978s
 OK
 ```
 

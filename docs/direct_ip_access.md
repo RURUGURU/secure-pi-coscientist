@@ -205,7 +205,7 @@ Expected LLM-ready output includes:
 worker_llm_propose=ok
 ```
 
-If `llama.cpp` is not reachable on PC2, the command still records the state without falling back to a mock backend:
+If `llama.cpp` is not reachable on PC2, the command still records the state without falling back to a fake response backend:
 
 ```text
 worker_llm_propose=waiting_for_llm

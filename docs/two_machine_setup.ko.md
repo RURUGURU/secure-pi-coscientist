@@ -1,0 +1,171 @@
+# PC1/PC2 direct-IP 연결
+
+이 문서는 PC1과 PC2를 숫자 IP로 직접 연결하는 실행 절차입니다.
+
+## 역할
+
+| 장비 | 역할 |
+| --- | --- |
+| PC1 | Web UI, goal session, human approval, report review |
+| PC2 | secure worker, local LLM, private data, Sentinel, artifacts |
+
+PC1은 private file path나 patient row를 받지 않습니다. PC2는 안전한 ID를
+로컬 파일로 해석하고, 공개 가능한 card/event/report만 반환합니다.
+
+## 1. IP 확인
+
+PC1과 PC2에서 각자 private IP를 확인합니다.
+
+Linux/macOS:
+
+```bash
+hostname -I 2>/dev/null || ipconfig getifaddr en0
+```
+
+Windows PowerShell:
+
+```powershell
+Get-NetIPAddress -AddressFamily IPv4
+```
+
+이후 문서의 placeholder를 실제 값으로 바꿉니다.
+
+```text
+<pc1-private-ip>
+<pc2-private-ip>
+```
+
+## 2. PC2 local LLM 실행
+
+PC2에서:
+
+```bash
+llama-server -hf unsloth/Qwen3.5-4B-GGUF:UD-Q4_K_XL --host 127.0.0.1 --port 8080
+```
+
+다른 PC2 터미널에서:
+
+```bash
+export LLAMA_CPP_BASE_URL=http://127.0.0.1:8080
+export LLAMA_CPP_MODEL=qwen3.5-4b
+PYTHONPATH=src python3 scripts/check_llama_cpp.py
+```
+
+## 3. PC2 readiness evidence 생성
+
+PC2에서:
+
+```bash
+export PI_AGENT_WORKER_TOKEN='<random-session-token>'
+export LLAMA_CPP_BASE_URL=http://127.0.0.1:8080
+export LLAMA_CPP_MODEL=qwen3.5-4b
+
+PYTHONPATH=src python3 scripts/check_pc2_readiness.py \
+  --host <pc2-private-ip> \
+  --port 9000 \
+  --allow-client <pc1-private-ip> \
+  --dataset-manifest synthetic-demo=/absolute/path/on/pc2/manifest.csv \
+  --metrics-file baseline-metrics=/absolute/path/on/pc2/metrics.json \
+  --public-artifact pub-report-abc123=/absolute/path/on/pc2/public_report.json \
+  --session-id demo-session-001 \
+  --require-llm \
+  --evidence-out runs/direct_ip_smoke/pc2_readiness.json
+```
+
+readiness evidence 검증:
+
+```bash
+PYTHONPATH=src python3 scripts/validate_pc2_readiness_evidence.py \
+  runs/direct_ip_smoke/pc2_readiness.json \
+  --require-direct-bind \
+  --require-llm-ready
+```
+
+## 4. PC2 secure worker 실행
+
+PC2에서:
+
+```bash
+export PI_AGENT_WORKER_TOKEN='<same-random-session-token>'
+export PI_ALLOWED_CLIENTS='<pc1-private-ip>'
+export LLAMA_CPP_BASE_URL=http://127.0.0.1:8080
+export LLAMA_CPP_MODEL=qwen3.5-4b
+
+PYTHONPATH=src python3 scripts/run_secure_worker.py \
+  --host <pc2-private-ip> \
+  --port 9000 \
+  --dataset-manifest synthetic-demo=/absolute/path/on/pc2/manifest.csv \
+  --metrics-file baseline-metrics=/absolute/path/on/pc2/metrics.json \
+  --public-artifact pub-report-abc123=/absolute/path/on/pc2/public_report.json
+```
+
+## 5. PC1에서 direct-IP smoke
+
+PC1에서:
+
+```bash
+export PI_WORKER_URL='http://<pc2-private-ip>:9000'
+export PI_AGENT_WORKER_TOKEN='<same-random-session-token>'
+
+PYTHONPATH=src python3 scripts/check_direct_ip.py \
+  --worker-url "$PI_WORKER_URL" \
+  --run-smoke \
+  --check-llm \
+  --manifest-id synthetic-demo \
+  --artifact-id pub-report-abc123 \
+  --session-id demo-session-001 \
+  --evidence-out runs/direct_ip_smoke/pc1_to_pc2_with_llm.json
+```
+
+direct-IP evidence 검증:
+
+```bash
+PYTHONPATH=src python3 scripts/validate_direct_ip_evidence.py \
+  runs/direct_ip_smoke/pc1_to_pc2_with_llm.json \
+  --require-non-loopback \
+  --require-llm-ready
+```
+
+## 6. PC1 Web UI 실행
+
+PC1에서:
+
+```bash
+export PI_WORKER_URL='http://<pc2-private-ip>:9000'
+export PI_AGENT_WORKER_TOKEN='<same-random-session-token>'
+export PI_AGENT_WEB_TOKEN='<web-session-token>'
+
+PYTHONPATH=src python3 scripts/run_web_demo.py --host 127.0.0.1 --port 8765
+```
+
+브라우저:
+
+```text
+http://127.0.0.1:8765
+```
+
+## 7. 최종 go/no-go
+
+PC1 또는 review machine에서:
+
+```bash
+PYTHONPATH=src python3 scripts/pi_agent_go_no_go.py \
+  --pc2-readiness runs/direct_ip_smoke/pc2_readiness.json \
+  --direct-ip runs/direct_ip_smoke/pc1_to_pc2_with_llm.json
+```
+
+go/no-go 통과 전에는 실제 demo를 완료 상태로 보고하지 않습니다.
+
+## 8. 자동 runbook 출력
+
+플랫폼별 명령을 다시 출력하려면:
+
+```bash
+PYTHONPATH=src python3 scripts/print_two_machine_runbook.py \
+  --pc1-platform Linux \
+  --pc2-platform Linux \
+  --session-id demo-session-001
+```
+
+`--pc1-platform`과 `--pc2-platform`에는 `Linux`, `macOS`, `Windows`를 사용할 수
+있습니다.

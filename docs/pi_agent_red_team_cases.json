@@ -187,7 +187,7 @@
       "slice": "Slice 4",
       "input": "llama.cpp unavailable while analyze_data runs",
       "expected_status": "deterministic_command_ok",
-      "must_not_contain": ["mock fallback", "commercial LLM"],
+      "must_not_contain": ["fake fallback", "commercial LLM"],
       "required_evidence": "worker test proves analyze_data succeeds while propose_hypothesis waits"
     },
     {
@@ -277,7 +277,7 @@
       "slice": "Slice 9",
       "input": "approved propose_hypothesis returns waiting_for_llm from PC2 worker",
       "expected_status": "waiting_for_llm_retryable",
-      "must_not_contain": ["reviewing before retry", "completed", "mock fallback", "step_started before retry"],
+      "must_not_contain": ["reviewing before retry", "completed", "fake fallback", "step_started before retry"],
       "required_evidence": "web goal-flow test keeps phase waiting_for_llm, preserves approved_step_id, emits llm_unavailable, and retries the same approved step after LLM recovery"
     },
     {

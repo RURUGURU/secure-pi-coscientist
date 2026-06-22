@@ -159,7 +159,7 @@ unsafe strings to prove redaction behavior; do not commit real unsafe strings.
 - Add regression tests before broadening an endpoint.
 - Fail closed on missing LLM, unsafe worker URL, missing token, or invalid
   release payload.
-- Do not add a public mock backend.
+- Do not add a public fake-response backend.
 
 ## Ready Criteria
 
