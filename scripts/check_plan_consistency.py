@@ -73,6 +73,8 @@ FORBIDDEN_ACTIVE_PATTERNS = [
     (re.compile(r"2대\s*PC\s*데모"), "describe PC1/PC2 as role boundaries first, not a mandatory two-PC demo"),
     (re.compile(r"two-machine co-scientist research demo", re.IGNORECASE), "describe the project as local-first with optional split-PC validation"),
     (re.compile(r"two-machine secure PI co-scientist demo", re.IGNORECASE), "describe the project as local-first with optional split-PC validation"),
+    (re.compile(r"PC1/PC2\s*보안\s*경계\s*데모"), "avoid awkward architecture-first wording in user-facing copy"),
+    (re.compile(r"보안\s*경계\s*데모"), "avoid awkward architecture-first wording in user-facing copy"),
 ]
 
 REMOVED_NON_DIRECT_IP_PATHS = [

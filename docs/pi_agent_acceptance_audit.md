@@ -38,7 +38,7 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
 Current local source result:
 
 ```text
-Ran 272 tests
+Ran 273 tests
 OK
 ```
 

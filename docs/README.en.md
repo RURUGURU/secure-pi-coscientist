@@ -38,7 +38,7 @@ Core rules:
 | Data-analysis addons | Implemented |
 | Sentinel/public release validator | Implemented |
 | Evidence validator and go/no-go gate | Implemented |
-| Regression tests | `272` passing |
+| Regression tests | `273` passing |
 
 Out of scope:
 
@@ -84,7 +84,7 @@ PYTHONPATH=src python3 scripts/check_plan_consistency.py
 Current source check summary:
 
 ```text
-Ran 272 tests
+Ran 273 tests
 OK
 ```
 

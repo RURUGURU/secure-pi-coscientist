@@ -2335,6 +2335,48 @@ class PlanConsistencyTests(unittest.TestCase):
             errors,
         )
 
+    def test_plan_consistency_checker_rejects_architecture_first_boundary_copy(self) -> None:
+        checker = self._load_plan_checker()
+        with TemporaryDirectory() as temp_dir:
+            temp_root = Path(temp_dir)
+            (temp_root / "README.md").write_text(
+                "병원/연구실 내부망을 가정한 local LLM 기반 co-scientist와 PC1/PC2 보안 경계 데모\n",
+                encoding="utf-8",
+            )
+            for relative in [
+                "docs/README.ko.md",
+                "docs/README.en.md",
+                "docs/installation.ko.md",
+                "docs/usage.ko.md",
+                "docs/examples.ko.md",
+                "docs/two_machine_setup.ko.md",
+                "docs/coscientist_comparison.ko.md",
+                "docs/architecture.md",
+                "docs/implementation_plan.md",
+                "docs/direct_ip_access.md",
+                "docs/pi_agent_acceptance_audit.md",
+                "docs/pi_agent_addon_authoring.md",
+                "docs/pi_agent_goal_state_machine.md",
+                "docs/github_publish_checklist.md",
+                "docs/verification_report.md",
+            ]:
+                path = temp_root / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("clean\n", encoding="utf-8")
+
+            errors: list[str] = []
+            old_root = checker.ROOT
+            checker.ROOT = temp_root
+            try:
+                checker._check_forbidden_active_patterns(errors)
+            finally:
+                checker.ROOT = old_root
+
+        self.assertIn(
+            "forbidden_pattern file=README.md reason=avoid awkward architecture-first wording in user-facing copy",
+            errors,
+        )
+
 
 class DeploymentEvidenceBundleTests(unittest.TestCase):
     def _write_pc2_evidence(

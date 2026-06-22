@@ -43,7 +43,7 @@ PC1은 private path나 patient row를 받지 않습니다. PC2 역할은 local I
 | deterministic data-analysis addons | 구현 |
 | Sentinel/public release validator | 구현 |
 | evidence validator와 go/no-go gate | 구현 |
-| regression suite | `272` tests passing |
+| regression suite | `273` tests passing |
 
 ## 최신 검증 결과
 
@@ -52,7 +52,7 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
 PYTHONPATH=src python3 scripts/check_plan_consistency.py
 ```
 
-현재 소스 검증 기준은 `272` tests, `OK`입니다. 실행 시간은 장비와 부하에 따라
+현재 소스 검증 기준은 `273` tests, `OK`입니다. 실행 시간은 장비와 부하에 따라
 달라지므로 문서의 acceptance 기준에 포함하지 않습니다.
 
 ## 참고 문서

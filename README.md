@@ -4,7 +4,7 @@
   <h1>Secure PI Co-Scientist</h1>
 
   <p>
-    <strong>병원/연구실 내부망을 가정한 local LLM 기반 co-scientist와 PC1/PC2 보안 경계 데모</strong>
+    <strong>병원/연구실 내부망을 가정한 local LLM 기반 secure co-scientist 데모</strong>
   </p>
 
   <p>
@@ -23,7 +23,7 @@
     <img alt="Python" src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white">
     <img alt="Dependencies" src="https://img.shields.io/badge/Dependencies-stdlib--only-0B6E4F?style=for-the-badge">
     <img alt="LLM" src="https://img.shields.io/badge/LLM-local%20llama.cpp-6B4EFF?style=for-the-badge">
-    <img alt="Tests" src="https://img.shields.io/badge/Tests-272%20passing-1F883D?style=for-the-badge">
+    <img alt="Tests" src="https://img.shields.io/badge/Tests-273%20passing-1F883D?style=for-the-badge">
   </p>
 
   <p>
@@ -124,7 +124,7 @@ LLM step과 experiment step은 data preflight 결과가 public card로 먼저
 | deterministic data-analysis addons | 구현 |
 | Sentinel/public release validator | 구현 |
 | evidence validator와 go/no-go gate | 구현 |
-| regression suite | `272` tests passing |
+| regression suite | `273` tests passing |
 
 구현 범위가 아닌 것:
 
