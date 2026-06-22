@@ -70,7 +70,7 @@ function renderTimeline(events) {
     title.className = "event-title";
     title.textContent = event.event_type;
     const payload = document.createElement("pre");
-    payload.textContent = JSON.stringify(event.payload, null, 2);
+    payload.textContent = JSON.stringify(event.payload || event.public_payload || {}, null, 2);
     item.append(title, payload);
     timelineEl.append(item);
   }
@@ -188,7 +188,7 @@ async function runDemo() {
     capabilitiesEl.textContent = "No capability status.";
   } finally {
     runButton.disabled = false;
-    runButton.textContent = "Run";
+    runButton.textContent = "Run Trace Demo";
   }
 }
 
@@ -403,6 +403,7 @@ async function refreshGoalEvents() {
   if (!currentGoal) {
     resetGoalEventStream();
     renderGoal(null, []);
+    renderTimeline([]);
     return;
   }
   const res = await fetch(`/api/goals/${currentGoal.goal_id}/events?cursor=${goalEventCursor}`, {
@@ -414,6 +415,7 @@ async function refreshGoalEvents() {
   }
   appendGoalEvents(payload.events);
   renderGoal({goal: currentGoal, proposal: currentProposal}, goalEvents);
+  renderTimeline(goalEvents);
 }
 
 runButton.addEventListener("click", runDemo);

@@ -90,6 +90,11 @@ section:not(.summary-grid) {
   margin-bottom: 18px;
 }
 
+.trace-panel h2 {
+  flex: 1 0 100%;
+  margin-bottom: 0;
+}
+
 .goal-panel {
   margin-bottom: 18px;
 }

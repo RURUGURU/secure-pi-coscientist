@@ -196,6 +196,7 @@ class WebGoalFlowTests(unittest.TestCase):
         html = (static_dir / "index.html").read_text(encoding="utf-8")
         js = (static_dir / "app.js").read_text(encoding="utf-8")
 
+        self.assertLess(html.index('class="goal-panel"'), html.index('class="control-panel trace-panel"'))
         self.assertIn('id="runApprovedStepButton"', html)
         self.assertIn('id="finalizeReportButton"', html)
         self.assertIn('id="resumeGoalButton"', html)
@@ -217,6 +218,7 @@ class WebGoalFlowTests(unittest.TestCase):
 
         self.assertIn('id="goalCommandArgsInput"', html)
         self.assertIn('id="goalEvidenceRefsInput"', html)
+        self.assertIn('value="operator-question"', html)
         self.assertIn("parseCommandArgs", js)
         self.assertIn("parseEvidenceRefs", js)
         self.assertIn("command_args: commandArgs", js)
@@ -242,6 +244,8 @@ class WebGoalFlowTests(unittest.TestCase):
         self.assertIn("resetGoalEventStream", js)
         self.assertIn("appendGoalEvents", js)
         self.assertIn("events?cursor=${goalEventCursor}", js)
+        self.assertIn("event.payload || event.public_payload || {}", js)
+        self.assertIn("renderTimeline(goalEvents)", js)
         self.assertNotIn("events?cursor=0", js)
 
     def test_goal_message_creates_step_proposal_and_human_approval_event(self) -> None:

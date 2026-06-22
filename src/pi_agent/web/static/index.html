@@ -16,21 +16,6 @@
       <div class="status-pill" id="health">checking</div>
     </header>
 
-    <section class="control-panel">
-      <label>
-        Case
-        <select id="caseSelect">
-          <option value="safe_demo">safe_demo</option>
-          <option value="phi_leak">phi_leak</option>
-        </select>
-      </label>
-      <label>
-        API Token
-        <input id="tokenInput" type="password" autocomplete="off" placeholder="optional">
-      </label>
-      <button id="runButton" type="button">Run</button>
-    </section>
-
     <section class="goal-panel">
       <h2>Goal Session</h2>
       <div class="goal-controls">
@@ -59,7 +44,7 @@
         </label>
         <label>
           Evidence Refs
-          <input id="goalEvidenceRefsInput" type="text" value="data-inventory">
+          <input id="goalEvidenceRefsInput" type="text" value="operator-question">
         </label>
         <button id="proposeStepButton" type="button">Propose Step</button>
         <button id="approveStepButton" type="button">Approve</button>
@@ -86,10 +71,26 @@
       </div>
     </section>
 
+    <section class="control-panel trace-panel">
+      <h2>Trace Demo</h2>
+      <label>
+        Case
+        <select id="caseSelect">
+          <option value="safe_demo">safe_demo</option>
+          <option value="phi_leak">phi_leak</option>
+        </select>
+      </label>
+      <label>
+        API Token
+        <input id="tokenInput" type="password" autocomplete="off" placeholder="optional">
+      </label>
+      <button id="runButton" type="button">Run Trace Demo</button>
+    </section>
+
     <section class="summary-grid">
       <article>
         <h2>Final Report</h2>
-        <pre id="report">Run a case to see the report.</pre>
+        <pre id="report">Finalize a goal to see the report.</pre>
       </article>
       <article>
         <h2>Artifacts</h2>
