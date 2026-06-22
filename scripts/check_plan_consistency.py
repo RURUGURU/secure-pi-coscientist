@@ -34,6 +34,7 @@ REQUIRED_FILES = [
     "docs/pi_agent_red_team_coverage.json",
     "scripts/pi_agent_go_no_go.py",
     "scripts/run_local_rehearsal_smoke.py",
+    "scripts/run_loopback_contract_check.py",
     "scripts/print_two_machine_runbook.py",
 ]
 
@@ -57,14 +58,20 @@ FORBIDDEN_ACTIVE_PATTERNS = [
     (re.compile(r"0\.0\.0\.0 --port"), "worker examples must bind a specific PC2 private IP"),
     (re.compile(r"Ran\s+\d+\s+tests\s+in\s+\d+\.\d+s"), "do not hard-code environment-dependent test runtime"),
     (re.compile(r"2대\s*PC\s*데모"), "describe PC1/PC2 as role boundaries first, not a mandatory two-PC demo"),
-    (re.compile(r"two-machine co-scientist research demo", re.IGNORECASE), "describe the project as a PC1/PC2 harness prototype, not a mandatory two-PC demo"),
-    (re.compile(r"two-machine secure PI co-scientist demo", re.IGNORECASE), "describe the project as a PC1/PC2 harness prototype, not a mandatory two-PC demo"),
+    (re.compile(r"two-machine co-scientist research demo", re.IGNORECASE), "describe the project as a PC1/PC2 harness system, not a mandatory two-PC demo"),
+    (re.compile(r"two-machine secure PI co-scientist demo", re.IGNORECASE), "describe the project as a PC1/PC2 harness system, not a mandatory two-PC demo"),
     (re.compile(r"PC1/PC2\s*보안\s*경계\s*데모"), "avoid awkward architecture-first wording in user-facing copy"),
     (re.compile(r"보안\s*경계\s*데모"), "avoid awkward architecture-first wording in user-facing copy"),
     (re.compile(r"첫\s*실행은\s*한\s*컴퓨터에서\s*가능합니다"), "do not lead the README with one-computer-first framing"),
-    (re.compile(r"한\s*컴퓨터에서\s*먼저\s*연습"), "describe loopback as developer smoke, not the product purpose"),
-    (re.compile(r"local-first\s+co-scientist\s+프로토타입", re.IGNORECASE), "describe the project as a secure co-scientist harness prototype"),
-    (re.compile(r"one-machine\s+rehearsal", re.IGNORECASE), "use developer loopback smoke for compatibility-only local checks"),
+    (re.compile(r"한\s*컴퓨터에서\s*먼저\s*연습"), "describe loopback as a contract check, not the product purpose"),
+    (re.compile(r"local-first\s+co-scientist\s+프로토타입", re.IGNORECASE), "describe the project as a secure co-scientist harness system"),
+    (re.compile(r"research\s+prototype", re.IGNORECASE), "avoid making the project sound like a throwaway prototype"),
+    (re.compile(r"프로토타입"), "avoid making the project sound like a throwaway prototype"),
+    (re.compile(r"developer\s+loopback\s+.*smoke", re.IGNORECASE), "use loopback contract check in user-facing docs"),
+    (re.compile(r"direct[- ]?IP.*smoke", re.IGNORECASE), "use direct-IP check in user-facing docs"),
+    (re.compile(r"local\s+LLM\s+smoke", re.IGNORECASE), "use local LLM execution check in user-facing docs"),
+    (re.compile(r"synthetic\s+research\s+demo", re.IGNORECASE), "describe shipped synthetic examples plus the secure harness"),
+    (re.compile(r"one-machine\s+rehearsal", re.IGNORECASE), "use loopback contract check for compatibility-only local checks"),
 ]
 
 REMOVED_NON_DIRECT_IP_PATHS = [

@@ -1,8 +1,8 @@
 # PI Agent Data Analysis Loop
 
-This document defines the data-analysis lane for the direct-IP PC1/PC2 PI Agent co-scientist demo.
+This document defines the data-analysis lane for the direct-IP PC1/PC2 PI Agent co-scientist system.
 
-The demo is not a one-shot experiment launcher. PC1 and PC2 should keep a durable goal open, exchange public cards, and advance only one reviewed step at a time.
+The system is not a one-shot experiment launcher. PC1 and PC2 should keep a durable goal open, exchange public cards, and advance only one reviewed step at a time.
 
 ## Roles
 
@@ -58,7 +58,7 @@ created
 -> completed
 ```
 
-Recommended minimal demo sequence:
+Recommended minimal sequence:
 
 ```text
 1. analyze_data
@@ -94,7 +94,7 @@ Real split-PC readiness still requires same-network direct-IP evidence:
 
 ```bash
 PYTHONPATH=src python3 scripts/check_pc2_readiness.py ...
-PYTHONPATH=src python3 scripts/check_direct_ip.py --worker-url http://<pc2-private-ip>:9000 --run-smoke --check-llm ...
+PYTHONPATH=src python3 scripts/check_direct_ip.py --worker-url http://<pc2-private-ip>:9000 --run-check --check-llm ...
 PYTHONPATH=src python3 scripts/pi_agent_go_no_go.py --pc2-readiness <pc2.json> --direct-ip <direct.json>
 ```
 

@@ -25,7 +25,7 @@ The local LLM endpoint should bind only to loopback on PC2:
 llama-server -hf unsloth/Qwen3.5-4B-GGUF:UD-Q4_K_XL --host 127.0.0.1 --port 8080
 ```
 
-The worker may bind to a specific direct interface when it is protected by a token, a PC1 IP allowlist, and a firewall. Valid demo addresses are RFC1918 LAN IPs or numeric private overlay IPs in `100.64.0.0/10`; public IPs and DNS names are still rejected:
+The worker may bind to a specific direct interface when it is protected by a token, a PC1 IP allowlist, and a firewall. Valid direct-run addresses are RFC1918 LAN IPs or numeric private overlay IPs in `100.64.0.0/10`; public IPs and DNS names are still rejected:
 
 ```bash
 export PI_AGENT_WORKER_TOKEN='<random-session-token>'
@@ -43,9 +43,9 @@ The PC2 worker process supports `/api/health` and `/api/worker/step`. The PC1 we
 
 `--worker-url` and `PI_WORKER_URL` are base URLs only. Use `http://<pc2-direct-ip>:9000`, not `/api/health`, `/api/worker/step`, query strings, fragments, DNS names, public IPs, or URL userinfo. This keeps worker tokens out of URLs and keeps direct-IP evidence public-safe enough for operator review.
 
-Guidance mode without `--worker-url` may print local IP candidates to help the operator pick an address. Once `--worker-url` is supplied for a health check or smoke run, `check_direct_ip.py` does not echo the raw worker URL, host, port, local candidate list, raw `/api/health` response body, or raw worker-step failure payloads; evidence stores only the token-HMAC `worker_identity`.
+Guidance mode without `--worker-url` may print local IP candidates to help the operator pick an address. Once `--worker-url` is supplied for a health check or contract check, `check_direct_ip.py` does not echo the raw worker URL, host, port, local candidate list, raw `/api/health` response body, or raw worker-step failure payloads; evidence stores only the token-HMAC `worker_identity`.
 
-Plain HTTP over direct IP is acceptable only for synthetic demos or an isolated lab network with no PHI. For real patient-adjacent work, use TLS/mTLS or an SSH tunnel over the direct IP. Do not compensate for missing transport protection by sending raw patient data to PC1; raw patient data still stays on PC2.
+Plain HTTP over direct IP is acceptable only for synthetic examples or an isolated lab network with no PHI. For real patient-adjacent work, use TLS/mTLS or an SSH tunnel over the direct IP. Do not compensate for missing transport protection by sending raw patient data to PC1; raw patient data still stays on PC2.
 
 ## Find PC2 IP
 
@@ -56,7 +56,7 @@ ip -4 addr
 hostname -I
 ```
 
-For a private overlay numeric-IP demo, use the overlay IPv4 address if present. This is still treated as direct IP in this project because PC1 calls `http://<100.x.y.z>:9000` directly and does not rely on DNS, proxy, or public exposure tooling.
+For a private overlay numeric-IP run, use the overlay IPv4 address if present. This is still treated as direct IP in this project because PC1 calls `http://<100.x.y.z>:9000` directly and does not rely on DNS, proxy, or public exposure tooling.
 
 macOS:
 
@@ -73,11 +73,11 @@ Get-NetIPAddress -AddressFamily IPv4 | Where-Object {$_.IPAddress -notlike '127.
 
 ## Preflight
 
-Optional developer loopback smoke:
+Optional loopback contract check:
 
 ```bash
-PYTHONPATH=src python3 scripts/run_local_rehearsal_smoke.py \
-  --session-id local-smoke-001
+PYTHONPATH=src python3 scripts/run_loopback_contract_check.py \
+  --session-id local-check-001
 ```
 
 Expected output includes:
@@ -93,7 +93,7 @@ next_step=run_on_real_pc2_private_ip
 ```
 
 This starts a loopback worker, uses the synthetic manifest/metrics/artifact in
-`examples/`, writes public smoke evidence, and confirms local loopback evidence
+`examples/`, writes public contract-check evidence, and confirms local loopback evidence
 cannot pass the final direct-IP go/no-go gate. It is only a development check
 for command order and data-analysis plumbing; it does not prove firewall,
 non-loopback direct-IP, or real PC2 `llama.cpp` readiness.
@@ -129,7 +129,7 @@ PYTHONPATH=src python3 scripts/check_pc2_readiness.py \
   --public-artifact pub-report-abc123=/absolute/path/on/pc2/public_report.json \
   --session-id "$PI_AGENT_SESSION_ID" \
   --require-llm \
-  --evidence-out runs/direct_ip_smoke/<pc2>_readiness.json
+  --evidence-out runs/direct_ip_check/<pc2>_readiness.json
 ```
 
 Expected output for a fully prepared PC2 includes:
@@ -145,7 +145,7 @@ llama_cpp=ok
 pc2_readiness=ok
 ```
 
-`PI_AGENT_SESSION_ID` is a public correlation id, not a worker token or secret. Use the same value for PC2 readiness and PC1 smoke. Allowed session ids are 3-64 characters, start with a letter or digit, and then use only letters, digits, `.`, `_`, or `-`. Do not put tokens, patient identifiers, paths, URLs, or hostnames in this value. The readiness script does not print the worker token, registered local paths, raw manifest rows, planned bind host, session id, or the `llama.cpp` endpoint. If `llama.cpp` is not available and `--require-llm` is set, it returns `pc2_readiness=failed` and `error=llm_not_ready`. Its evidence JSON stores status enums, counts, token-HMAC `worker_identity`, and `session_id` so later validators can verify that PC2 readiness and PC1 direct-IP smoke refer to the same worker and same demo session without storing the raw PC2 IP, port, or worker URL.
+`PI_AGENT_SESSION_ID` is a public correlation id, not a worker token or secret. Use the same value for PC2 readiness and PC1 direct-IP check. Allowed session ids are 3-64 characters, start with a letter or digit, and then use only letters, digits, `.`, `_`, or `-`. Do not put tokens, patient identifiers, paths, URLs, or hostnames in this value. The readiness script does not print the worker token, registered local paths, raw manifest rows, planned bind host, session id, or the `llama.cpp` endpoint. If `llama.cpp` is not available and `--require-llm` is set, it returns `pc2_readiness=failed` and `error=llm_not_ready`. Its evidence JSON stores status enums, counts, token-HMAC `worker_identity`, and `session_id` so later validators can verify that PC2 readiness and PC1 direct-IP check refer to the same worker and same session without storing the raw PC2 IP, port, or worker URL.
 
 Public artifact IDs must use the `pub-` prefix, such as `pub-report-abc123`; private-like IDs such as `private-artifact-123` are rejected before lookup or evidence writing.
 
@@ -153,12 +153,12 @@ Validate PC2-local readiness evidence before starting the worker:
 
 ```bash
 PYTHONPATH=src python3 scripts/validate_pc2_readiness_evidence.py \
-  runs/direct_ip_smoke/<pc2>_readiness.json \
+  runs/direct_ip_check/<pc2>_readiness.json \
   --require-direct-bind \
   --require-llm-ready
 ```
 
-`evidence_status=not_direct_bind` means the PC2 preflight was run in loopback mode and cannot prove the planned split-PC bind. `evidence_status=missing_bind_host`, `evidence_status=missing_bind_port`, or `evidence_status=missing_worker_identity` means the evidence is stale, legacy, or incomplete and cannot be matched against PC1 smoke evidence. `evidence_status=missing_allow_clients` means direct-IP mode is not protected by a recorded PC1 allowlist and cannot be used for final go/no-go. `evidence_status=llm_not_ready` means `llama.cpp` is still missing or unreachable on PC2.
+`evidence_status=not_direct_bind` means the PC2 preflight was run in loopback mode and cannot prove the planned split-PC bind. `evidence_status=missing_bind_host`, `evidence_status=missing_bind_port`, or `evidence_status=missing_worker_identity` means the evidence is stale, legacy, or incomplete and cannot be matched against PC1 direct-IP evidence. `evidence_status=missing_allow_clients` means direct-IP mode is not protected by a recorded PC1 allowlist and cannot be used for final go/no-go. `evidence_status=llm_not_ready` means `llama.cpp` is still missing or unreachable on PC2.
 
 On PC1, after the PC2 worker exists:
 
@@ -166,18 +166,18 @@ On PC1, after the PC2 worker exists:
 PYTHONPATH=src python3 scripts/check_direct_ip.py --worker-url http://<pc2-ip>:9000
 ```
 
-`<pc2-ip>` must be an RFC1918 private LAN IP or a numeric private overlay IP in `100.64.0.0/10` for optional split-PC demos. Public IPs, DNS hostnames, and URL userinfo are rejected before worker-token transmission or evidence writing. Use `127.0.0.1` only for local smoke.
+`<pc2-ip>` must be an RFC1918 private LAN IP or a numeric private overlay IP in `100.64.0.0/10` for PC1/PC2 direct-IP runs. Public IPs, DNS hostnames, and URL userinfo are rejected before worker-token transmission or evidence writing. Use `127.0.0.1` only for loopback contract checks.
 
-Full PC1-to-PC2 synthetic smoke:
+Full PC1-to-PC2 synthetic contract check:
 
 ```bash
 PYTHONPATH=src python3 scripts/check_direct_ip.py \
   --worker-url http://<pc2-ip>:9000 \
-  --run-smoke \
+  --run-check \
   --manifest-id synthetic-demo \
   --artifact-id pub-report-abc123 \
   --session-id "$PI_AGENT_SESSION_ID" \
-  --evidence-out runs/direct_ip_smoke/<pc1>_to_<pc2>.json
+  --evidence-out runs/direct_ip_check/<pc1>_to_<pc2>.json
 ```
 
 Expected output includes:
@@ -195,12 +195,12 @@ Add local LLM readiness to the same public evidence file when PC2 is expected to
 ```bash
 PYTHONPATH=src python3 scripts/check_direct_ip.py \
   --worker-url http://<pc2-ip>:9000 \
-  --run-smoke \
+  --run-check \
   --check-llm \
   --manifest-id synthetic-demo \
   --artifact-id pub-report-abc123 \
   --session-id "$PI_AGENT_SESSION_ID" \
-  --evidence-out runs/direct_ip_smoke/<pc1>_to_<pc2>_with_llm.json
+  --evidence-out runs/direct_ip_check/<pc1>_to_<pc2>_with_llm.json
 ```
 
 Expected LLM-ready output includes:
@@ -219,39 +219,39 @@ Validate the evidence before using it as completion proof:
 
 ```bash
 PYTHONPATH=src python3 scripts/validate_direct_ip_evidence.py \
-  runs/direct_ip_smoke/<pc1>_to_<pc2>.json \
+  runs/direct_ip_check/<pc1>_to_<pc2>.json \
   --require-non-loopback
 ```
 
-For an all-installed split-PC direct-IP demo, require both non-loopback networking and local LLM readiness:
+For a complete PC1/PC2 direct-IP run, require both non-loopback networking and local LLM readiness:
 
 ```bash
 PYTHONPATH=src python3 scripts/validate_direct_ip_evidence.py \
-  runs/direct_ip_smoke/<pc1>_to_<pc2>_with_llm.json \
+  runs/direct_ip_check/<pc1>_to_<pc2>_with_llm.json \
   --require-non-loopback \
   --require-llm-ready
 ```
 
 `evidence_status=llm_not_ready` means deterministic data analysis may still be working, but the PC2 local LLM portion is not ready enough to claim the full co-scientist setup.
 
-Finally, validate the PC2-local readiness evidence and PC1-to-PC2 smoke evidence together:
+Finally, validate the PC2-local readiness evidence and PC1-to-PC2 check evidence together:
 
 ```bash
 PYTHONPATH=src python3 scripts/validate_deployment_evidence.py \
-  --pc2-readiness runs/direct_ip_smoke/<pc2>_readiness.json \
-  --direct-ip runs/direct_ip_smoke/<pc1>_to_<pc2>_with_llm.json
+  --pc2-readiness runs/direct_ip_check/<pc2>_readiness.json \
+  --direct-ip runs/direct_ip_check/<pc1>_to_<pc2>_with_llm.json
 ```
 
-`deployment_evidence_status=ok` is the minimal completion proof for the infrastructure demo. It requires PC2 readiness evidence to pass `--require-direct-bind --require-llm-ready` with `allow_clients=present`, direct-IP evidence to pass `--require-non-loopback --require-llm-ready`, the two files to share the same token-HMAC `worker_identity`, the two files to share the same non-empty `session_id`, and both `generated_at_utc` timestamps to be within the 24-hour freshness window. If the two evidence files point at different workers or sessions, the validator returns `deployment_evidence_status=evidence_mismatch` without printing the raw IP, port, worker identity, or session id. If either file is too old or has a missing/invalid timestamp, it returns `deployment_evidence_status=evidence_stale` without printing the raw timestamp.
+`deployment_evidence_status=ok` is the minimal completion proof for the PC1/PC2 infrastructure. It requires PC2 readiness evidence to pass `--require-direct-bind --require-llm-ready` with `allow_clients=present`, direct-IP evidence to pass `--require-non-loopback --require-llm-ready`, the two files to share the same token-HMAC `worker_identity`, the two files to share the same non-empty `session_id`, and both `generated_at_utc` timestamps to be within the 24-hour freshness window. If the two evidence files point at different workers or sessions, the validator returns `deployment_evidence_status=evidence_mismatch` without printing the raw IP, port, worker identity, or session id. If either file is too old or has a missing/invalid timestamp, it returns `deployment_evidence_status=evidence_stale` without printing the raw timestamp.
 
-For non-ready bundle states, `validate_deployment_evidence.py` also prints a fixed public-safe `next_step=<code>` hint. This keeps the lower-level validator actionable when an operator runs it before the full go/no-go command. If either evidence file is invalid JSON, the bundle validator cannot safely identify which side is stale, so it prints both `next_step=run_pc2_readiness` and `next_step=run_direct_ip_smoke` without printing either local path.
+For non-ready bundle states, `validate_deployment_evidence.py` also prints a fixed public-safe `next_step=<code>` hint. This keeps the lower-level validator actionable when an operator runs it before the full go/no-go command. If either evidence file is invalid JSON, the bundle validator cannot safely identify which side is stale, so it prints both `next_step=run_pc2_readiness` and `next_step=run_direct_ip_check` without printing either local path.
 
 For the final operator go/no-go gate, run:
 
 ```bash
 PYTHONPATH=src python3 scripts/pi_agent_go_no_go.py \
-  --pc2-readiness runs/direct_ip_smoke/<pc2>_readiness.json \
-  --direct-ip runs/direct_ip_smoke/<pc1>_to_<pc2>_with_llm.json
+  --pc2-readiness runs/direct_ip_check/<pc2>_readiness.json \
+  --direct-ip runs/direct_ip_check/<pc1>_to_<pc2>_with_llm.json
 ```
 
 Expected completion output:
@@ -270,19 +270,19 @@ If either evidence file is missing, invalid JSON, loopback-only, LLM-not-ready, 
 
 ```text
 run_pc2_readiness
-run_direct_ip_smoke
+run_direct_ip_check
 rerun_pc2_readiness_with_direct_host
 set_pc2_allow_client_and_rerun_readiness
 start_pc2_llama_cpp_and_rerun_readiness
-rerun_direct_ip_smoke_against_pc2_private_ip
-start_pc2_llama_cpp_and_rerun_direct_ip_llm_smoke
+rerun_direct_ip_check_against_pc2_private_ip
+start_pc2_llama_cpp_and_rerun_direct_ip_llm_check
 rerun_both_evidence_with_same_session_host_port
 rerun_both_evidence_with_fresh_session
 ```
 
 If one evidence file is invalid JSON but the other can still be loaded, the go/no-go command still validates the loaded file and prints both public-safe problems. For example, a broken PC2 readiness JSON plus a direct-IP evidence file that points at a public/DNS worker URL will print both `pc2_readiness=invalid_json` and `direct_ip=worker_url_not_private`, with next steps for both sides.
 
-If both PC2 readiness and PC1 direct-IP smoke report LLM-not-ready, the go/no-go command prints both LLM remediation hints: start or fix PC2 `llama.cpp`, rerun PC2 readiness, and rerun the PC1 direct-IP LLM smoke evidence.
+If both PC2 readiness and PC1 direct-IP check report LLM-not-ready, the go/no-go command prints both LLM remediation hints: start or fix PC2 `llama.cpp`, rerun PC2 readiness, and rerun the PC1 direct-IP LLM evidence.
 
 Loopback evidence is valid for local regression but should return `evidence_status=not_two_machine` when `--require-non-loopback` is used.
 
@@ -328,11 +328,11 @@ New-NetFirewallRule -DisplayName "PI Agent Worker" -Direction Inbound -Protocol 
 - Require `PI_AGENT_WORKER_TOKEN` for all non-health APIs, including read endpoints and approval endpoints.
 - Require `PI_ALLOWED_CLIENTS=<pc1-ip>` in direct-IP mode.
 - Bind the worker to a specific PC2 private IP when possible. Avoid `0.0.0.0` as a default.
-- Rotate session-scoped worker tokens for real-data demos. Do not use `change-me`.
+- Rotate session-scoped worker tokens for real-data runs. Do not use `change-me`.
 - Keep `llama.cpp` on `127.0.0.1`.
 - Reject non-loopback `LLAMA_CPP_BASE_URL`; v1 expects the LLM server on PC2 loopback.
 - Do not send raw patient data, raw filenames, private paths, or row-level records to PC1.
-- Do not use commercial LLM endpoints from PC2 for this demo.
+- Do not use commercial LLM endpoints from PC2 for patient-adjacent data.
 - Use small-cell suppression for every public surface: cards, events, reports, metric summaries, and chart labels. The planned default is to suppress or merge groups with `n < 5`.
 - Do not expose totals or complements that allow suppressed groups to be reconstructed by subtraction.
 - Keep private traces on PC2 and expose only public trace events to PC1.
@@ -417,7 +417,7 @@ PYTHONPATH=src python3 scripts/run_secure_worker.py \
 
 For patient-adjacent operations, do not expose sensitive path names through
 argv, shell history, screenshots, or support tickets. The CLI mapping is for the
-synthetic demo; wrap it with a PC2-local config/env-file registry before using
+synthetic example; wrap it with a PC2-local config/env-file registry before using
 real project paths.
 
 PC1 fetches by opaque ID only:
@@ -487,4 +487,4 @@ Resume is allowed only for blocked goals, the reason must be public-safe, and re
 
 ## Completion Evidence
 
-Use `docs/pi_agent_acceptance_audit.md` as the source of truth for what must be proven before the PC1/PC2 architecture is called complete. A passing local demo test suite is not enough by itself.
+Use `docs/pi_agent_acceptance_audit.md` as the source of truth for what must be proven before the PC1/PC2 architecture is called complete. A passing local source test suite is not enough by itself.

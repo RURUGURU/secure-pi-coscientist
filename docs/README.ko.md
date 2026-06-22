@@ -12,7 +12,7 @@
 | 2 | [usage.ko.md](usage.ko.md) | CLI, Web UI, goal mode 사용 |
 | 3 | [examples.ko.md](examples.ko.md) | safe/blocked/data-analysis 예시 |
 | 4 | [two_machine_setup.ko.md](two_machine_setup.ko.md) | 선택적 PC1/PC2 direct-IP 연결 |
-| 5 | [coscientist_comparison.ko.md](coscientist_comparison.ko.md) | 논문형 co-scientist와 이 demo의 차이 |
+| 5 | [coscientist_comparison.ko.md](coscientist_comparison.ko.md) | 논문형 co-scientist와 이 시스템의 차이 |
 | 6 | [verification_report.md](verification_report.md) | 검증 범위와 필요한 evidence |
 
 ## 핵심 구조
@@ -39,10 +39,10 @@ LLM step은 PC1이 쓴 임의 텍스트를 그대로 받지 않습니다. PC1 go
 | persistent goal mode | 구현 |
 | human approval gate | 구현 |
 | PC2 secure worker | 구현 |
-| direct numeric-IP PC1/PC2 smoke scripts | 구현 |
-| developer loopback worker/client/report smoke | 구현 |
+| direct numeric-IP PC1/PC2 검증 스크립트 | 구현 |
+| loopback worker/client/report 계약 검증 | 구현 |
 | local `llama.cpp` backend boundary | 구현 |
-| deterministic data-analysis addons | 구현 |
+| PI Agent addon 실행 구조 | 구현 |
 | Sentinel/public release validator | 구현 |
 | evidence validator와 go/no-go gate | 구현 |
 | public harness evidence envelope | 구현 |
@@ -64,7 +64,7 @@ PYTHONPATH=src python3 scripts/check_plan_consistency.py
 - [implementation_plan.md](implementation_plan.md): 구현 단계와 범위
 - [direct_ip_access.md](direct_ip_access.md): 상세 direct-IP runbook
 - [coscientist_comparison.ko.md](coscientist_comparison.ko.md): 외부 co-scientist 대비 범위
-- [pi_agent_addon_authoring.md](pi_agent_addon_authoring.md): addon 작성법
+- [pi_agent_addon_authoring.md](pi_agent_addon_authoring.md): PI Agent addon 작성법
 - [pi_agent_goal_state_machine.md](pi_agent_goal_state_machine.md): goal 상태 전이
 - [pi_agent_data_analysis_loop.md](pi_agent_data_analysis_loop.md): data-analysis loop
 - [pi_agent_threat_model.md](pi_agent_threat_model.md): threat model
@@ -73,6 +73,6 @@ PYTHONPATH=src python3 scripts/check_plan_consistency.py
 
 ## 범위 제한
 
-이 프로젝트는 합성 데이터 기반 연구 데모입니다. 실제 환자 데이터 처리,
-실제 안저영상 training, SOTA 검증, 병원 보안 인증, 의료기기 검증은 포함하지
-않습니다.
+이 저장소의 기본 예시는 합성 데이터로 구성되어 있습니다. 실제 환자 데이터,
+안저영상 training, 병원 내부 registry, 장기 artifact storage, 접근 정책,
+감사 로그는 기관 환경에 맞게 PC2 addon과 운영 설정으로 연결해야 합니다.

@@ -11,7 +11,7 @@ import urllib.request
 
 
 ROOT = Path(__file__).resolve().parents[1]
-LOCAL_TOKEN = "local-rehearsal-token"
+LOCAL_TOKEN = "local-contract-check-token"
 
 
 def _pick_port(requested_port: int) -> int:
@@ -28,7 +28,7 @@ def _public_env() -> dict[str, str]:
     env["PI_AGENT_WORKER_TOKEN"] = LOCAL_TOKEN
     env["PI_ALLOWED_CLIENTS"] = "127.0.0.1"
     env["LLAMA_CPP_BASE_URL"] = "http://127.0.0.1:9"
-    env["LLAMA_CPP_MODEL"] = "local-rehearsal-unavailable"
+    env["LLAMA_CPP_MODEL"] = "loopback-contract-check-unavailable"
     env.pop("PI_WORKER_URL", None)
     return env
 
@@ -73,10 +73,10 @@ def _artifact_paths() -> tuple[Path, Path, Path]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Run a developer loopback PI Agent worker/client/report smoke.")
+    parser = argparse.ArgumentParser(description="Run a loopback PI Agent worker/client/report contract check.")
     parser.add_argument("--port", type=int, default=0, help="Loopback worker port. Use 0 to auto-select a free port.")
-    parser.add_argument("--output-root", default="runs/local_rehearsal", help="Directory for public loopback smoke evidence JSON files.")
-    parser.add_argument("--session-id", default="local-smoke-001", help="Public loopback smoke session id.")
+    parser.add_argument("--output-root", default="runs/local_rehearsal", help="Directory for public loopback contract-check evidence JSON files.")
+    parser.add_argument("--session-id", default="local-check-001", help="Public loopback contract-check session id.")
     parser.add_argument("--timeout", type=float, default=10.0)
     args = parser.parse_args()
 
@@ -164,7 +164,7 @@ def main() -> int:
                 "scripts/check_direct_ip.py",
                 "--worker-url",
                 worker_url,
-                "--run-smoke",
+                "--run-check",
                 "--check-llm",
                 "--manifest-id",
                 "synthetic-demo",
@@ -180,7 +180,7 @@ def main() -> int:
         _print_checked_stdout(direct)
         if direct.returncode != 0:
             print("local_rehearsal=failed")
-            print("error=direct_ip_smoke_failed")
+            print("error=direct_ip_check_failed")
             return direct.returncode
 
         go_no_go = _run_public_command(

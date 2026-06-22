@@ -138,7 +138,7 @@ def main() -> int:
         if not args.pc2_readiness:
             _print_next_step("run_pc2_readiness")
         if not args.direct_ip:
-            _print_next_step("run_direct_ip_smoke")
+            _print_next_step("run_direct_ip_check")
         print("go_no_go_status=missing_evidence")
         return 4
 
@@ -164,7 +164,7 @@ def main() -> int:
         else:
             _print_next_step_for_loaded_evidence_failure("pc2", pc2_load_message)
         if direct_load_status != 0:
-            _print_next_step("run_direct_ip_smoke")
+            _print_next_step("run_direct_ip_check")
         else:
             _print_next_step_for_loaded_evidence_failure("direct_ip", direct_load_message)
         print("go_no_go_status=invalid_evidence")

@@ -10,7 +10,7 @@
 | Python package | 프로젝트 코드는 stdlib-only |
 | OS | macOS, Linux, Windows 지원 목표 |
 | local LLM | `llama.cpp` server |
-| 데이터 | `examples/`의 synthetic demo 파일 |
+| 데이터 | `examples/`의 synthetic 예시 파일 |
 
 Windows에서는 PowerShell 또는 WSL을 사용할 수 있습니다. 문서의 `export`
 명령은 macOS/Linux 기준이며, Windows PowerShell에서는 아래처럼 씁니다.
@@ -81,7 +81,7 @@ PYTHONPATH=src python3 scripts/check_llama_cpp.py
 - 외부 LLM endpoint는 기본 차단됩니다.
 - LLM이 없으면 가짜 응답으로 조용히 넘어가지 않고 명확히 실패합니다.
 
-## 6. local LLM smoke
+## 6. local LLM 실행 확인
 
 `llama.cpp` 서버가 준비된 환경에서 실제 local LLM 경로를 확인합니다.
 
@@ -98,15 +98,15 @@ PYTHONPATH=src python3 scripts/run_coscientist_demo.py --case safe_demo --backen
 completed
 ```
 
-## 7. 개발용 loopback smoke
+## 7. loopback 계약 검증
 
 PC1/PC2를 네트워크로 분리하기 전, 같은 public contract를 loopback에서 빠르게
-확인할 수 있습니다. 이 명령은 배포 방식이 아니라 worker/client/report 계약을
-점검하는 개발용 smoke입니다.
+확인할 수 있습니다. 이 명령은 worker/client/report 계약과 public output
+검증을 확인합니다.
 
 ```bash
-PYTHONPATH=src python3 scripts/run_local_rehearsal_smoke.py \
-  --session-id local-smoke-install
+PYTHONPATH=src python3 scripts/run_loopback_contract_check.py \
+  --session-id local-check-install
 ```
 
 ## 다음 단계

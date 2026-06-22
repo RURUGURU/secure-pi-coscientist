@@ -2,9 +2,14 @@
 
 This guide defines how to add a new PI Agent addon without weakening the PC1/PC2 security boundary.
 
-## Two Addon Levels
+## What Addon Means Here
 
-The repository currently has a local demo addon contract:
+In this repository, an addon is the standard unit for attaching a new capability
+to PI Agent. It is not a temporary mock module. A new analysis, local LLM step,
+reporting step, or worker-side function should be exposed as an addon and then
+registered through the harness.
+
+The minimal addon contract is:
 
 ```python
 class PIAddon(Protocol):
@@ -14,19 +19,22 @@ class PIAddon(Protocol):
         ...
 ```
 
-The planned PC1/PC2 architecture keeps that idea but adds a worker command registry and public-release gate:
+The PC1/PC2 architecture keeps that idea and adds a worker command registry and
+public-release gate:
 
 ```text
 PI orchestrator
   -> CommandSpec
-  -> addon/private worker function
+  -> PI Agent addon / private worker function
   -> PrivateWorkerResult
   -> public-release validator
   -> PublicCard / PublicEventEnvelope / PublicReportCard
   -> PC1
 ```
 
-An addon may read private data only on PC2. It must not return private data directly to PC1.
+An addon may read private data only on PC2. It must not return private data
+directly to PC1. The outward-facing contract is always public card/event/report
+data.
 
 ## Addon Classification
 

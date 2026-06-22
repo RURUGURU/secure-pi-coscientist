@@ -1,15 +1,15 @@
 # PI Agent Co-Scientist Acceptance Audit
 
-This audit records the checks required before presenting the Secure PI
-Co-Scientist demo as ready. It separates source-code test evidence from
+This audit records the checks required before calling Secure PI Co-Scientist
+ready in a target environment. It separates source-code test evidence from
 environment-specific deployment evidence.
 
 ## Scope
 
 In scope:
 
-- synthetic local demo,
-- developer loopback worker/client/report smoke,
+- synthetic local execution,
+- loopback worker/client/report contract check,
 - optional PC1/PC2 direct numeric-IP worker flow,
 - PC2-local `llama.cpp`,
 - durable goal loop,
@@ -58,7 +58,7 @@ red_team_cases=loaded
 red_team_coverage=loaded
 ```
 
-Target split-PC synthetic deployment smoke must additionally produce fresh
+Target PC1/PC2 direct-IP execution must additionally produce fresh
 evidence in the target environment:
 
 ```text
@@ -75,8 +75,8 @@ commands needed to rerun the gate.
 | Requirement | Evidence | Status |
 | --- | --- | --- |
 | PC2 keeps raw data local | release validator tests reject patient IDs, paths, tokens, private artifacts, row-level tables, and small-cell leaks | Pass for included public schemas |
-| developer loopback public-contract smoke | local smoke script starts a loopback worker/client/report flow and remains `expected_not_ready` for final deployment | Pass |
-| optional PC1/PC2 direct numeric-IP flow | readiness, direct-IP smoke, deployment validator, and go/no-go scripts exist and are covered by regression tests | Pass; rerun on each target network |
+| loopback public-contract check | local contract-check script starts a loopback worker/client/report flow and remains `expected_not_ready` for final deployment | Pass |
+| PC1/PC2 direct numeric-IP flow | readiness, direct-IP check, deployment validator, and go/no-go scripts exist and are covered by regression tests | Pass; rerun on each target network |
 | PC2 local LLM only | loopback `LLAMA_CPP_BASE_URL` guard and unavailable-LLM tests prevent silent fallback | Pass |
 | No public fake-response backend | CLI/Web accept `llama_cpp`; tests use fixtures internally only | Pass |
 | Durable goal loop | goal store, proposal approval, run, retry, resume, and final-report tests cover lifecycle behavior | Pass |
@@ -111,26 +111,26 @@ py -3 -m unittest discover -s tests -v
 py -3 scripts/check_plan_consistency.py
 ```
 
-Run before presenting an optional split-PC direct-IP demo:
+Run before presenting a PC1/PC2 direct-IP run:
 
 ```bash
 PYTHONPATH=src python3 scripts/validate_pc2_readiness_evidence.py \
-  runs/direct_ip_smoke/<pc2>_readiness.json \
+  runs/direct_ip_check/<pc2>_readiness.json \
   --require-direct-bind \
   --require-llm-ready
 
 PYTHONPATH=src python3 scripts/validate_direct_ip_evidence.py \
-  runs/direct_ip_smoke/<pc1>_to_<pc2>_with_llm.json \
+  runs/direct_ip_check/<pc1>_to_<pc2>_with_llm.json \
   --require-non-loopback \
   --require-llm-ready
 
 PYTHONPATH=src python3 scripts/validate_deployment_evidence.py \
-  --pc2-readiness runs/direct_ip_smoke/<pc2>_readiness.json \
-  --direct-ip runs/direct_ip_smoke/<pc1>_to_<pc2>_with_llm.json
+  --pc2-readiness runs/direct_ip_check/<pc2>_readiness.json \
+  --direct-ip runs/direct_ip_check/<pc1>_to_<pc2>_with_llm.json
 
 PYTHONPATH=src python3 scripts/pi_agent_go_no_go.py \
-  --pc2-readiness runs/direct_ip_smoke/<pc2>_readiness.json \
-  --direct-ip runs/direct_ip_smoke/<pc1>_to_<pc2>_with_llm.json
+  --pc2-readiness runs/direct_ip_check/<pc2>_readiness.json \
+  --direct-ip runs/direct_ip_check/<pc1>_to_<pc2>_with_llm.json
 ```
 
 ## Red-Team Coverage
@@ -150,10 +150,10 @@ The plan consistency checker fails if:
 ## Residual Risks
 
 - Regex and schema validators do not replace deployment privacy review.
-- Plain HTTP direct-IP demos are synthetic-only unless protected by TLS/mTLS or
+- Plain HTTP direct-IP runs are synthetic-only unless protected by TLS/mTLS or
   an SSH tunnel.
 - Future public card/report schemas need their own small-cell and complement
   tests.
 - Local LLM outputs are not clinically validated.
-- Every target PC1/PC2 network should rerun readiness, direct-IP smoke, and
+- Every target PC1/PC2 network should rerun readiness, direct-IP check, and
   go/no-go evidence within the configured freshness window.

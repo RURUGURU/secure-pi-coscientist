@@ -125,7 +125,7 @@ def _validate_evidence(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Validate PI Agent direct-IP smoke evidence JSON.")
+    parser = argparse.ArgumentParser(description="Validate PI Agent direct-IP check evidence JSON.")
     parser.add_argument("evidence_json")
     parser.add_argument("--require-non-loopback", action="store_true")
     parser.add_argument("--require-llm-ready", action="store_true")

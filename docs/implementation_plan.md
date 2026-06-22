@@ -1,11 +1,11 @@
 # Implementation Plan
 
-This plan is the public, GitHub-facing implementation guide for the minimal
-Secure PI Co-Scientist prototype.
+This plan is the public, GitHub-facing implementation guide for Secure PI
+Co-Scientist.
 
 ## Objective
 
-Build and maintain a small, reproducible co-scientist harness where:
+Build and maintain a reproducible co-scientist harness where:
 
 - PC1 coordinates goals and approvals.
 - PC2 performs private data analysis and local LLM calls.
@@ -22,18 +22,18 @@ In scope:
 - local `llama.cpp` backend,
 - synthetic examples,
 - optional direct numeric-IP PC1/PC2 worker access,
-- developer loopback worker/client/report smoke,
-- deterministic data-analysis addons,
+- loopback worker/client/report contract check,
+- PI Agent addon execution model,
 - durable goal state,
 - public release validation,
 - public harness evidence envelope,
 - go/no-go evidence checks.
 
-Out of scope:
+Not shipped as default fixtures or integrations:
 
 - real patient data,
-- real fundus image training,
-- commercial LLM calls,
+- institution-specific fundus image training jobs,
+- commercial LLM calls with patient-adjacent data,
 - cloud deployment,
 - public internet exposure,
 - automatic model installation.
@@ -100,7 +100,7 @@ Acceptance:
 
 - PC2 readiness evidence proves direct bind, PC1 allowlist, registered files,
   public artifact safety, and local LLM readiness.
-- PC1 direct-IP smoke evidence proves worker health, data analysis, public
+- PC1 direct-IP check evidence proves worker health, data analysis, public
   artifact fetch, and LLM readiness.
 - evidence files match the same public session ID and token-HMAC worker identity.
 - final gate prints `go_no_go_status=ready`.
@@ -109,12 +109,12 @@ Verification:
 
 ```bash
 PYTHONPATH=src python3 scripts/validate_deployment_evidence.py \
-  --pc2-readiness runs/direct_ip_smoke/<pc2>_readiness.json \
-  --direct-ip runs/direct_ip_smoke/<pc1>_to_<pc2>_with_llm.json
+  --pc2-readiness runs/direct_ip_check/<pc2>_readiness.json \
+  --direct-ip runs/direct_ip_check/<pc1>_to_<pc2>_with_llm.json
 
 PYTHONPATH=src python3 scripts/pi_agent_go_no_go.py \
-  --pc2-readiness runs/direct_ip_smoke/<pc2>_readiness.json \
-  --direct-ip runs/direct_ip_smoke/<pc1>_to_<pc2>_with_llm.json
+  --pc2-readiness runs/direct_ip_check/<pc2>_readiness.json \
+  --direct-ip runs/direct_ip_check/<pc1>_to_<pc2>_with_llm.json
 ```
 
 ## Phase 5: Goal Mode
@@ -169,15 +169,15 @@ unsafe strings to prove redaction behavior; do not commit real unsafe strings.
 
 ## Ready Criteria
 
-The demo is ready for a synthetic local presentation when:
+The source checkout is ready for local execution when:
 
 - full unittest suite passes,
 - plan consistency passes,
-- developer loopback smoke passes.
+- loopback contract check passes.
 
-It is ready for an optional split-PC direct-IP presentation only when:
+It is ready for a PC1/PC2 direct-IP run only when:
 
 - PC2 readiness validates under `--require-direct-bind --require-llm-ready`,
-- PC1 smoke validates under `--require-non-loopback --require-llm-ready`,
+- PC1 direct-IP check validates under `--require-non-loopback --require-llm-ready`,
 - final go/no-go returns `go_no_go_status=ready`,
 - generated evidence files remain outside git.

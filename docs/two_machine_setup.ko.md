@@ -69,14 +69,14 @@ PYTHONPATH=src python3 scripts/check_pc2_readiness.py \
   --public-artifact pub-report-abc123=/absolute/path/on/pc2/public_report.json \
   --session-id demo-session-001 \
   --require-llm \
-  --evidence-out runs/direct_ip_smoke/pc2_readiness.json
+  --evidence-out runs/direct_ip_check/pc2_readiness.json
 ```
 
 주의:
 
 - 실제 patient-adjacent 경로를 `--dataset-manifest ID=/absolute/path` 형태로
   장기 프로세스 argv, shell history, 화면 녹화, 지원 티켓에 남기지 마세요.
-- 이 저장소의 CLI는 synthetic demo 편의를 위해 argv 매핑을 지원하지만,
+- 이 저장소의 CLI는 synthetic 예시 편의를 위해 argv 매핑을 지원하지만,
   실제 운영 전에는 PC2 내부 config/env-file 방식으로 registry를 감싸는 별도
   wrapper를 두는 것이 안전합니다.
 
@@ -84,7 +84,7 @@ readiness evidence 검증:
 
 ```bash
 PYTHONPATH=src python3 scripts/validate_pc2_readiness_evidence.py \
-  runs/direct_ip_smoke/pc2_readiness.json \
+  runs/direct_ip_check/pc2_readiness.json \
   --require-direct-bind \
   --require-llm-ready
 ```
@@ -107,7 +107,7 @@ PYTHONPATH=src python3 scripts/run_secure_worker.py \
   --public-artifact pub-report-abc123=/absolute/path/on/pc2/public_report.json
 ```
 
-## 5. PC1에서 direct-IP smoke
+## 5. PC1에서 direct-IP 검증
 
 PC1에서:
 
@@ -117,19 +117,19 @@ export PI_AGENT_WORKER_TOKEN='<same-random-session-token>'
 
 PYTHONPATH=src python3 scripts/check_direct_ip.py \
   --worker-url "$PI_WORKER_URL" \
-  --run-smoke \
+  --run-check \
   --check-llm \
   --manifest-id synthetic-demo \
   --artifact-id pub-report-abc123 \
   --session-id demo-session-001 \
-  --evidence-out runs/direct_ip_smoke/pc1_to_pc2_with_llm.json
+  --evidence-out runs/direct_ip_check/pc1_to_pc2_with_llm.json
 ```
 
 direct-IP evidence 검증:
 
 ```bash
 PYTHONPATH=src python3 scripts/validate_direct_ip_evidence.py \
-  runs/direct_ip_smoke/pc1_to_pc2_with_llm.json \
+  runs/direct_ip_check/pc1_to_pc2_with_llm.json \
   --require-non-loopback \
   --require-llm-ready
 ```
@@ -158,11 +158,11 @@ PC1 또는 review machine에서:
 
 ```bash
 PYTHONPATH=src python3 scripts/pi_agent_go_no_go.py \
-  --pc2-readiness runs/direct_ip_smoke/pc2_readiness.json \
-  --direct-ip runs/direct_ip_smoke/pc1_to_pc2_with_llm.json
+  --pc2-readiness runs/direct_ip_check/pc2_readiness.json \
+  --direct-ip runs/direct_ip_check/pc1_to_pc2_with_llm.json
 ```
 
-go/no-go 통과 전에는 실제 demo를 완료 상태로 보고하지 않습니다.
+go/no-go 통과 전에는 실제 PC1/PC2 실행을 완료 상태로 보고하지 않습니다.
 
 ## 8. 자동 runbook 출력
 

@@ -57,11 +57,11 @@ def _pc2_readiness_lines(platform_name: str, port: int, session_id: str) -> list
             f"--metrics-file {_arg(f'baseline-metrics={METRICS_PLACEHOLDER}')} "
             f"--public-artifact {_arg(f'pub-report-abc123={PUBLIC_ARTIFACT_PLACEHOLDER}')} "
             f"--session-id {_session_ref(platform_name)} --require-llm "
-            f"--evidence-out runs/direct_ip_smoke/pc2_readiness.json"
+            f"--evidence-out runs/direct_ip_check/pc2_readiness.json"
         ),
         (
             f"{py} scripts/validate_pc2_readiness_evidence.py "
-            "runs/direct_ip_smoke/pc2_readiness.json --require-direct-bind --require-llm-ready"
+            "runs/direct_ip_check/pc2_readiness.json --require-direct-bind --require-llm-ready"
         ),
     ]
 
@@ -80,23 +80,23 @@ def _pc2_worker_lines(platform_name: str, port: int) -> list[str]:
     ]
 
 
-def _pc1_smoke_lines(platform_name: str, port: int, session_id: str) -> list[str]:
+def _pc1_check_lines(platform_name: str, port: int, session_id: str) -> list[str]:
     py = _python_command(platform_name)
     worker_url = f"http://{PC2_IP_PLACEHOLDER}:{port}"
     return [
-        "step=3 pc1_direct_ip_smoke",
+        "step=3 pc1_direct_ip_check",
         _set_env(platform_name, "PI_AGENT_SESSION_ID", session_id),
         _set_env(platform_name, "PI_AGENT_WORKER_TOKEN", TOKEN_PLACEHOLDER),
         (
             f"{py} scripts/check_direct_ip.py --worker-url {_arg(worker_url)} "
-            "--run-smoke --check-llm "
+            "--run-check --check-llm "
             "--manifest-id synthetic-demo --artifact-id pub-report-abc123 "
             f"--session-id {_session_ref(platform_name)} "
-            "--evidence-out runs/direct_ip_smoke/pc1_to_pc2_with_llm.json"
+            "--evidence-out runs/direct_ip_check/pc1_to_pc2_with_llm.json"
         ),
         (
             f"{py} scripts/validate_direct_ip_evidence.py "
-            "runs/direct_ip_smoke/pc1_to_pc2_with_llm.json --require-non-loopback --require-llm-ready"
+            "runs/direct_ip_check/pc1_to_pc2_with_llm.json --require-non-loopback --require-llm-ready"
         ),
     ]
 
@@ -118,8 +118,8 @@ def _go_no_go_lines(platform_name: str) -> list[str]:
     return [
         "step=5 final_go_no_go",
         (
-            f"{py} scripts/pi_agent_go_no_go.py --pc2-readiness runs/direct_ip_smoke/pc2_readiness.json "
-            "--direct-ip runs/direct_ip_smoke/pc1_to_pc2_with_llm.json"
+            f"{py} scripts/pi_agent_go_no_go.py --pc2-readiness runs/direct_ip_check/pc2_readiness.json "
+            "--direct-ip runs/direct_ip_check/pc1_to_pc2_with_llm.json"
         ),
     ]
 
@@ -144,7 +144,7 @@ def main() -> int:
     print("address_policy=replace_placeholders_locally_do_not_commit_real_ip_tokens_or_paths")
     _print_lines(_pc2_readiness_lines(args.pc2_platform, args.port, args.session_id))
     _print_lines(_pc2_worker_lines(args.pc2_platform, args.port))
-    _print_lines(_pc1_smoke_lines(args.pc1_platform, args.port, args.session_id))
+    _print_lines(_pc1_check_lines(args.pc1_platform, args.port, args.session_id))
     _print_lines(_pc1_web_lines(args.pc1_platform, args.port))
     _print_lines(_go_no_go_lines(args.pc1_platform))
     return 0

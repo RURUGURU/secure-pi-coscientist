@@ -33,15 +33,15 @@ trace/eval이 분리되어야 디버깅과 안전성 검토가 가능합니다.
 
 ## 이 저장소의 정확한 위치
 
-이 저장소는 full co-scientist reproduction이 아닙니다. 목표는 병원/연구실
-내부망 demo에서 중요한 **PC1/PC2 privacy boundary**와 **public-safe release
-contract**를 작게 검증하는 것입니다.
+이 저장소는 논문형 co-scientist 전체를 그대로 복제하지 않습니다. 목표는
+병원/연구실 내부망에서 중요한 **PC1/PC2 privacy boundary**와
+**public-safe release contract**를 실제 실행 가능한 harness로 만드는 것입니다.
 
-| 외부 패턴 | 이 저장소의 minimal analog | 상태 |
+| 외부 패턴 | 이 저장소의 대응 구조 | 상태 |
 | --- | --- | --- |
 | Supervisor / PI | PC1 goal store와 orchestrator | 구현 |
-| Generation | `propose_hypothesis` / local demo ideator | 구현 |
-| Reflection / Critic | `review_plan` / local demo critic | 구현 |
+| Generation | `propose_hypothesis` / local ideator | 구현 |
+| Reflection / Critic | `review_plan` / local critic | 구현 |
 | Evolution | `evolve_plan` / revised hypothesis | 구현 |
 | Meta-review | `finalize_report` | 제한적 구현 |
 | Tools | PC2 worker command registry | 구현 |
@@ -64,7 +64,7 @@ contract**를 작게 검증하는 것입니다.
   않는 것이 목표입니다.
 - final report는 deterministic assembly에 가깝고, 논문형 meta-review처럼
   대규모 후보 ranking 결과를 통합하지 않습니다.
-- real `llama.cpp` happy path는 로컬 모델 서버가 준비된 환경에서 별도 smoke로
+- real `llama.cpp` happy path는 로컬 모델 서버가 준비된 환경에서 별도 검증으로
   확인해야 합니다. 전체 unit test는 fixture와 failure-path 검증을 포함합니다.
 - split-PC direct-IP readiness/go/no-go evidence는 운영 환경마다 새로 생성해야 하며,
   `runs/`의 raw evidence는 git에 commit하지 않습니다.
@@ -83,4 +83,4 @@ Mac mini나 일반 연구실 PC에서 논문형 tournament/debate를 그대로 �
 - public card/event/report는 release validator를 통과해야 한다.
 - data preflight 이후에만 LLM proposal을 진행한다.
 - 실험/분석 step은 human approval 이후 실행된다.
-- direct-IP demo는 readiness/direct smoke/go/no-go evidence로 증명한다.
+- direct-IP 실행은 readiness/direct check/go-no-go evidence로 증명한다.

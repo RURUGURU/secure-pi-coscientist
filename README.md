@@ -39,13 +39,13 @@
 ## 무엇인가
 
 **Secure PI Co-Scientist**는 병원/연구실 내부망을 위한 co-scientist 스타일
-연구 프로토타입입니다.
+연구 자동화 시스템입니다.
 
 핵심은 모델 성능 경쟁이 아니라 **PI 역할**과 **secure worker 역할**을
 분리하고, 두 역할이 정해진 harness를 통해서만 소통하게 만드는 것입니다.
 연구자는 PC1에서 질문을 만들고 승인하며, PC2는 private data, local
-`llama.cpp`, Sentinel, data-analysis addon을 이용해 실행합니다. PC1으로
-돌아오는 것은 raw path나 row가 아니라 public card/event/report뿐입니다.
+`llama.cpp`, Sentinel, PI Agent addon을 이용해 실행합니다. PC1으로 돌아오는
+것은 raw path나 row가 아니라 public card/event/report뿐입니다.
 
 한 줄로 말하면, 이 저장소는 **연구 질문 -> data preflight -> human
 approval -> local LLM/data analysis -> Sentinel 검증 -> public report**가
@@ -77,7 +77,7 @@ flowchart LR
 
   subgraph PC2["PC2 Private Runtime"]
     Worker --> Registry["Command Registry"]
-    Registry --> Data["Data Analysis Addons"]
+    Registry --> Data["PI Agent Addons"]
     Registry --> LLM["Local llama.cpp<br/>loopback only"]
     Data --> Sentinel["Sentinel + Release Validator"]
     LLM --> Sentinel
@@ -123,10 +123,10 @@ PI role은 `manifest_id`, `artifact_id`, `evidence_ref` 같은 안전한 ID만
 | 할 일 | 실행되는 것 |
 | --- | --- |
 | Web UI | goal 생성, step proposal, human approval, public report review |
-| Secure worker | local LLM 호출, data-analysis addon 실행, Sentinel 검증 |
+| Secure worker | local LLM 호출, PI Agent addon 실행, Sentinel 검증 |
 | Direct-IP 실행 | PC1과 PC2를 숫자 IP로 연결해 같은 harness 경계 확인 |
 | CLI examples | `safe_demo`, `phi_leak`로 통과/차단 흐름 확인 |
-| Addon 작성 | 새 data-analysis 또는 report addon을 같은 public contract에 연결 |
+| PI Agent addon 작성 | 새 기능을 `CommandSpec` + addon + public release contract로 연결 |
 
 ## 빠른 시작
 
@@ -207,23 +207,43 @@ PYTHONPATH=src python3 scripts/run_web_demo.py --host 127.0.0.1 --port 8765
 
 실행 예시는 [예시 문서](docs/examples.ko.md)에 정리되어 있습니다.
 
-## 개발용 smoke
+## 확장 방식
 
-네트워크를 나누기 전, 개발자는 같은 public contract를 loopback에서 빠르게
-확인할 수 있습니다.
+새 기능은 PI Agent addon으로 붙입니다. 여기서 addon은 임시 plugin이 아니라
+PI Agent가 기능을 호출하는 기본 단위입니다.
 
-```bash
-PYTHONPATH=src python3 scripts/run_local_rehearsal_smoke.py --session-id local-smoke-readme
+```text
+CommandSpec
+-> PI Agent addon / worker function
+-> Sentinel + public release validator
+-> PublicCard / PublicEventEnvelope / PublicReportCard
 ```
 
-이 smoke는 배포 방식이 아니라 worker/client/report 계약을 빠르게 보는
-개발용 확인 절차입니다.
+addon은 PC2에서 private data나 local LLM을 사용할 수 있지만, PC1으로는
+검증된 public output만 반환해야 합니다. 자세한 작성 규칙은
+[addon 작성법](docs/pi_agent_addon_authoring.md)에 있습니다.
 
-## 현재 범위
+## 로컬 계약 검증
 
-이 프로젝트는 합성 데이터 기반 연구 프로토타입입니다. 실제 환자 데이터 처리,
-실제 안저영상 training, SOTA 또는 임상 성능 검증, production TLS/mTLS 구성,
-병원 보안 심의, 의료기기 수준 검증은 포함하지 않습니다.
+PC1/PC2 네트워크 연결 전에도 같은 public contract를 loopback에서 확인할 수
+있습니다.
+
+```bash
+PYTHONPATH=src python3 scripts/run_loopback_contract_check.py --session-id local-check-readme
+```
+
+이 명령은 worker/client/report 계약과 public output 검증을 확인합니다.
+
+## 기본 패키지와 운영 연결
+
+이 저장소에는 합성 예시와 안전한 기본 harness가 포함되어 있습니다. 실제
+환자 데이터, 안저영상 training, 병원 내부 registry, 장기 artifact storage,
+TLS/mTLS, 접근 정책, 감사 로그는 기관 환경에 맞게 PC2 addon과 운영 설정으로
+연결해야 합니다.
+
+이 시스템은 SOTA나 임상 성능을 주장하지 않습니다. 목표는 private data를 PC2에
+두고, PC1에는 public-safe evidence와 report만 전달되는 구조를 안정적으로
+확장해 가는 것입니다.
 
 현재 source check 기준:
 
@@ -250,7 +270,7 @@ architecture, threat model, audit, red-team 문서는 [docs/](docs/)에 함께
 
 ```text
 src/pi_agent/
-  addons/       data-analysis and report addons
+  addons/       PI Agent data-analysis and report addons
   contracts/    public card/report validators
   goals/        durable goal store and approval logic
   llm/          llama.cpp backend
@@ -258,7 +278,7 @@ src/pi_agent/
   web/          stdlib Web UI/API
   worker/       PC2 secure worker
 
-scripts/        runbooks, preflights, smoke checks, validators
+scripts/        runbooks, preflights, contract checks, validators
 docs/           한국어/영어 문서, architecture, threat model, audit docs
 examples/       synthetic manifests, metrics, public artifacts
 tests/          stdlib unittest suite
@@ -267,10 +287,11 @@ tests/          stdlib unittest suite
 ## 안전 고지
 
 이 저장소에는 합성 데이터만 포함되어 있습니다. 실제 환자 데이터, 실제
-병원망, 임상 연구 workflow에 붙이려면 transport security, access policy,
-audit logging, privacy review, red-team 검증을 별도로 수행해야 합니다.
+병원망, 임상 연구 workflow에 붙일 때는 transport security, access policy,
+audit logging, privacy review, red-team 검증을 기관 정책에 맞게 적용해야
+합니다.
 
 ## License
 
-No license is selected. Keep this repository private unless reuse and
-redistribution terms are decided.
+현재 별도 license를 선택하지 않았습니다. 재사용과 재배포 조건을 정하기 전까지
+private repository로 유지합니다.

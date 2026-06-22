@@ -17,7 +17,7 @@ Secure PI Co-Scientist
 Short description:
 
 ```text
-Local-first secure PI co-scientist demo with local llama.cpp, public-safe data cards, goal approval, and optional direct-IP PC1/PC2 validation.
+Secure PI co-scientist system with local llama.cpp, public-safe evidence cards, goal approval, and direct-IP PC1/PC2 validation.
 ```
 
 Suggested topics:
@@ -31,7 +31,7 @@ healthcare-ai
 privacy
 guardrails
 human-in-the-loop
-research-demo
+research-system
 ```
 
 Recommended visibility:
@@ -42,7 +42,8 @@ Private
 
 Avoid titles such as `hospital-safe-ai` or `clinical-coscientist` unless the
 target deployment has completed clinical/security validation. This repository
-is a synthetic research demo.
+ships synthetic examples and the secure PI harness; institution-specific data
+and clinical validation are attached separately.
 
 ## Before First Push
 
@@ -100,7 +101,7 @@ Expected:
 git init
 git add .
 git status --short
-git commit -m "Initial secure PI co-scientist demo"
+git commit -m "Initial secure PI co-scientist system"
 git branch -M main
 git remote add origin https://github.com/<owner>/secure-pi-coscientist.git
 git push -u origin main
@@ -121,7 +122,7 @@ git diff --cached -- README.md docs/ SECURITY.md CONTRIBUTING.md
 Use:
 
 ```text
-Local-first secure PI co-scientist demo with local llama.cpp, public-safe data cards, goal approval, and optional direct-IP PC1/PC2 validation.
+Secure PI co-scientist system with local llama.cpp, public-safe data cards, goal approval, and direct-IP PC1/PC2 validation.
 ```
 
 Website:
@@ -141,8 +142,8 @@ Keep no license for private use if reuse rights are not decided. Choose MIT, Apa
 ```text
 ## Secure PI Co-Scientist v0.1
 
-- Local llama.cpp-backed co-scientist CLI and web demo.
-- Developer loopback smoke plus PC1/PC2 direct-IP secure worker path.
+- Local llama.cpp-backed co-scientist CLI and web UI.
+- Loopback contract check plus PC1/PC2 direct-IP secure worker path.
 - Durable goal loop with approval, retry, resume, and final report.
 - Deterministic PC2-local data analysis addons.
 - Public release validator and red-team coverage.
@@ -154,5 +155,5 @@ Keep no license for private use if reuse rights are not decided. Choose MIT, Apa
 Use this wording in the repository description or first release:
 
 ```text
-This is a synthetic research demo. It is not a medical device, not a clinical validation package, and not approved for real PHI without a separate security review, transport-security setup, and local deployment audit.
+This repository ships synthetic examples and a secure PI harness. It is not a medical device, not a clinical validation package, and not approved for real PHI without a separate security review, transport-security setup, and local deployment audit.
 ```

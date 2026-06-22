@@ -83,7 +83,7 @@ export PI_AGENT_WEB_TOKEN='<random-session-token>'
 curl -fsS -X POST http://127.0.0.1:8765/api/goals \
   -H 'Content-Type: application/json' \
   -H "Authorization: Bearer ${PI_AGENT_WEB_TOKEN}" \
-  -d '{"title":"synthetic fundus demo","objective":"Run one reviewed safe aggregate data-analysis step."}'
+  -d '{"title":"synthetic fundus analysis","objective":"Run one reviewed safe aggregate data-analysis step."}'
 ```
 
 질문 또는 명령 입력:

@@ -315,7 +315,7 @@ class DirectIpCheckScriptTests(unittest.TestCase):
         self.assertIn("two_machine_runbook=direct_ip", result.stdout)
         self.assertIn("step=1 pc2_readiness", result.stdout)
         self.assertIn("step=2 pc2_worker", result.stdout)
-        self.assertIn("step=3 pc1_direct_ip_smoke", result.stdout)
+        self.assertIn("step=3 pc1_direct_ip_check", result.stdout)
         self.assertIn("step=4 pc1_web_goal_loop", result.stdout)
         self.assertIn("step=5 final_go_no_go", result.stdout)
         self.assertIn('export PI_AGENT_SESSION_ID="demo-session-001"', result.stdout)
@@ -2562,7 +2562,7 @@ class DeploymentEvidenceBundleTests(unittest.TestCase):
 
         self.assertEqual(4, result.returncode)
         self.assertIn("deployment_evidence_status=not_two_machine", result.stdout)
-        self.assertIn("next_step=rerun_direct_ip_smoke_against_pc2_private_ip", result.stdout)
+        self.assertIn("next_step=rerun_direct_ip_check_against_pc2_private_ip", result.stdout)
 
     def test_deployment_evidence_rejects_either_llm_not_ready(self) -> None:
         with TemporaryDirectory() as temp_dir:
@@ -2575,7 +2575,7 @@ class DeploymentEvidenceBundleTests(unittest.TestCase):
 
         self.assertEqual(5, result.returncode)
         self.assertIn("deployment_evidence_status=worker_llm_not_ready", result.stdout)
-        self.assertIn("next_step=start_pc2_llama_cpp_and_rerun_direct_ip_llm_smoke", result.stdout)
+        self.assertIn("next_step=start_pc2_llama_cpp_and_rerun_direct_ip_llm_check", result.stdout)
 
     def test_deployment_evidence_rejects_mismatched_pc2_bind_host_and_worker_url(self) -> None:
         with TemporaryDirectory() as temp_dir:
@@ -2659,7 +2659,7 @@ class DeploymentEvidenceBundleTests(unittest.TestCase):
         self.assertEqual(2, result.returncode)
         self.assertIn("deployment_evidence_status=invalid_json", result.stdout)
         self.assertIn("next_step=run_pc2_readiness", result.stdout)
-        self.assertIn("next_step=run_direct_ip_smoke", result.stdout)
+        self.assertIn("next_step=run_direct_ip_check", result.stdout)
         self.assertNotIn(str(pc2_path), result.stdout)
         self.assertNotIn(str(direct_ip_path), result.stdout)
 
@@ -2671,7 +2671,7 @@ class DeploymentEvidenceBundleTests(unittest.TestCase):
         self.assertIn("pc2_readiness=missing", result.stdout)
         self.assertIn("direct_ip=missing", result.stdout)
         self.assertIn("next_step=run_pc2_readiness", result.stdout)
-        self.assertIn("next_step=run_direct_ip_smoke", result.stdout)
+        self.assertIn("next_step=run_direct_ip_check", result.stdout)
         self.assertIn("go_no_go_status=missing_evidence", result.stdout)
         self.assertNotIn(str(Path(__file__).resolve().parents[1]), result.stdout)
 
@@ -2713,7 +2713,7 @@ class DeploymentEvidenceBundleTests(unittest.TestCase):
         self.assertEqual(2, result.returncode)
         self.assertIn("pc2_readiness=ok", result.stdout)
         self.assertIn("direct_ip=invalid_json", result.stdout)
-        self.assertIn("next_step=run_direct_ip_smoke", result.stdout)
+        self.assertIn("next_step=run_direct_ip_check", result.stdout)
         self.assertIn("go_no_go_status=invalid_evidence", result.stdout)
         self.assertNotIn(str(direct_ip_path), result.stdout)
 
@@ -2735,7 +2735,7 @@ class DeploymentEvidenceBundleTests(unittest.TestCase):
         self.assertIn("pc2_readiness=invalid_json", result.stdout)
         self.assertIn("direct_ip=invalid_json", result.stdout)
         self.assertIn("next_step=run_pc2_readiness", result.stdout)
-        self.assertIn("next_step=run_direct_ip_smoke", result.stdout)
+        self.assertIn("next_step=run_direct_ip_check", result.stdout)
         self.assertIn("go_no_go_status=invalid_evidence", result.stdout)
         self.assertNotIn(str(pc2_path), result.stdout)
         self.assertNotIn(str(direct_ip_path), result.stdout)
@@ -2758,7 +2758,7 @@ class DeploymentEvidenceBundleTests(unittest.TestCase):
         self.assertIn("pc2_readiness=invalid_json", result.stdout)
         self.assertIn("direct_ip=worker_url_not_private", result.stdout)
         self.assertIn("next_step=run_pc2_readiness", result.stdout)
-        self.assertIn("next_step=rerun_direct_ip_smoke_against_pc2_private_ip", result.stdout)
+        self.assertIn("next_step=rerun_direct_ip_check_against_pc2_private_ip", result.stdout)
         self.assertIn("go_no_go_status=invalid_evidence", result.stdout)
         self.assertNotIn("example.com", result.stdout)
 
@@ -2901,7 +2901,7 @@ class DeploymentEvidenceBundleTests(unittest.TestCase):
         self.assertEqual(5, result.returncode)
         self.assertIn("direct_ip=llm_not_ready", result.stdout)
         self.assertIn("deployment_evidence_status=worker_llm_not_ready", result.stdout)
-        self.assertIn("next_step=start_pc2_llama_cpp_and_rerun_direct_ip_llm_smoke", result.stdout)
+        self.assertIn("next_step=start_pc2_llama_cpp_and_rerun_direct_ip_llm_check", result.stdout)
         self.assertIn("go_no_go_status=not_ready:worker_llm_not_ready", result.stdout)
 
     def test_go_no_go_rejects_dual_llm_not_ready_with_both_next_steps(self) -> None:
@@ -2924,7 +2924,7 @@ class DeploymentEvidenceBundleTests(unittest.TestCase):
         self.assertIn("deployment_evidence_status=pc2_llm_not_ready", result.stdout)
         self.assertIn("deployment_evidence_status=worker_llm_not_ready", result.stdout)
         self.assertIn("next_step=start_pc2_llama_cpp_and_rerun_readiness", result.stdout)
-        self.assertIn("next_step=start_pc2_llama_cpp_and_rerun_direct_ip_llm_smoke", result.stdout)
+        self.assertIn("next_step=start_pc2_llama_cpp_and_rerun_direct_ip_llm_check", result.stdout)
         self.assertIn("go_no_go_status=not_ready:pc2_llm_not_ready", result.stdout)
 
     def test_go_no_go_rejects_public_worker_url_with_direct_ip_next_step(self) -> None:
@@ -2944,7 +2944,7 @@ class DeploymentEvidenceBundleTests(unittest.TestCase):
         self.assertEqual(4, result.returncode)
         self.assertIn("direct_ip=worker_url_not_private", result.stdout)
         self.assertIn("deployment_evidence_status=direct_ip_invalid:worker_url_not_private", result.stdout)
-        self.assertIn("next_step=rerun_direct_ip_smoke_against_pc2_private_ip", result.stdout)
+        self.assertIn("next_step=rerun_direct_ip_check_against_pc2_private_ip", result.stdout)
         self.assertIn("go_no_go_status=not_ready:direct_ip_invalid:worker_url_not_private", result.stdout)
         self.assertNotIn("example.com", result.stdout)
 

@@ -1,9 +1,9 @@
 # 예시
 
-이 문서는 저장소에 포함된 synthetic demo 예시를 설명합니다. 실제 환자
+이 문서는 저장소에 포함된 synthetic 예시를 설명합니다. 실제 환자
 데이터나 실제 안저영상 training은 포함하지 않습니다.
 
-## 1. developer loopback smoke
+## 1. loopback 계약 검증
 
 목적:
 
@@ -14,8 +14,8 @@
 실행:
 
 ```bash
-PYTHONPATH=src python3 scripts/run_local_rehearsal_smoke.py \
-  --session-id local-smoke-examples
+PYTHONPATH=src python3 scripts/run_loopback_contract_check.py \
+  --session-id local-check-examples
 ```
 
 예상 핵심 상태:
@@ -115,7 +115,8 @@ examples/synthetic_metrics.json
 }
 ```
 
-이 metric은 기능 데모용 숫자입니다. 실제 SOTA 또는 임상 성능 주장이 아닙니다.
+이 metric은 public report와 metric-analysis 흐름을 확인하기 위한 합성
+숫자입니다. 실제 SOTA 또는 임상 성능 주장이 아닙니다.
 
 ## 6. red-team/evidence 확인
 

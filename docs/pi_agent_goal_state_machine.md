@@ -56,7 +56,7 @@ stateDiagram-v2
 ```python
 GoalState(
     goal_id="goal-abc123def456",
-    title="Fundus secure co-scientist demo",
+    title="Fundus secure co-scientist analysis",
     status="active",
     phase="analyzing",
     current_round=0,
@@ -226,7 +226,7 @@ Rules:
 The state machine is not implemented until these tests pass:
 
 - Creating a goal starts in `created`.
-- A plain natural-language `/messages` request without command fields creates the first `analyze_data` proposal for the demo dataset and still requires human approval.
+- A plain natural-language `/messages` request without command fields creates the first `analyze_data` proposal for the configured synthetic dataset and still requires human approval.
 - Unknown worker/addon commands are rejected before `step_proposed`, `human_approval_required`, or `pending_step_id` are written.
 - Lifecycle commands such as `run_approved_step` and `finalize_report` are rejected from generic `/messages` proposals before state mutation.
 - First proposed step must be `analyze_data`; `propose_hypothesis` before data preflight returns `data_preflight_required`.

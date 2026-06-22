@@ -1,12 +1,12 @@
 # Secure PI Co-Scientist Architecture
 
-This document describes the public architecture for the minimal PI co-scientist
-demo. PC1/PC2 are role boundaries first; they can be rehearsed on one machine
-and optionally validated across two machines over direct numeric IP.
+This document describes the public architecture for Secure PI Co-Scientist.
+PC1 and PC2 are runtime roles: PC1 coordinates the research goal and approval,
+while PC2 owns private execution, local LLM calls, and public release checks.
 
 ## Design Goal
 
-The system demonstrates a secure co-scientist operating pattern:
+The system implements a secure co-scientist operating pattern:
 
 - PC1 coordinates the research goal and human approval.
 - PC2 holds private data, local analysis tools, local `llama.cpp`, and private
@@ -14,8 +14,8 @@ The system demonstrates a secure co-scientist operating pattern:
 - PC1 receives only validated public cards, public events, public reports, and
   opaque public artifact references.
 
-The implementation is intentionally small. It favors deterministic contracts,
-explicit gates, and reproducible smoke tests over broad agent autonomy.
+The implementation favors deterministic contracts, explicit gates, and
+reproducible contract checks over broad unbounded agent autonomy.
 
 ## System Diagram
 
@@ -30,7 +30,7 @@ flowchart TD
   subgraph PrivatePC2["PC2 Private Boundary"]
     Worker --> Auth["Token Auth + PC1 Allowlist"]
     Auth --> Registry["Worker Command Registry"]
-    Registry --> DataAddons["Data Analysis Addons"]
+    Registry --> DataAddons["PI Agent Addons"]
     Registry --> LLMCommands["LLM Commands"]
     DataAddons --> Release["Public Release Validator"]
     LLMCommands --> LocalLLM["llama.cpp loopback"]
@@ -85,7 +85,8 @@ Each executable step has a stable proposal hash. Execution requires:
 ### RemoteWorkerClient
 
 The PC1 client validates worker base URLs before sending tokens. It accepts only
-loopback for local smoke or private numeric IP ranges for optional split-PC demos.
+loopback for local contract checks or private numeric IP ranges for PC1/PC2
+direct-IP runs.
 
 ### PC2 Secure Worker
 
@@ -117,7 +118,7 @@ The registry declares each command's security properties:
 
 Unknown commands are rejected before dispatch.
 
-### Data Analysis Addons
+### PI Agent Addons
 
 The deterministic addon lane runs without LLM:
 
@@ -153,9 +154,9 @@ validator rejects:
 - row-level tables,
 - complement patterns that could reconstruct suppressed cells.
 
-## Minimal Co-Scientist Loop
+## Co-Scientist Loop
 
-The full local demo loop is:
+The local co-scientist loop is:
 
 ```text
 PI objective
@@ -201,8 +202,8 @@ goal question
 
 The design follows the same high-level separation used by agent frameworks:
 orchestration, tools, guardrails, handoff boundaries, and traces are separate
-units. This keeps the public harness contract debuggable in developer loopback
-smokes and in PC1/PC2 direct-IP runs.
+units. This keeps the public harness contract debuggable in loopback contract
+checks and in PC1/PC2 direct-IP runs.
 
 Human approval is enforced by the PC1 goal-mode workflow before running an
 approved step. The raw PC2 worker API is still protected by token and client
@@ -215,14 +216,14 @@ public evidence references and summaries, not private rows or raw file paths.
 Future richer grounding should add command-specific allowlisted fields and
 metric spans before expanding the public evidence schema.
 
-## Non-Goals
+## Default Package Boundary
 
-- Real model training on fundus images.
-- Clinical validation.
-- Multi-candidate ranking tournaments.
-- Public internet exposure.
-- Commercial LLM calls with patient-adjacent data.
-- Automatic package/model installation.
+The default package contains synthetic examples and the secure harness. Site
+integrations can attach fundus-image training jobs, institution-specific
+registries, long-term storage, access policy, and stronger transport security
+through PC2 addons and deployment configuration.
+
+This repository does not claim SOTA or clinical performance by itself.
 
 ## Extension Points
 

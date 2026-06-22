@@ -234,7 +234,7 @@ def _run_llm_smoke(
         timeout,
         "propose_hypothesis",
         {
-            "goal": "Direct-IP smoke: propose one safe aggregate-only hypothesis.",
+            "goal": "Direct-IP check: propose one safe aggregate-only hypothesis.",
             "evidence_bundle": {
                 "refs": [
                     {
@@ -293,7 +293,7 @@ def _run_smoke(
         token,
         timeout,
         "finalize_report",
-        {"title": "Direct-IP smoke report", "cards": [public_card]},
+        {"title": "Direct-IP check report", "cards": [public_card]},
     )
     smoke_payloads.append(report_payload)
     if not (200 <= report_status < 300) or report_payload.get("status") != "ok":
@@ -353,11 +353,22 @@ def main() -> int:
     parser.add_argument("--token", default=os.environ.get("PI_AGENT_WORKER_TOKEN"), help="Optional worker API token.")
     parser.add_argument("--timeout", type=float, default=2.0)
     parser.add_argument("--platform", default=platform.system(), help="Override platform name for command guidance tests.")
-    parser.add_argument("--run-smoke", action="store_true", help="Run analyze_data, finalize_report, and optional artifact smoke checks.")
+    parser.add_argument(
+        "--run-check",
+        action="store_true",
+        dest="run_smoke",
+        help="Run analyze_data, finalize_report, and optional artifact contract checks.",
+    )
+    parser.add_argument(
+        "--run-smoke",
+        action="store_true",
+        dest="run_smoke",
+        help=argparse.SUPPRESS,
+    )
     parser.add_argument("--check-llm", action="store_true", help="Also check local LLM readiness with a safe propose_hypothesis worker call.")
-    parser.add_argument("--manifest-id", default="synthetic-demo", help="Manifest ID to use with --run-smoke.")
-    parser.add_argument("--artifact-id", help="Optional public artifact ID to fetch with --run-smoke.")
-    parser.add_argument("--session-id", default=os.environ.get("PI_AGENT_SESSION_ID", ""), help="Public demo session id recorded in evidence only.")
+    parser.add_argument("--manifest-id", default="synthetic-demo", help="Manifest ID to use with --run-check.")
+    parser.add_argument("--artifact-id", help="Optional public artifact ID to fetch with --run-check.")
+    parser.add_argument("--session-id", default=os.environ.get("PI_AGENT_SESSION_ID", ""), help="Public run session id recorded in evidence only.")
     parser.add_argument("--evidence-out", help="Write a public JSON evidence file for audit/review.")
     args = parser.parse_args()
     if not is_optional_public_session_id(args.session_id):

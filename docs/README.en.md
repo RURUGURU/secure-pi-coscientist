@@ -1,6 +1,6 @@
 # Secure PI Co-Scientist English Guide
 
-Secure PI Co-Scientist is a co-scientist-style research prototype for
+Secure PI Co-Scientist is a co-scientist-style research automation system for
 hospital/research-lab intranets where private data and local LLM execution must
 stay inside the secure worker side.
 
@@ -9,7 +9,7 @@ engineering: PC1 manages the research goal, approval, and report review, while
 PC2 owns private data, local `llama.cpp`, data analysis, Sentinel checks, and
 artifact release.
 
-It demonstrates this operational pattern:
+It implements this operational pattern:
 
 ```text
 PC1 PI role: operator UI, goal management, human approval, report review
@@ -35,16 +35,25 @@ Core rules:
 | Persistent goal mode | Implemented |
 | Human approval gate | Implemented |
 | PC2 secure worker | Implemented |
-| Direct numeric-IP PC1/PC2 smoke scripts | Implemented |
-| Developer loopback worker/client/report smoke | Implemented |
+| Direct numeric-IP PC1/PC2 verification scripts | Implemented |
+| Loopback worker/client/report contract check | Implemented |
 | Local `llama.cpp` backend | Implemented |
-| Data-analysis addons | Implemented |
+| PI Agent addon execution model | Implemented |
 | Sentinel/public release validator | Implemented |
 | Evidence validator and go/no-go gate | Implemented |
 | Public harness evidence envelope | Implemented |
 | Regression tests | `274` passing |
 
-Out of scope:
+Included examples use synthetic data. Site-specific integrations should attach
+real private registries, image training jobs, artifact storage, access policy,
+audit logging, and transport security through PC2 addons and deployment
+configuration.
+
+This repository does not make a SOTA or clinical performance claim. The goal is
+to keep private data on PC2 while expanding a public-safe evidence/reporting
+harness.
+
+Not shipped as default fixtures:
 
 - real patient data,
 - real fundus-image training,
@@ -65,7 +74,7 @@ flowchart LR
 
   subgraph PC2["PC2 Private Boundary"]
     Worker --> Commands["Command Registry"]
-    Commands --> Data["Data Analysis Addons"]
+    Commands --> Data["PI Agent Addons"]
     Commands --> LLM["llama.cpp\n127.0.0.1:8080"]
     Data --> Release["Sentinel + Release Validator"]
     LLM --> Release
@@ -178,7 +187,7 @@ export PI_AGENT_WORKER_TOKEN='<same-random-session-token>'
 
 PYTHONPATH=src python3 scripts/check_direct_ip.py \
   --worker-url "$PI_WORKER_URL" \
-  --run-smoke \
+  --run-check \
   --check-llm \
   --manifest-id synthetic-demo \
   --artifact-id pub-report-abc123 \
@@ -189,8 +198,8 @@ Final go/no-go:
 
 ```bash
 PYTHONPATH=src python3 scripts/pi_agent_go_no_go.py \
-  --pc2-readiness runs/direct_ip_smoke/<pc2>_readiness.json \
-  --direct-ip runs/direct_ip_smoke/<pc1>_to_<pc2>_with_llm.json
+  --pc2-readiness runs/direct_ip_check/<pc2>_readiness.json \
+  --direct-ip runs/direct_ip_check/<pc1>_to_<pc2>_with_llm.json
 ```
 
 ## Goal Mode Flow
@@ -224,6 +233,6 @@ public `DataAnalysisCard`.
 
 ## Safety Notice
 
-This is a private synthetic demo. Patient-adjacent use requires separate
+The repository contains synthetic data only. Patient-adjacent use requires
 transport security, access policy, audit logging, privacy review, and red-team
-validation.
+validation configured for the target institution.

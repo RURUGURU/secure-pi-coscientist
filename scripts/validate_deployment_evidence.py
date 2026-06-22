@@ -103,7 +103,7 @@ def _session_consistency_status(pc2_payload: dict, direct_ip_payload: dict) -> s
 def main() -> int:
     parser = argparse.ArgumentParser(description="Validate complete PI Agent split-PC direct-IP deployment evidence.")
     parser.add_argument("--pc2-readiness", required=True, help="PC2-local readiness evidence JSON.")
-    parser.add_argument("--direct-ip", required=True, help="PC1-to-PC2 direct-IP smoke evidence JSON.")
+    parser.add_argument("--direct-ip", required=True, help="PC1-to-PC2 direct-IP check evidence JSON.")
     args = parser.parse_args()
 
     try:
@@ -112,7 +112,7 @@ def main() -> int:
     except Exception:
         print("deployment_evidence_status=invalid_json")
         print_next_step("run_pc2_readiness")
-        print_next_step("run_direct_ip_smoke")
+        print_next_step("run_direct_ip_check")
         return 2
 
     pc2_status, pc2_message = _validate_pc2_evidence(
