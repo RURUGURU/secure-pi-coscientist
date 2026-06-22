@@ -4,7 +4,7 @@
   <h1>Secure PI Co-Scientist</h1>
 
   <p>
-    <strong>병원/연구실 내부망을 가정한 local LLM 기반 secure co-scientist 데모</strong>
+    <strong>병원/연구실 내부망을 위한 local LLM 기반 secure co-scientist</strong>
   </p>
 
   <p>
