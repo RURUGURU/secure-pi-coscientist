@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PI Agent Co-Scientist Demo</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <div>
+        <h1>PI Agent Co-Scientist</h1>
+        <p>Local secure multi-agent R&amp;D workflow demo</p>
+      </div>
+      <div class="status-pill" id="health">checking</div>
+    </header>
+
+    <section class="control-panel">
+      <label>
+        Case
+        <select id="caseSelect">
+          <option value="safe_demo">safe_demo</option>
+          <option value="phi_leak">phi_leak</option>
+        </select>
+      </label>
+      <label>
+        API Token
+        <input id="tokenInput" type="password" autocomplete="off" placeholder="optional">
+      </label>
+      <button id="runButton" type="button">Run Demo</button>
+    </section>
+
+    <section class="goal-panel">
+      <h2>Goal Session</h2>
+      <div class="goal-controls">
+        <label>
+          Title
+          <input id="goalTitleInput" type="text" value="Fundus secure co-scientist demo">
+        </label>
+        <label>
+          Objective
+          <input id="goalObjectiveInput" type="text" value="Run one reviewed safe step.">
+        </label>
+        <button id="createGoalButton" type="button">Create Goal</button>
+      </div>
+      <div class="goal-controls">
+        <label>
+          Message
+          <input id="goalMessageInput" type="text" value="Please propose one safe aggregate data-analysis step.">
+        </label>
+        <label>
+          Command
+          <input id="goalCommandInput" type="text" value="analyze_data">
+        </label>
+        <label>
+          Command Args
+          <textarea id="goalCommandArgsInput" rows="3">{"manifest_id":"synthetic-demo"}</textarea>
+        </label>
+        <label>
+          Evidence Refs
+          <input id="goalEvidenceRefsInput" type="text" value="data-inventory">
+        </label>
+        <button id="proposeStepButton" type="button">Propose Step</button>
+        <button id="approveStepButton" type="button">Approve</button>
+        <button id="runApprovedStepButton" type="button">Run Approved Step</button>
+        <button id="finalizeReportButton" type="button">Finalize Report</button>
+        <button id="refreshGoalButton" type="button">Refresh Events</button>
+      </div>
+      <div class="goal-controls">
+        <label>
+          Resume Reason
+          <input id="resumeReasonInput" type="text" value="operator restored worker connectivity">
+        </label>
+        <button id="resumeGoalButton" type="button">Resume To Running</button>
+      </div>
+      <div class="goal-controls">
+        <label>
+          Data Review Reason
+          <input id="dataReviewReasonInput" type="text" value="operator reviewed aggregate preflight caveat">
+        </label>
+        <button id="acknowledgeDataReviewButton" type="button">Acknowledge Data Review</button>
+      </div>
+      <div class="goal-state">
+        <pre id="goalState">No goal session.</pre>
+      </div>
+    </section>
+
+    <section class="summary-grid">
+      <article>
+        <h2>Final Report</h2>
+        <pre id="report">Run a case to see the report.</pre>
+      </article>
+      <article>
+        <h2>Artifacts</h2>
+        <div id="artifacts" class="artifact-list">No artifacts yet.</div>
+      </article>
+    </section>
+
+    <section>
+      <h2>Addon Status</h2>
+      <div id="addons" class="addon-grid">No addon status yet.</div>
+    </section>
+
+    <section>
+      <h2>Agent Timeline</h2>
+      <ol id="timeline" class="timeline"></ol>
+    </section>
+  </main>
+  <script src="/static/app.js"></script>
+</body>
+</html>

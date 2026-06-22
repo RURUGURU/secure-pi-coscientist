@@ -1,0 +1,154 @@
+from __future__ import annotations
+
+import argparse
+import sys
+
+from evidence_common import is_public_session_id
+
+
+TOKEN_PLACEHOLDER = "<random-session-token>"
+PC1_IP_PLACEHOLDER = "<pc1-private-ip>"
+PC2_IP_PLACEHOLDER = "<pc2-private-ip>"
+MANIFEST_PLACEHOLDER = "/absolute/path/on/pc2/manifest.csv"
+METRICS_PLACEHOLDER = "/absolute/path/on/pc2/metrics.json"
+PUBLIC_ARTIFACT_PLACEHOLDER = "/absolute/path/on/pc2/public_report.json"
+
+
+def _python_command(platform_name: str) -> str:
+    if platform_name.lower().startswith("win"):
+        return "py -3"
+    return "python3"
+
+
+def _set_env(platform_name: str, key: str, value: str) -> str:
+    if platform_name.lower().startswith("win"):
+        return f'$env:{key} = "{value}"'
+    return f'export {key}="{value}"'
+
+
+def _session_ref(platform_name: str) -> str:
+    if platform_name.lower().startswith("win"):
+        return "$env:PI_AGENT_SESSION_ID"
+    return '"$PI_AGENT_SESSION_ID"'
+
+
+def _arg(value: str) -> str:
+    return f'"{value}"'
+
+
+def _print_lines(lines: list[str]) -> None:
+    for line in lines:
+        print(line)
+
+
+def _pc2_readiness_lines(platform_name: str, port: int, session_id: str) -> list[str]:
+    py = _python_command(platform_name)
+    return [
+        "step=1 pc2_readiness",
+        _set_env(platform_name, "PI_AGENT_SESSION_ID", session_id),
+        _set_env(platform_name, "PI_AGENT_WORKER_TOKEN", TOKEN_PLACEHOLDER),
+        _set_env(platform_name, "PI_ALLOWED_CLIENTS", PC1_IP_PLACEHOLDER),
+        _set_env(platform_name, "LLAMA_CPP_BASE_URL", "http://127.0.0.1:8080"),
+        _set_env(platform_name, "LLAMA_CPP_MODEL", "qwen3.5-4b"),
+        (
+            f"{py} scripts/check_pc2_readiness.py --host {_arg(PC2_IP_PLACEHOLDER)} --port {port} "
+            f"--allow-client {_arg(PC1_IP_PLACEHOLDER)} "
+            f"--dataset-manifest {_arg(f'synthetic-demo={MANIFEST_PLACEHOLDER}')} "
+            f"--metrics-file {_arg(f'baseline-metrics={METRICS_PLACEHOLDER}')} "
+            f"--public-artifact {_arg(f'pub-report-abc123={PUBLIC_ARTIFACT_PLACEHOLDER}')} "
+            f"--session-id {_session_ref(platform_name)} --require-llm "
+            f"--evidence-out runs/direct_ip_smoke/pc2_readiness.json"
+        ),
+        (
+            f"{py} scripts/validate_pc2_readiness_evidence.py "
+            "runs/direct_ip_smoke/pc2_readiness.json --require-direct-bind --require-llm-ready"
+        ),
+    ]
+
+
+def _pc2_worker_lines(platform_name: str, port: int) -> list[str]:
+    py = _python_command(platform_name)
+    return [
+        "step=2 pc2_worker",
+        (
+            f"{py} scripts/run_secure_worker.py --host {_arg(PC2_IP_PLACEHOLDER)} --port {port} "
+            f"--allow-client {_arg(PC1_IP_PLACEHOLDER)} "
+            f"--dataset-manifest {_arg(f'synthetic-demo={MANIFEST_PLACEHOLDER}')} "
+            f"--metrics-file {_arg(f'baseline-metrics={METRICS_PLACEHOLDER}')} "
+            f"--public-artifact {_arg(f'pub-report-abc123={PUBLIC_ARTIFACT_PLACEHOLDER}')}"
+        ),
+    ]
+
+
+def _pc1_smoke_lines(platform_name: str, port: int, session_id: str) -> list[str]:
+    py = _python_command(platform_name)
+    worker_url = f"http://{PC2_IP_PLACEHOLDER}:{port}"
+    return [
+        "step=3 pc1_direct_ip_smoke",
+        _set_env(platform_name, "PI_AGENT_SESSION_ID", session_id),
+        _set_env(platform_name, "PI_AGENT_WORKER_TOKEN", TOKEN_PLACEHOLDER),
+        (
+            f"{py} scripts/check_direct_ip.py --worker-url {_arg(worker_url)} "
+            "--run-smoke --check-llm "
+            "--manifest-id synthetic-demo --artifact-id pub-report-abc123 "
+            f"--session-id {_session_ref(platform_name)} "
+            "--evidence-out runs/direct_ip_smoke/pc1_to_pc2_with_llm.json"
+        ),
+        (
+            f"{py} scripts/validate_direct_ip_evidence.py "
+            "runs/direct_ip_smoke/pc1_to_pc2_with_llm.json --require-non-loopback --require-llm-ready"
+        ),
+    ]
+
+
+def _pc1_web_lines(platform_name: str, port: int) -> list[str]:
+    py = _python_command(platform_name)
+    worker_url = f"http://{PC2_IP_PLACEHOLDER}:{port}"
+    return [
+        "step=4 pc1_web_goal_loop",
+        _set_env(platform_name, "PI_AGENT_WEB_TOKEN", TOKEN_PLACEHOLDER),
+        _set_env(platform_name, "PI_AGENT_WORKER_TOKEN", TOKEN_PLACEHOLDER),
+        _set_env(platform_name, "PI_WORKER_URL", worker_url),
+        f"{py} scripts/run_web_demo.py --host 127.0.0.1 --port 8765",
+    ]
+
+
+def _go_no_go_lines(platform_name: str) -> list[str]:
+    py = _python_command(platform_name)
+    return [
+        "step=5 final_go_no_go",
+        (
+            f"{py} scripts/pi_agent_go_no_go.py --pc2-readiness runs/direct_ip_smoke/pc2_readiness.json "
+            "--direct-ip runs/direct_ip_smoke/pc1_to_pc2_with_llm.json"
+        ),
+    ]
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Print a public-safe two-machine PI Agent direct-IP runbook.")
+    parser.add_argument("--pc1-platform", default="Linux", help="PC1 platform name: Linux, macOS, or Windows.")
+    parser.add_argument("--pc2-platform", default="Linux", help="PC2 platform name: Linux, macOS, or Windows.")
+    parser.add_argument("--port", type=int, default=9000)
+    parser.add_argument("--session-id", default="demo-session-001", help="Public session id used by both evidence files.")
+    args = parser.parse_args()
+
+    if not is_public_session_id(args.session_id):
+        print("error=invalid_session_id")
+        return 2
+    if args.port < 1 or args.port > 65535:
+        print("error=invalid_port")
+        return 2
+
+    print("two_machine_runbook=direct_ip")
+    print("token_policy=set_PI_AGENT_WORKER_TOKEN_on_each_machine_commands_read_it_from_env")
+    print("address_policy=replace_placeholders_locally_do_not_commit_real_ip_tokens_or_paths")
+    _print_lines(_pc2_readiness_lines(args.pc2_platform, args.port, args.session_id))
+    _print_lines(_pc2_worker_lines(args.pc2_platform, args.port))
+    _print_lines(_pc1_smoke_lines(args.pc1_platform, args.port, args.session_id))
+    _print_lines(_pc1_web_lines(args.pc1_platform, args.port))
+    _print_lines(_go_no_go_lines(args.pc1_platform))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

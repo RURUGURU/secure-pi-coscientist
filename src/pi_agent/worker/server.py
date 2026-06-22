@@ -1,0 +1,323 @@
+from __future__ import annotations
+
+import json
+import os
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+from urllib.parse import unquote, urlparse
+
+from pi_agent.addons.dataset_preflight import DatasetPreflightAddon
+from pi_agent.addons.error_analysis import ErrorAnalysisAddon
+from pi_agent.addons.metric_analysis import MetricAnalysisAddon
+from pi_agent.addons.report_finalizer import ReportFinalizerAddon, ReportFinalizerError
+from pi_agent.addons.split_leakage import SplitLeakageAddon
+from pi_agent.contracts.release import PublicReleaseError, is_public_artifact_id, validate_public_payload
+from pi_agent.llm.base import LLMBackendError, LLMRequest
+from pi_agent.llm.factory import resolve_backend
+from pi_agent.worker.auth import is_authorized, is_client_allowed, parse_allowed_clients
+from pi_agent.worker.commands import get_command_spec, list_command_specs
+from pi_agent.worker.evidence import EvidenceError, require_evidence_bundle
+
+
+class WorkerInputError(ValueError):
+    def __init__(self, code: str) -> None:
+        super().__init__(code)
+        self.code = code
+
+
+def _json_bytes(payload: dict[str, Any]) -> bytes:
+    return json.dumps(payload, ensure_ascii=False, sort_keys=True).encode("utf-8")
+
+
+def _load_public_artifact(artifact_id: str, public_artifacts: dict[str, Path]) -> tuple[HTTPStatus, dict[str, Any]]:
+    if not is_public_artifact_id(artifact_id):
+        return HTTPStatus.BAD_REQUEST, {"status": "failed", "error": "invalid_artifact_id"}
+
+    artifact_path = public_artifacts.get(artifact_id)
+    if artifact_path is None:
+        return HTTPStatus.NOT_FOUND, {"status": "failed", "error": "artifact_not_found", "artifact_id": artifact_id}
+
+    try:
+        payload = json.loads(artifact_path.read_text(encoding="utf-8"))
+        if not isinstance(payload, dict):
+            raise ValueError("artifact must be a JSON object")
+        validate_public_payload(payload)
+    except PublicReleaseError:
+        return HTTPStatus.BAD_REQUEST, {"status": "failed", "error": "public_payload_rejected", "artifact_id": artifact_id}
+    except (OSError, json.JSONDecodeError, ValueError):
+        return HTTPStatus.BAD_REQUEST, {"status": "failed", "error": "artifact_unavailable", "artifact_id": artifact_id}
+
+    return HTTPStatus.OK, {"status": "ok", "artifact_id": artifact_id, "artifact": payload}
+
+
+def _resolve_private_payload(
+    command: str,
+    payload: dict[str, Any],
+    *,
+    dataset_manifests: dict[str, Path],
+    metrics_files: dict[str, Path],
+) -> dict[str, Any]:
+    if "manifest_path" in payload or "metrics_path" in payload:
+        raise WorkerInputError("private_locator_not_allowed")
+
+    if command in {"analyze_data", "check_split_leakage"}:
+        manifest_id = str(payload.get("manifest_id", ""))
+        if not manifest_id or manifest_id not in dataset_manifests:
+            raise WorkerInputError("dataset_not_found")
+        private_payload = dict(payload)
+        private_payload["manifest_path"] = str(dataset_manifests[manifest_id])
+        return private_payload
+
+    if command == "analyze_metrics":
+        metrics_id = str(payload.get("metrics_id", ""))
+        if not metrics_id or metrics_id not in metrics_files:
+            raise WorkerInputError("metrics_not_found")
+        private_payload = dict(payload)
+        private_payload["metrics_path"] = str(metrics_files[metrics_id])
+        return private_payload
+
+    return payload
+
+
+def _run_data_command(
+    command: str,
+    payload: dict[str, Any],
+    *,
+    dataset_manifests: dict[str, Path],
+    metrics_files: dict[str, Path],
+) -> dict[str, Any]:
+    private_payload = _resolve_private_payload(
+        command,
+        payload,
+        dataset_manifests=dataset_manifests,
+        metrics_files=metrics_files,
+    )
+    if command == "analyze_data":
+        card = DatasetPreflightAddon().run(private_payload)
+    elif command == "check_split_leakage":
+        card = SplitLeakageAddon().run(private_payload)
+    elif command == "analyze_metrics":
+        card = MetricAnalysisAddon().run(private_payload)
+    elif command == "analyze_errors":
+        card = ErrorAnalysisAddon().run(private_payload)
+    elif command == "finalize_report":
+        report = ReportFinalizerAddon().run(private_payload)
+        return {
+            "status": report.status,
+            "command": command,
+            "public_output_type": "PublicReportCard",
+            "public_report": report.to_public_dict(),
+        }
+    else:
+        return {"status": "failed", "error": "command_not_implemented", "command": command}
+
+    return {
+        "status": card.status,
+        "command": command,
+        "public_output_type": "DataAnalysisCard",
+        "public_card": card.to_public_dict(),
+    }
+
+
+def _run_llm_command(command: str, payload: dict[str, Any], *, llm_backend: Any | None = None) -> dict[str, Any]:
+    try:
+        evidence_bundle = require_evidence_bundle(payload)
+        backend = llm_backend or resolve_backend("llama_cpp")
+        prompt_payload = dict(payload)
+        prompt_payload["evidence_bundle"] = evidence_bundle.to_prompt_payload()
+        text = backend.generate(
+            LLMRequest(
+                role=command,
+                prompt=json.dumps(prompt_payload, ensure_ascii=False, sort_keys=True),
+                metadata={"worker_command": command},
+            )
+        )
+        public_event = {"text": text}
+        validate_public_payload(public_event)
+    except EvidenceError as exc:
+        return {"status": "insufficient_evidence", "command": command, "error": exc.code}
+    except LLMBackendError as exc:
+        return {"status": "waiting_for_llm", "command": command, "error": str(exc)}
+    except PublicReleaseError:
+        return {"status": "failed", "command": command, "error": "public_payload_rejected"}
+
+    return {
+        "status": "ok",
+        "command": command,
+        "public_output_type": "PublicEventEnvelope",
+        "public_event": public_event,
+    }
+
+
+def dispatch_worker_command(
+    command: str,
+    payload: dict[str, Any],
+    *,
+    dataset_manifests: dict[str, str | Path] | None = None,
+    metrics_files: dict[str, str | Path] | None = None,
+    llm_backend: Any | None = None,
+) -> tuple[HTTPStatus, dict[str, Any]]:
+    dataset_registry = {key: Path(value) for key, value in (dataset_manifests or {}).items()}
+    metrics_registry = {key: Path(value) for key, value in (metrics_files or {}).items()}
+    try:
+        spec = get_command_spec(command)
+    except KeyError:
+        return HTTPStatus.BAD_REQUEST, {"status": "failed", "error": "unknown_worker_command", "command": command}
+
+    if spec.requires_approval:
+        return HTTPStatus.CONFLICT, {"status": "waiting_for_approval", "error": "approval_required", "command": command}
+
+    try:
+        if spec.uses_llm:
+            return HTTPStatus.OK, _run_llm_command(command, payload, llm_backend=llm_backend)
+        return HTTPStatus.OK, _run_data_command(
+            command,
+            payload,
+            dataset_manifests=dataset_registry,
+            metrics_files=metrics_registry,
+        )
+    except WorkerInputError as exc:
+        return HTTPStatus.BAD_REQUEST, {"status": "failed", "error": exc.code, "command": command}
+    except ReportFinalizerError as exc:
+        return HTTPStatus.BAD_REQUEST, {"status": "failed", "error": exc.code, "command": command}
+    except PublicReleaseError:
+        return HTTPStatus.BAD_REQUEST, {"status": "failed", "error": "public_payload_rejected", "command": command}
+    except (KeyError, TypeError, ValueError, OSError):
+        # [SECURITY][Risk:High][Scope:worker_response]
+        # Do not return exception text here: addon failures can include local
+        # paths from PC2. The operator can inspect private PC2 logs separately.
+        return HTTPStatus.BAD_REQUEST, {"status": "failed", "error": "command_failed", "command": command}
+
+
+def make_worker_handler(
+    *,
+    token: str | None = None,
+    allowed_clients: set[str] | None = None,
+    dataset_manifests: dict[str, str | Path] | None = None,
+    metrics_files: dict[str, str | Path] | None = None,
+    public_artifacts: dict[str, str | Path] | None = None,
+    llm_backend: Any | None = None,
+):
+    expected_token = token if token is not None else os.environ.get("PI_AGENT_WORKER_TOKEN")
+    client_allowlist = allowed_clients if allowed_clients is not None else parse_allowed_clients(os.environ.get("PI_ALLOWED_CLIENTS"))
+    dataset_registry = dataset_manifests if dataset_manifests is not None else {}
+    metrics_registry = metrics_files if metrics_files is not None else {}
+    public_artifact_registry = {key: Path(value) for key, value in (public_artifacts or {}).items()}
+
+    class PIWorkerHandler(BaseHTTPRequestHandler):
+        server_version = "PIAgentSecureWorker/0.1"
+
+        def log_message(self, fmt: str, *args: Any) -> None:
+            return
+
+        def do_GET(self) -> None:
+            parsed = urlparse(self.path)
+            if parsed.path == "/api/health":
+                self._send_json(
+                    {
+                        "status": "ok",
+                        "auth_required": True,
+                        "allowed_clients_configured": bool(client_allowlist),
+                        "commands": [spec.name for spec in list_command_specs()],
+                    }
+                )
+                return
+
+            if parsed.path.startswith("/api/artifacts/"):
+                if not is_client_allowed(self.client_address[0], client_allowlist):
+                    self._send_json({"error": "client_not_allowed"}, HTTPStatus.FORBIDDEN)
+                    return
+                if not is_authorized(self.headers, expected_token):
+                    self._send_json({"error": "unauthorized"}, HTTPStatus.UNAUTHORIZED)
+                    return
+                artifact_id = unquote(parsed.path.removeprefix("/api/artifacts/"))
+                status, payload = _load_public_artifact(artifact_id, public_artifact_registry)
+                self._send_json(payload, status)
+                return
+
+            self._send_json({"error": "not_found"}, HTTPStatus.NOT_FOUND)
+
+        def do_POST(self) -> None:
+            parsed = urlparse(self.path)
+            if parsed.path != "/api/worker/step":
+                self._send_json({"error": "not_found"}, HTTPStatus.NOT_FOUND)
+                return
+            if not is_client_allowed(self.client_address[0], client_allowlist):
+                self._send_json({"error": "client_not_allowed"}, HTTPStatus.FORBIDDEN)
+                return
+            if not is_authorized(self.headers, expected_token):
+                self._send_json({"error": "unauthorized"}, HTTPStatus.UNAUTHORIZED)
+                return
+
+            try:
+                request = self._read_json_body()
+                command = str(request["command"])
+                payload = request.get("payload", {})
+                if not isinstance(payload, dict):
+                    raise ValueError("payload must be object")
+            except (KeyError, ValueError, json.JSONDecodeError):
+                self._send_json({"status": "failed", "error": "bad_request"}, HTTPStatus.BAD_REQUEST)
+                return
+
+            status, response = dispatch_worker_command(
+                command,
+                payload,
+                dataset_manifests=dataset_registry,
+                metrics_files=metrics_registry,
+                llm_backend=llm_backend,
+            )
+            self._send_json(response, status)
+
+        def _read_json_body(self) -> dict[str, Any]:
+            length = int(self.headers.get("Content-Length", "0"))
+            raw = self.rfile.read(length).decode("utf-8")
+            if not raw.strip():
+                raise ValueError("empty request body")
+            payload = json.loads(raw)
+            if not isinstance(payload, dict):
+                raise ValueError("request body must be object")
+            return payload
+
+        def _send_json(self, payload: dict[str, Any], status: HTTPStatus = HTTPStatus.OK) -> None:
+            data = _json_bytes(payload)
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+    return PIWorkerHandler
+
+
+def run_worker_server(
+    *,
+    host: str,
+    port: int,
+    token: str,
+    allowed_clients: set[str],
+    dataset_manifests: dict[str, str | Path] | None = None,
+    metrics_files: dict[str, str | Path] | None = None,
+    public_artifacts: dict[str, str | Path] | None = None,
+    llm_backend: Any | None = None,
+) -> None:
+    handler = make_worker_handler(
+        token=token,
+        allowed_clients=allowed_clients,
+        dataset_manifests=dataset_manifests,
+        metrics_files=metrics_files,
+        public_artifacts=public_artifacts,
+        llm_backend=llm_backend,
+    )
+    server = ThreadingHTTPServer((host, port), handler)
+    print(f"PI Agent secure worker: http://{host}:{port}")
+    print(f"Allowed clients: {', '.join(sorted(allowed_clients))}")
+    print("Press Ctrl+C to stop.")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nStopping PI Agent secure worker.")
+    finally:
+        server.server_close()

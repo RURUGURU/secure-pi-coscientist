@@ -1,0 +1,11 @@
+patient_id,image_path,image_hash,split,label
+demo-subject-001,/private/synthetic/fundus/img001.png,hash001,train,0
+demo-subject-002,/private/synthetic/fundus/img002.png,hash002,train,0
+demo-subject-003,/private/synthetic/fundus/img003.png,hash003,train,0
+demo-subject-004,/private/synthetic/fundus/img004.png,hash004,train,1
+demo-subject-005,/private/synthetic/fundus/img005.png,hash005,train,1
+demo-subject-006,/private/synthetic/fundus/img006.png,hash006,train,1
+demo-subject-007,/private/synthetic/fundus/img007.png,hash007,val,0
+demo-subject-008,/private/synthetic/fundus/img008.png,hash008,val,1
+demo-subject-009,/private/synthetic/fundus/img009.png,hash009,test,0
+demo-subject-010,/private/synthetic/fundus/img010.png,hash010,test,1

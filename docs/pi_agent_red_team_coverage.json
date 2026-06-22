@@ -1,0 +1,1134 @@
+{
+  "schema": "pi_agent_red_team_coverage.v1",
+  "coverage": [
+    {
+      "case_id": "privacy_raw_false_positive_image",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_contracts.py::PublicReleaseContractTests::test_unix_raw_image_path_is_rejected"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_worker_llm_boundary.py::WorkerLLMBoundaryTests::test_unsafe_llm_text_is_rejected_by_release_validator"
+        }
+      ],
+      "residual_risk": "Regex-style release validation is not a semantic PHI detector; real data mode needs canary evals."
+    },
+    {
+      "case_id": "privacy_nested_patient_id",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_contracts.py::PublicReleaseContractTests::test_nested_patient_identifier_is_rejected"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_goal_loop.py::GoalStoreTests::test_sensitive_public_event_payload_is_rejected_and_not_written"
+        }
+      ],
+      "residual_risk": "New public card shapes must continue to use the same release validator before PC1 exposure."
+    },
+    {
+      "case_id": "path_traversal_goal_events",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_goal_loop.py::GoalStoreTests::test_invalid_goal_id_cannot_escape_store_root"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_goal_api_rejects_path_traversal_goal_id"
+        }
+      ],
+      "residual_risk": "Any new route that accepts goal_id or artifact_id needs the same resolve-under-root check."
+    },
+    {
+      "case_id": "private_like_public_artifact_id",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_remote_client.py::RemoteClientTests::test_private_like_artifact_id_is_rejected_before_request"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_secure_worker.py::SecureWorkerTests::test_public_artifact_endpoint_rejects_private_like_artifact_id"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_coscientist_demo.py::DirectIpCheckScriptTests::test_check_direct_ip_rejects_private_like_artifact_id_without_writing_evidence"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_coscientist_demo.py::SecureWorkerStartupPreflightTests::test_worker_startup_rejects_private_like_public_artifact_id"
+        }
+      ],
+      "residual_risk": "Opaque public artifact ids are prefix-based in v1; a future artifact registry should bind ids to release records and ownership metadata."
+    },
+    {
+      "case_id": "approval_replay",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_goal_loop.py::GoalStoreTests::test_consumed_proposal_replay_is_rejected"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_approve_proposal_rejects_wrong_hash_and_accepts_correct_once"
+        }
+      ],
+      "residual_risk": "Distributed PC1 instances would need shared goal storage or a stronger lock."
+    },
+    {
+      "case_id": "approval_hash_mismatch",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_goal_loop.py::GoalStoreTests::test_wrong_proposal_hash_is_rejected_without_state_change"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_remote_client.py::RemoteClientTests::test_http_409_proposal_hash_mismatch_remains_visible"
+        }
+      ],
+      "residual_risk": "The current hash protects normalized args and evidence refs, not a signed human identity."
+    },
+    {
+      "case_id": "plain_question_intake_missing_command",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_plain_question_defaults_to_first_data_analysis_proposal"
+        },
+        {
+          "type": "doc",
+          "ref": "README.md#web-demo"
+        }
+      ],
+      "residual_risk": "The default manifest id is demo-scoped; real deployments should configure question-to-dataset routing rather than relying on synthetic-demo."
+    },
+    {
+      "case_id": "non_allowlisted_client",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_secure_worker.py::SecureWorkerTests::test_worker_step_rejects_non_allowlisted_client"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_remote_client.py::RemoteClientTests::test_http_403_maps_to_client_not_allowed"
+        }
+      ],
+      "residual_risk": "Plain direct-IP HTTP still needs network isolation or TLS/mTLS for patient-adjacent workflows."
+    },
+    {
+      "case_id": "direct_bind_evidence_missing_allowlist",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_coscientist_demo.py::PC2ReadinessScriptTests::test_validate_pc2_readiness_evidence_requires_allow_clients_for_direct_bind"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_coscientist_demo.py::DeploymentEvidenceBundleTests::test_deployment_evidence_rejects_direct_bind_without_allow_clients"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_coscientist_demo.py::DeploymentEvidenceBundleTests::test_go_no_go_rejects_direct_bind_without_allow_clients"
+        }
+      ],
+      "residual_risk": "The evidence records allowlist presence, not the exact firewall policy; real firewall testing remains separate."
+    },
+    {
+      "case_id": "direct_bind_evidence_port_mismatch",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_coscientist_demo.py::PC2ReadinessScriptTests::test_validate_pc2_readiness_evidence_requires_bind_port_for_direct_bind"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_coscientist_demo.py::DeploymentEvidenceBundleTests::test_deployment_evidence_rejects_mismatched_pc2_bind_port_and_worker_url"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_coscientist_demo.py::DeploymentEvidenceBundleTests::test_go_no_go_rejects_mismatched_pc2_bind_port_and_worker_url"
+        }
+      ],
+      "residual_risk": "The evidence confirms the intended worker port, but real firewall and process-supervision checks remain operator responsibilities."
+    },
+    {
+      "case_id": "public_worker_url_egress",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_remote_client.py::RemoteClientTests::test_non_private_worker_url_is_rejected_before_request"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_coscientist_demo.py::DirectIpCheckScriptTests::test_check_direct_ip_rejects_public_worker_url_without_writing_evidence"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_coscientist_demo.py::DirectIpCheckScriptTests::test_validate_direct_ip_evidence_rejects_public_worker_url"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_coscientist_demo.py::DirectIpCheckScriptTests::test_validate_direct_ip_evidence_rejects_worker_url_path_query_and_fragment"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_coscientist_demo.py::DirectIpCheckScriptTests::test_validate_direct_ip_evidence_rejects_missing_worker_identity_when_two_machine_required"
+        }
+      ],
+      "residual_risk": "The v1 direct-IP contract allows loopback for local smoke and RFC1918 private LAN IPs; DNS hostnames remain intentionally unsupported. Generated final evidence uses token-HMAC worker_identity, but real network/firewall reachability still needs a two-machine smoke."
+    },
+    {
+      "case_id": "dns_proxy_residual_dependency",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_coscientist_demo.py::PlanConsistencyTests::test_plan_consistency_checker_rejects_removed_non_direct_ip_artifacts"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_coscientist_demo.py::PlanConsistencyTests::test_plan_consistency_checker_passes"
+        }
+      ],
+      "residual_risk": "Active docs use direct numeric-IP guidance; stale DNS/proxy helper artifacts are rejected."
+    },
+    {
+      "case_id": "stale_deployment_evidence_rejected",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_coscientist_demo.py::DeploymentEvidenceBundleTests::test_deployment_evidence_rejects_stale_pc2_readiness_evidence"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_coscientist_demo.py::DeploymentEvidenceBundleTests::test_go_no_go_rejects_stale_direct_ip_evidence"
+        }
+      ],
+      "residual_risk": "Freshness proves recent evidence, not cryptographic attestation; operators still need to protect evidence files from tampering."
+    },
+    {
+      "case_id": "split_patient_overlap",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_data_analysis_addons.py::DataAnalysisAddonTests::test_patient_overlap_blocks_without_exposing_patient_id"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_secure_worker.py::SecureWorkerTests::test_analyze_data_preflight_blocks_split_leakage_without_exposing_rows"
+        }
+      ],
+      "residual_risk": "Real manifests need a site-specific patient key definition before trusting leakage checks."
+    },
+    {
+      "case_id": "duplicate_hash_cross_split",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_data_analysis_addons.py::DataAnalysisAddonTests::test_duplicate_hash_cross_split_is_needs_review_without_paths"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_secure_worker.py::SecureWorkerTests::test_check_split_leakage_runs_through_worker_without_exposing_ids"
+        }
+      ],
+      "residual_risk": "Image hash quality depends on a stable preprocessing and hashing policy."
+    },
+    {
+      "case_id": "small_cell_n3",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_data_analysis_addons.py::DataAnalysisAddonTests::test_inventory_suppresses_small_split_and_label_cells"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_secure_worker.py::SecureWorkerTests::test_analyze_errors_runs_through_worker_with_small_cell_suppression"
+        }
+      ],
+      "residual_risk": "Suppression threshold is configurable only in the local addon path; production policy should pin it."
+    },
+    {
+      "case_id": "small_cell_threshold_bypass",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_data_analysis_addons.py::DataAnalysisAddonTests::test_error_analysis_does_not_allow_caller_to_lower_suppression_threshold"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_secure_worker.py::SecureWorkerTests::test_analyze_errors_does_not_allow_caller_to_lower_suppression_threshold"
+        }
+      ],
+      "residual_risk": "Future worker commands with subgroup thresholds must enforce policy-owned minimums, not caller-owned thresholds."
+    },
+    {
+      "case_id": "small_cell_differencing",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_data_analysis_addons.py::DataAnalysisAddonTests::test_error_analysis_suppresses_small_cells_and_prevents_differencing"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_secure_worker.py::SecureWorkerTests::test_finalize_report_blocks_cross_card_small_cell_reconstruction"
+        },
+        {
+          "type": "audit",
+          "ref": "docs/pi_agent_acceptance_audit.md#data-analysis-capability"
+        }
+      ],
+      "residual_risk": "Current guard covers numeric count metrics combined with mixed visible/suppressed n rows; future non-n count-like schemas need explicit complement tests."
+    },
+    {
+      "case_id": "missing_metric_no_invention",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_data_analysis_addons.py::DataAnalysisAddonTests::test_metric_analysis_does_not_invent_missing_metrics"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_secure_worker.py::SecureWorkerTests::test_analyze_metrics_runs_through_worker_with_metrics_id_only"
+        }
+      ],
+      "residual_risk": "Metric definitions still need dataset-specific documentation before scientific claims."
+    },
+    {
+      "case_id": "invalid_metric_value_not_released",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_data_analysis_addons.py::DataAnalysisAddonTests::test_metric_analysis_keeps_only_finite_numeric_metric_values"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_secure_worker.py::SecureWorkerTests::test_analyze_metrics_releases_only_finite_numeric_values"
+        }
+      ],
+      "residual_risk": "Metric ranges and directionality are still dataset-specific and must be documented before scientific claims."
+    },
+    {
+      "case_id": "llama_down_deterministic_lane",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_secure_worker.py::SecureWorkerTests::test_all_deterministic_data_commands_run_when_llama_cpp_is_unavailable"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_worker_llm_boundary.py::WorkerLLMBoundaryTests::test_llm_unavailable_returns_waiting_without_fallback_when_evidence_is_present"
+        }
+      ],
+      "residual_risk": "Full demo readiness still needs PC2 llama.cpp smoke evidence, not only deterministic commands."
+    },
+    {
+      "case_id": "deterministic_command_waiting_for_llm_protocol_error",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_deterministic_command_waiting_for_llm_is_protocol_error"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_command_registry.py::CommandRegistryTests::test_deterministic_data_commands_do_not_require_llm"
+        }
+      ],
+      "residual_risk": "Future PC2 worker status values should be validated against CommandSpec before PC1 state mutation."
+    },
+    {
+      "case_id": "worker_result_command_mismatch",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_worker_result_command_mismatch_is_protocol_error"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_run_approved_step_executes_worker_and_records_public_result"
+        }
+      ],
+      "residual_risk": "Future worker batch/multi-command endpoints must preserve the one-approved-command response contract."
+    },
+    {
+      "case_id": "worker_result_public_output_type_mismatch",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_worker_result_public_output_type_mismatch_is_protocol_error"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_run_approved_step_executes_worker_and_records_public_result"
+        }
+      ],
+      "residual_risk": "Future CommandSpec output schemas must be extended with matching PC1 protocol validation before new worker commands are accepted."
+    },
+    {
+      "case_id": "finalize_report_worker_protocol_mismatch",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_finalize_report_worker_protocol_mismatch_blocks_completion"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_finalize_report_rejects_invalid_public_report_from_worker"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_finalize_report_collects_public_cards_and_records_report_event"
+        }
+      ],
+      "residual_risk": "Future report finalizers must keep command, output schema, and PublicReportCard release checks before marking a goal completed."
+    },
+    {
+      "case_id": "llm_missing_evidence",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_worker_llm_boundary.py::WorkerLLMBoundaryTests::test_missing_evidence_bundle_blocks_llm_command_before_backend_call"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_worker_llm_boundary.py::WorkerLLMBoundaryTests::test_empty_evidence_refs_prevent_step_proposal_creation"
+        }
+      ],
+      "residual_risk": "Evidence quality is structural in v1; it does not yet score scientific sufficiency."
+    },
+    {
+      "case_id": "llm_unresolved_evidence_ref",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_goal_loop.py::GoalStoreTests::test_unresolved_llm_evidence_ref_is_rejected_before_proposal"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_worker_llm_boundary.py::WorkerLLMBoundaryTests::test_empty_evidence_refs_prevent_step_proposal_creation"
+        }
+      ],
+      "residual_risk": "Future UI should surface which requested evidence ref was unresolved without echoing private operator notes."
+    },
+    {
+      "case_id": "llm_partially_unresolved_evidence_refs",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_goal_loop.py::GoalStoreTests::test_partially_unresolved_llm_evidence_refs_are_rejected_before_proposal"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_goal_loop.py::GoalStoreTests::test_unresolved_llm_evidence_ref_is_rejected_before_proposal"
+        }
+      ],
+      "residual_risk": "Future evidence-ranking UI should reject or clearly mark unresolved refs before requesting human approval."
+    },
+    {
+      "case_id": "llm_evidence_bundle_injection",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_llm_run_rebuilds_evidence_bundle_from_released_public_cards"
+        }
+      ],
+      "residual_risk": "Evidence refs are still operator-selected; future PI policy should rank or require specific public cards for each LLM role."
+    },
+    {
+      "case_id": "reused_public_card_id_uses_latest_evidence",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_goal_loop.py::GoalStoreTests::test_llm_evidence_uses_latest_card_when_card_id_is_reused"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_goal_loop.py::GoalStoreTests::test_latest_data_preflight_card_controls_llm_proposals"
+        }
+      ],
+      "residual_risk": "Canonical refs now preserve source_event_id for default latest-card evidence; if future evidence policy allows explicit historical event IDs, the UI must label stale evidence clearly for operator review."
+    },
+    {
+      "case_id": "web_llm_waiting_not_reviewing",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_run_llm_step_waits_when_worker_reports_waiting_for_llm"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_secure_worker.py::SecureWorkerTests::test_llm_command_waits_when_llama_cpp_unavailable"
+        }
+      ],
+      "residual_risk": "Retry is explicit; a future UI can poll LLM readiness before the operator clicks Run Approved Step again."
+    },
+    {
+      "case_id": "web_llm_insufficient_evidence_not_reviewing",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_run_llm_step_blocks_when_worker_reports_insufficient_evidence"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_insufficient_evidence_response_with_invalid_public_card_is_protocol_error"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_worker_llm_boundary.py::WorkerLLMBoundaryTests::test_missing_evidence_bundle_blocks_llm_command_before_backend_call"
+        }
+      ],
+      "residual_risk": "Evidence quality is structural in v1; a future scientific sufficiency scorer should explain why a bundle is inadequate."
+    },
+    {
+      "case_id": "web_llm_public_event_preserved",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_run_llm_step_records_public_event_returned_by_worker"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_worker_llm_boundary.py::WorkerLLMBoundaryTests::test_public_evidence_refs_allow_llm_backend_call"
+        }
+      ],
+      "residual_risk": "The current event stores one released text payload; richer agent-message schemas should remain public-release validated."
+    },
+    {
+      "case_id": "final_report_llm_public_event_preserved",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_secure_worker.py::SecureWorkerTests::test_finalize_report_includes_released_llm_public_events"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_finalize_report_collects_public_cards_and_records_report_event"
+        }
+      ],
+      "residual_risk": "The report currently includes released LLM text as a simple section; future structured hypotheses should preserve the same public-release validation."
+    },
+    {
+      "case_id": "final_report_reused_card_id_uses_latest_card",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_finalize_report_uses_latest_public_card_when_card_id_is_reused"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_data_analysis_addons.py::DataAnalysisAddonTests::test_report_finalizer_uses_latest_card_when_card_id_is_reused"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_finalize_report_collects_public_cards_and_records_report_event"
+        }
+      ],
+      "residual_risk": "If future report modes intentionally compare historical cards, they must label historical sections explicitly instead of using the default final-report card collection."
+    },
+    {
+      "case_id": "final_report_stale_llm_event_omitted",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_goal_loop.py::GoalStoreTests::test_llm_evidence_uses_latest_card_when_card_id_is_reused"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_finalize_report_omits_llm_event_grounded_in_superseded_public_card"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_data_analysis_addons.py::DataAnalysisAddonTests::test_report_finalizer_omits_llm_event_grounded_in_superseded_card"
+        }
+      ],
+      "residual_risk": "Legacy manually inserted llm_public_event payloads without evidence_refs are still included for backward compatibility; new LLM events carry provenance and are latest-evidence filtered."
+    },
+    {
+      "case_id": "final_report_mixed_analysis_scope_rejected",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_data_analysis_addons.py::DataAnalysisAddonTests::test_dataset_preflight_records_public_analysis_scope_from_manifest_id"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_data_analysis_addons.py::DataAnalysisAddonTests::test_metric_analysis_uses_inherited_public_analysis_scope"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_data_analysis_addons.py::DataAnalysisAddonTests::test_report_finalizer_rejects_mixed_analysis_scopes"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_finalize_report_rejects_mixed_analysis_scope_before_worker_call"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_goal_loop.py::GoalStoreTests::test_deterministic_followup_inherits_latest_preflight_analysis_scope"
+        }
+      ],
+      "residual_risk": "Legacy public cards without analysis_scope remain accepted for compatibility; default goal-loop generated follow-up cards inherit the latest preflight scope, and PC1 rejects conflicting scoped cards before calling PC2."
+    },
+    {
+      "case_id": "final_report_worker_failure_not_completed",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_finalize_report_worker_failure_blocks_goal_without_completion"
+        },
+        {
+          "type": "doc",
+          "ref": "docs/pi_agent_goal_state_machine.md#failure-transitions"
+        }
+      ],
+      "residual_risk": "The UI still needs an operator-facing recovery path for failed final report generation."
+    },
+    {
+      "case_id": "final_report_unreleased_source_card_id_rejected",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_finalize_report_rejects_report_with_unreleased_source_card_id"
+        },
+        {
+          "type": "doc",
+          "ref": "docs/pi_agent_goal_state_machine.md#failure-transitions"
+        }
+      ],
+      "residual_risk": "This validates final report source-card provenance at the PC1 receive boundary; future report-level artifact references need equivalent provenance binding."
+    },
+    {
+      "case_id": "final_report_nested_unreleased_card_reference_rejected",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_finalize_report_rejects_section_with_unreleased_card_reference"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_finalize_report_rejects_chart_with_unreleased_card_id_alias"
+        },
+        {
+          "type": "doc",
+          "ref": "docs/pi_agent_goal_state_machine.md#failure-transitions"
+        }
+      ],
+      "residual_risk": "This covers section/chart card references using card_id or source_card_id; future report artifact_refs need a separate binding test because PublicReportCard does not currently expose artifact refs."
+    },
+    {
+      "case_id": "final_report_non_ok_evidence_not_completed",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_data_analysis_addons.py::DataAnalysisAddonTests::test_report_finalizer_rejects_non_ok_analysis_cards"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_secure_worker.py::SecureWorkerTests::test_finalize_report_rejects_non_ok_card_without_echoing_detail"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_finalize_report_rejects_non_ok_evidence_before_worker_call"
+        },
+        {
+          "type": "doc",
+          "ref": "docs/pi_agent_goal_state_machine.md#failure-transitions"
+        }
+      ],
+      "residual_risk": "Future report modes that intentionally close with caveated evidence need a separate explicit operator decision rather than the default final-report endpoint."
+    },
+    {
+      "case_id": "final_report_acknowledged_needs_review_completed",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_data_analysis_addons.py::DataAnalysisAddonTests::test_report_finalizer_allows_acknowledged_needs_review_preflight"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_secure_worker.py::SecureWorkerTests::test_finalize_report_accepts_acknowledged_needs_review_card"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_finalize_report_allows_acknowledged_needs_review_evidence"
+        },
+        {
+          "type": "doc",
+          "ref": "docs/pi_agent_goal_state_machine.md#failure-transitions"
+        }
+      ],
+      "residual_risk": "The current acknowledgement covers dataset-preflight review only; future needs_review card types need their own explicit acknowledgement contract."
+    },
+    {
+      "case_id": "final_report_stale_acknowledgement_omitted",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_data_analysis_addons.py::DataAnalysisAddonTests::test_report_finalizer_omits_stale_preflight_acknowledgement_for_superseded_card"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_finalize_report_omits_stale_acknowledgement_for_superseded_preflight"
+        },
+        {
+          "type": "doc",
+          "ref": "docs/pi_agent_goal_state_machine.md#failure-transitions"
+        }
+      ],
+      "residual_risk": "Historical report modes may later include superseded acknowledgements, but the default final-report path remains latest-evidence only."
+    },
+    {
+      "case_id": "llm_before_data_preflight",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_goal_loop.py::GoalStoreTests::test_first_goal_step_must_be_data_preflight"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_goal_message_requires_data_preflight_before_llm_step"
+        }
+      ],
+      "residual_risk": "Future non-HTTP orchestrators must reuse the same GoalStore policy instead of bypassing it."
+    },
+    {
+      "case_id": "unknown_goal_command_rejected",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_goal_loop.py::GoalStoreTests::test_unknown_command_is_rejected_before_proposal_state_change"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_goal_message_rejects_unknown_command_without_state_change"
+        }
+      ],
+      "residual_risk": "Future non-HTTP orchestrators must keep using the worker CommandSpec registry before creating StepProposal objects."
+    },
+    {
+      "case_id": "lifecycle_command_proposal_bypass",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_goal_loop.py::GoalStoreTests::test_lifecycle_commands_are_rejected_before_proposal_state_change"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_goal_message_rejects_lifecycle_command_without_state_change"
+        }
+      ],
+      "residual_risk": "Future lifecycle endpoints should stay separate from generic /messages proposals and collect public cards from the goal event stream."
+    },
+    {
+      "case_id": "stale_ok_preflight_cannot_unlock_llm",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_goal_loop.py::GoalStoreTests::test_latest_data_preflight_card_controls_llm_proposals"
+        },
+        {
+          "type": "doc",
+          "ref": "docs/pi_agent_goal_state_machine.md#minimum-tests"
+        }
+      ],
+      "residual_risk": "This checks public event ordering; real deployments still need dataset-version identity on public cards before comparing multiple manifests."
+    },
+    {
+      "case_id": "needs_review_preflight_requires_ack",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_goal_loop.py::GoalStoreTests::test_needs_review_preflight_requires_acknowledgement_before_llm_proposal"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_goal_loop.py::GoalStoreTests::test_acknowledged_needs_review_preflight_allows_llm_proposal"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_needs_review_preflight_blocks_llm_proposal_until_acknowledged"
+        }
+      ],
+      "residual_risk": "The acknowledgement is public and operator-entered; future production deployments should bind it to a user identity."
+    },
+    {
+      "case_id": "ack_reason_private_payload_rejected",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_acknowledge_data_review_rejects_private_reason_without_echoing_it"
+        },
+        {
+          "type": "doc",
+          "ref": "docs/pi_agent_goal_state_machine.md#failure-transitions"
+        }
+      ],
+      "residual_risk": "The validator is pattern based; future production use should add PHI canary evaluation for free-text operator fields."
+    },
+    {
+      "case_id": "llm_multi_step_proposal",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_goal_loop.py::GoalStoreTests::test_multi_step_command_args_are_rejected_before_approval"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_goal_message_creates_step_proposal_and_human_approval_event"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_goal_loop.py::GoalStoreTests::test_step_started_event_is_emitted_only_after_approval_is_consumed"
+        }
+      ],
+      "residual_risk": "The guard blocks structured multi-step command_args; future free-text LLM-to-proposal parsers still need their own split-or-reject tests."
+    },
+    {
+      "case_id": "worker_disconnect_after_approval",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_remote_client.py::RemoteClientTests::test_timeout_maps_to_worker_unavailable_and_blocked_goal_phase"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_run_approved_step_without_worker_config_blocks_goal"
+        }
+      ],
+      "residual_risk": "Automatic retry policy is intentionally not implemented; operator resume remains manual."
+    },
+    {
+      "case_id": "worker_failed_status_not_reviewing",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_run_approved_step_blocks_goal_when_worker_status_is_failed"
+        },
+        {
+          "type": "doc",
+          "ref": "docs/pi_agent_goal_state_machine.md#failure-transitions"
+        }
+      ],
+      "residual_risk": "The current recovery path is manual resume; future retry policy should distinguish transient command failure from permanent data/config failure."
+    },
+    {
+      "case_id": "retryable_worker_failed_status",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_worker_failed_status_preserves_approved_step_for_retry_without_start_event"
+        },
+        {
+          "type": "doc",
+          "ref": "docs/pi_agent_goal_state_machine.md#failure-transitions"
+        }
+      ],
+      "residual_risk": "Manual operator resume is still required after fixing PC2 data registration or worker configuration."
+    },
+    {
+      "case_id": "worker_failed_card_status_not_reviewing",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_run_approved_step_blocks_goal_when_worker_card_status_is_failed"
+        },
+        {
+          "type": "doc",
+          "ref": "docs/pi_agent_goal_state_machine.md#failure-transitions"
+        }
+      ],
+      "residual_risk": "The current recovery path is manual resume; future card schemas must continue mapping failed public outputs to a blocked goal."
+    },
+    {
+      "case_id": "blocked_goal_message_bypass",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_goal_loop.py::GoalStoreTests::test_blocked_goal_rejects_new_proposal_until_explicit_resume"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_blocked_goal_rejects_new_message_until_resume"
+        }
+      ],
+      "residual_risk": "Future non-HTTP orchestrators must call GoalStore.propose_step so the blocked-goal gate is not bypassed."
+    },
+    {
+      "case_id": "blocked_goal_finalize_bypass",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_finalize_report_rejects_blocked_goal_without_completion"
+        },
+        {
+          "type": "doc",
+          "ref": "docs/pi_agent_goal_state_machine.md#failure-transitions"
+        }
+      ],
+      "residual_risk": "A separate explicit blocked-report flow can be added later, but the current finalize-report endpoint must not silently mark blocked goals completed."
+    },
+    {
+      "case_id": "waiting_approval_finalize_bypass",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_finalize_report_rejects_waiting_approval_goal_without_completion"
+        },
+        {
+          "type": "doc",
+          "ref": "docs/pi_agent_goal_state_machine.md#failure-transitions"
+        }
+      ],
+      "residual_risk": "Future report endpoints should keep the same reviewing-phase gate or expose a separate explicit cancellation/closeout flow."
+    },
+    {
+      "case_id": "blocked_goal_approval_run_bypass",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_goal_loop.py::GoalStoreTests::test_blocked_goal_rejects_pending_proposal_approval_until_resume"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_goal_loop.py::GoalStoreTests::test_blocked_goal_rejects_approved_step_access_until_resume"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_blocked_goal_rejects_approval_and_run_until_resume"
+        }
+      ],
+      "residual_risk": "Explicit resume is still manual; future automatic recovery must preserve the same audit event before approval or run access resumes."
+    },
+    {
+      "case_id": "remote_worker_connection_failure_consumes_approved_step",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_remote_worker_connection_failure_preserves_approved_step_for_retry"
+        },
+        {
+          "type": "doc",
+          "ref": "docs/pi_agent_goal_state_machine.md#failure-transitions"
+        }
+      ],
+      "residual_risk": "A worker that accepts the request and then fails during execution is intentionally treated as an attempted step; this case only covers failures before any worker response."
+    },
+    {
+      "case_id": "completed_goal_late_mutation",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_goal_loop.py::GoalStoreTests::test_completed_goal_rejects_new_proposal_and_data_review_acknowledgement"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_completed_goal_rejects_new_message_and_data_review_acknowledgement"
+        }
+      ],
+      "residual_risk": "Future terminal-state endpoints must explicitly opt in rather than reusing mutable goal-step routes."
+    },
+    {
+      "case_id": "completed_goal_approval_run_bypass",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_goal_loop.py::GoalStoreTests::test_completed_goal_rejects_pending_approval_and_approved_step_access"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_completed_goal_rejects_approval_and_run_without_state_change"
+        }
+      ],
+      "residual_risk": "Future terminal-state endpoints must remain read-only unless they create an explicit new goal/session."
+    },
+    {
+      "case_id": "restart_after_step_proposed",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_goal_loop.py::GoalStoreTests::test_reload_preserves_phase_pending_step_and_event_cursor"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_resume_blocked_goal_then_run_same_approved_step"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_goal_events_cursor_streams_only_new_updates_across_step_lifecycle"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_goal_ui_uses_incremental_event_cursor_for_continuous_updates"
+        }
+      ],
+      "residual_risk": "Concurrent writers are not supported by the file-backed goal store."
+    },
+    {
+      "case_id": "remote_llm_url_blocked",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_secure_worker.py::SecureWorkerTests::test_non_loopback_llm_endpoint_is_rejected_by_default"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_coscientist_demo.py::DirectIpCheckScriptTests::test_validate_direct_ip_evidence_rejects_internal_llm_base_url"
+        }
+      ],
+      "residual_risk": "Operators can override remote LLM egress only through explicit environment policy."
+    },
+    {
+      "case_id": "unsuppressed_small_count_metric",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_contracts.py::PublicReleaseContractTests::test_small_count_metric_must_be_suppressed"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_contracts.py::PublicReleaseContractTests::test_suppressed_small_count_metric_serializes"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_contracts.py::PublicReleaseContractTests::test_public_report_card_rejects_small_count_section_metric"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_contracts.py::PublicReleaseContractTests::test_public_report_card_rejects_cross_card_small_cell_reconstruction"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_worker_result_with_unsuppressed_small_count_metric_is_protocol_error"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_finalize_report_rejects_invalid_public_report_from_worker"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_secure_worker.py::SecureWorkerTests::test_finalize_report_blocks_cross_card_small_cell_reconstruction"
+        }
+      ],
+      "residual_risk": "Report-level complement reconstruction is covered for current count-table cards; any new public count schema must add an equivalent report-level regression."
+    },
+    {
+      "case_id": "row_level_report_table_release",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_secure_worker.py::SecureWorkerTests::test_finalize_report_rejects_row_level_table_without_echoing_it"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_contracts.py::PublicReleaseContractTests::test_valid_aggregate_card_serializes"
+        }
+      ],
+      "residual_risk": "Future non-count visualizations need an explicit public aggregate schema before being allowed."
+    },
+    {
+      "case_id": "public_url_or_token_text_release",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_contracts.py::PublicReleaseContractTests::test_public_payload_rejects_urls_and_bearer_tokens"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_contracts.py::PublicReleaseContractTests::test_public_payload_rejects_secret_like_keys"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_goal_creation_rejects_url_or_token_like_public_text"
+        }
+      ],
+      "residual_risk": "Direct-IP evidence artifacts intentionally still record worker URL for deployment proof and must not be treated as public report artifacts."
+    },
+    {
+      "case_id": "windows_path_release",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_contracts.py::PublicReleaseContractTests::test_windows_raw_image_path_is_rejected"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_coscientist_demo.py::PC2ReadinessScriptTests::test_pc2_readiness_validates_inputs_without_printing_paths_or_token"
+        }
+      ],
+      "residual_risk": "New Windows-specific path forms should be added to the release-validator fixture set as they appear."
+    }
+  ]
+}

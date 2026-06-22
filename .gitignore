@@ -1,0 +1,48 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local environments
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+env/
+
+# OS/editor
+.DS_Store
+.idea/
+.vscode/
+
+# Generated demo outputs
+runs/**
+!runs/
+!runs/.gitignore
+
+# Local model/data artifacts
+models/
+model/
+weights/
+*.gguf
+*.safetensors
+*.ckpt
+*.pt
+*.pth
+*.onnx
+*.npy
+*.npz
+
+# Local llama.cpp builds
+llama.cpp/
+llama-server
+llama-cli
+
+# Internal planning scratch space
+docs/superpowers/

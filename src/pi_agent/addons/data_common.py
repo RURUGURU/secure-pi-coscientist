@@ -1,0 +1,66 @@
+from __future__ import annotations
+
+import csv
+from pathlib import Path
+import re
+from typing import Iterable
+
+from pi_agent.contracts.cards import COUNT_SUPPRESSION_THRESHOLD, SUPPRESSED_COUNT
+
+
+PUBLIC_ANALYSIS_SCOPE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:-]{2,95}$")
+
+
+def load_manifest(path: str) -> list[dict[str, str]]:
+    with Path(path).open("r", encoding="utf-8", newline="") as handle:
+        return list(csv.DictReader(handle))
+
+
+def count_by(rows: Iterable[dict[str, str]], field: str) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for row in rows:
+        value = row.get(field, "") or "missing"
+        counts[value] = counts.get(value, 0) + 1
+    return dict(sorted(counts.items()))
+
+
+def safe_count_table(
+    counts: dict[str, int],
+    key_name: str,
+    *,
+    suppress_below: int = 5,
+) -> tuple[list[dict[str, object]], bool]:
+    """Build a public-safe count table.
+
+    If any group is below the suppression threshold, all exact group counts are
+    suppressed to avoid complement/differencing reconstruction.
+    """
+
+    has_small_cell = any(0 < count < suppress_below for count in counts.values())
+    if has_small_cell:
+        return [{key_name: "suppressed", "n": "suppressed"}], True
+
+    return [{key_name: key, "n": count} for key, count in counts.items()], False
+
+
+def safe_count_metric(count: int, *, suppress_below: int = COUNT_SUPPRESSION_THRESHOLD) -> int | str:
+    """Return a public-safe count metric value."""
+
+    if 0 < count < suppress_below:
+        return SUPPRESSED_COUNT
+    return count
+
+
+def has_suppressed_count_metric(metrics: dict[str, int | str]) -> bool:
+    return any(value == SUPPRESSED_COUNT for value in metrics.values())
+
+
+def public_analysis_scope(payload: dict[str, object], *, id_key: str, prefix: str) -> str:
+    explicit_scope = str(payload.get("analysis_scope", "")).strip()
+    if explicit_scope:
+        return explicit_scope if PUBLIC_ANALYSIS_SCOPE_RE.fullmatch(explicit_scope) else ""
+    public_id = str(payload.get(id_key, "")).strip()
+    if not public_id:
+        return ""
+    candidate = f"{prefix}:{public_id}"
+    return candidate if PUBLIC_ANALYSIS_SCOPE_RE.fullmatch(candidate) else ""

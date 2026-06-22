@@ -1,0 +1,289 @@
+:root {
+  color-scheme: light;
+  --bg: #f4f6f8;
+  --panel: #ffffff;
+  --text: #17202a;
+  --muted: #5d6d7e;
+  --border: #d8dee4;
+  --accent: #1261a6;
+  --accent-strong: #0b4f8a;
+  --ok: #176b43;
+  --error: #a5282c;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.app-shell {
+  width: min(1180px, calc(100% - 32px));
+  margin: 0 auto;
+  padding: 28px 0 48px;
+}
+
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  align-items: flex-start;
+  margin-bottom: 24px;
+}
+
+h1, h2, p {
+  margin-top: 0;
+}
+
+h1 {
+  margin-bottom: 6px;
+  font-size: 32px;
+  line-height: 1.15;
+}
+
+h2 {
+  font-size: 18px;
+  line-height: 1.25;
+}
+
+p {
+  color: var(--muted);
+}
+
+.status-pill {
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--panel);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.status-pill[data-state="ready"] {
+  color: var(--ok);
+}
+
+.status-pill[data-state="error"] {
+  color: var(--error);
+}
+
+.control-panel,
+.goal-panel,
+.summary-grid article,
+section:not(.summary-grid) {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 18px;
+}
+
+.control-panel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: end;
+  margin-bottom: 18px;
+}
+
+.goal-panel {
+  margin-bottom: 18px;
+}
+
+.goal-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: end;
+  margin-top: 12px;
+}
+
+.goal-controls label {
+  min-width: min(320px, 100%);
+  flex: 1 1 260px;
+}
+
+.goal-state {
+  margin-top: 14px;
+}
+
+label {
+  display: grid;
+  gap: 6px;
+  min-width: 180px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+select,
+input,
+textarea,
+button {
+  border-radius: 6px;
+  font: inherit;
+}
+
+select,
+input,
+button {
+  height: 40px;
+}
+
+select,
+input,
+textarea {
+  border: 1px solid var(--border);
+  background: #fff;
+  color: var(--text);
+}
+
+select,
+input {
+  padding: 0 10px;
+}
+
+textarea {
+  min-height: 78px;
+  padding: 10px;
+  resize: vertical;
+}
+
+button {
+  border: 0;
+  background: var(--accent);
+  color: #fff;
+  padding: 0 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+button:hover {
+  background: var(--accent-strong);
+}
+
+button:disabled {
+  opacity: .65;
+  cursor: progress;
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(280px, .9fr);
+  gap: 18px;
+  margin-bottom: 18px;
+}
+
+pre,
+code {
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+}
+
+pre {
+  white-space: pre-wrap;
+  word-break: break-word;
+  margin: 0;
+  padding: 12px;
+  background: #f6f8fa;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.artifact-list {
+  display: grid;
+  gap: 10px;
+}
+
+.addon-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.addon-grid div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 8px;
+  align-items: center;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #f6f8fa;
+}
+
+.addon-grid strong {
+  font-size: 14px;
+}
+
+.addon-grid span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.addon-grid code {
+  grid-column: 1 / -1;
+}
+
+.artifact-list div {
+  display: grid;
+  gap: 4px;
+}
+
+.artifact-list code {
+  display: block;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #f6f8fa;
+  overflow-wrap: anywhere;
+}
+
+.timeline {
+  margin: 0;
+  padding-left: 22px;
+}
+
+.timeline li {
+  margin-bottom: 16px;
+}
+
+.event-title {
+  margin-bottom: 8px;
+  font-weight: 800;
+  color: var(--accent-strong);
+}
+
+@media (max-width: 760px) {
+  .topbar,
+  .summary-grid {
+    display: block;
+  }
+
+  .status-pill {
+    width: fit-content;
+    margin-top: 12px;
+  }
+
+  .summary-grid article {
+    margin-bottom: 18px;
+  }
+
+  .control-panel {
+    display: grid;
+  }
+
+  .goal-controls {
+    display: grid;
+  }
+
+  label {
+    min-width: 0;
+  }
+}

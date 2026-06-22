@@ -1,0 +1,11 @@
+{
+  "report_id": "pub-report-abc123",
+  "status": "ok",
+  "summary": "Aggregate synthetic public report only.",
+  "sections": [
+    {
+      "title": "Synthetic dataset preflight",
+      "summary": "Only aggregate counts and suppressed labels are included."
+    }
+  ]
+}
