@@ -1,8 +1,8 @@
 # 사용 방법
 
 이 문서는 Secure PI Co-Scientist를 실제로 만져보는 순서부터 정리합니다.
-처음에는 개발자용 contract check가 아니라, Web UI에서 goal을 만들고 승인한
-뒤 public report를 받는 흐름을 먼저 실행합니다.
+처음에는 개발자용 contract check가 아니라, Codex/Claude처럼 한 입력창에서
+질문을 보내고 승인한 뒤 public report를 받는 흐름을 먼저 실행합니다.
 
 ## 1. 가장 쉬운 local user flow
 
@@ -12,19 +12,18 @@
 PYTHONPATH=src python3 scripts/run_local_user_flow.py
 ```
 
-브라우저에서 터미널에 출력된 `web_url`을 엽니다.
+브라우저에서 터미널에 출력된 `web_url`을 열면 `Research Console`이 먼저
+보입니다. 콘솔 입력창에 질문을 넣고 아래 순서로 진행합니다.
 
 ```text
-Create Goal
--> Propose Step
--> Approve
--> Run Approved Step
+Send
+-> Approve & Run
 -> Finalize Report
 ```
 
 이 흐름에서 확인하는 것은 다음입니다.
 
-- goal이 생성된다.
+- `Send`가 goal 생성과 첫 step proposal을 처리한다.
 - PI role이 `analyze_data {"manifest_id":"synthetic-demo"}` step을 제안한다.
 - 사용자가 승인해야만 worker가 실행된다.
 - worker는 synthetic manifest를 로컬에서 읽고 public `DataAnalysisCard`만 반환한다.

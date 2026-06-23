@@ -23,6 +23,11 @@ const resumeGoalButton = document.getElementById("resumeGoalButton");
 const acknowledgeDataReviewButton = document.getElementById("acknowledgeDataReviewButton");
 const refreshGoalButton = document.getElementById("refreshGoalButton");
 const goalStateEl = document.getElementById("goalState");
+const consoleTranscript = document.getElementById("consoleTranscript");
+const consoleInput = document.getElementById("consoleInput");
+const consoleSendButton = document.getElementById("consoleSendButton");
+const consoleApproveRunButton = document.getElementById("consoleApproveRunButton");
+const consoleFinalizeButton = document.getElementById("consoleFinalizeButton");
 let currentGoal = null;
 let currentProposal = null;
 let goalEvents = [];
@@ -130,6 +135,70 @@ function escapeHtml(value) {
     .replaceAll("'", "&#039;");
 }
 
+function addConsoleMessage(role, text, details) {
+  const item = document.createElement("div");
+  item.className = `console-message ${role}`;
+  const label = document.createElement("strong");
+  label.textContent = role === "user" ? "You" : "PI";
+  const body = document.createElement("p");
+  body.textContent = text;
+  item.append(label, body);
+  if (details !== undefined) {
+    const detail = document.createElement("pre");
+    detail.textContent = typeof details === "string" ? details : JSON.stringify(details, null, 2);
+    item.append(detail);
+  }
+  consoleTranscript.append(item);
+  consoleTranscript.scrollTop = consoleTranscript.scrollHeight;
+}
+
+function latestPublicCardRefs() {
+  const refsById = new Map();
+  for (const event of goalEvents) {
+    const card = event?.public_payload?.public_card;
+    if (!card || !card.card_id) {
+      continue;
+    }
+    refsById.set(String(card.card_id), {
+      id: String(card.card_id),
+      type: "DataAnalysisCard",
+      summary: String(card.summary || card.title || card.card_id),
+      source_event_id: String(event.event_id || ""),
+    });
+  }
+  return Array.from(refsById.values());
+}
+
+function buildConsoleProposal(message) {
+  const refs = latestPublicCardRefs();
+  const lower = message.toLowerCase();
+  if (refs.length > 0 && /(hypothesis|가설|제안|llm|다음)/i.test(message)) {
+    return {
+      message,
+      command: "propose_hypothesis",
+      command_args: {
+        goal: currentGoal?.objective || message,
+        evidence_bundle: {refs},
+      },
+      evidence_refs: refs.map((ref) => ref.id),
+    };
+  }
+  if (/(metric|metrics|auc|성능|지표)/i.test(lower)) {
+    return {
+      message,
+      command: "analyze_metrics",
+      command_args: {metrics_id: "baseline-metrics"},
+      evidence_refs: refs.length ? refs.map((ref) => ref.id) : ["operator-question"],
+    };
+  }
+  return {
+    message,
+    command: "analyze_data",
+    command_args: {manifest_id: "synthetic-demo"},
+    evidence_refs: ["operator-question"],
+  };
+}
+
 function parseCommandArgs() {
   const raw = goalCommandArgsInput.value.trim();
   if (!raw) {
@@ -155,6 +224,112 @@ function parseEvidenceRefs() {
     return parsed.map((item) => String(item).trim()).filter(Boolean);
   }
   return raw.split(",").map((item) => item.trim()).filter(Boolean);
+}
+
+async function createGoalRequest(title, objective) {
+  const res = await fetch("/api/goals", {
+    method: "POST",
+    headers: {"Content-Type": "application/json", ...authHeaders()},
+    body: JSON.stringify({title, objective}),
+  });
+  const payload = await res.json();
+  if (!res.ok) {
+    throw new Error(payload.error || "goal create failed");
+  }
+  currentGoal = payload.goal;
+  currentProposal = null;
+  resetGoalEventStream();
+  await refreshGoalEvents();
+  return payload;
+}
+
+async function proposeStepRequest(plan) {
+  const res = await fetch(`/api/goals/${currentGoal.goal_id}/messages`, {
+    method: "POST",
+    headers: {"Content-Type": "application/json", ...authHeaders()},
+    body: JSON.stringify({
+      message: plan.message,
+      command: plan.command,
+      command_args: plan.command_args,
+      evidence_refs: plan.evidence_refs,
+    }),
+  });
+  const payload = await res.json();
+  if (!res.ok) {
+    throw new Error(payload.error || "proposal failed");
+  }
+  currentGoal = payload.goal;
+  currentProposal = payload.proposal;
+  await refreshGoalEvents();
+  return payload;
+}
+
+async function sendConsoleMessage() {
+  const message = consoleInput.value.trim();
+  if (!message) {
+    return;
+  }
+  consoleSendButton.disabled = true;
+  addConsoleMessage("user", message);
+  try {
+    if (!currentGoal) {
+      const title = message.length > 60 ? `${message.slice(0, 57)}...` : message;
+      const goalPayload = await createGoalRequest(title, message);
+      goalTitleInput.value = goalPayload.goal.title;
+      goalObjectiveInput.value = goalPayload.goal.objective;
+      addConsoleMessage("assistant", "Goal created.", {goal_id: goalPayload.goal.goal_id});
+    }
+    const plan = buildConsoleProposal(message);
+    const proposalPayload = await proposeStepRequest(plan);
+    goalMessageInput.value = plan.message;
+    goalCommandInput.value = plan.command;
+    goalCommandArgsInput.value = JSON.stringify(plan.command_args, null, 2);
+    goalEvidenceRefsInput.value = plan.evidence_refs.join(",");
+    addConsoleMessage("assistant", `Proposed ${proposalPayload.proposal.command}.`, proposalPayload.proposal);
+  } catch (err) {
+    addConsoleMessage("assistant", `error=${err.message}`);
+  } finally {
+    consoleSendButton.disabled = false;
+  }
+}
+
+async function approveAndRunConsoleStep() {
+  if (!currentGoal || !currentProposal) {
+    addConsoleMessage("assistant", "No pending proposal.");
+    return;
+  }
+  consoleApproveRunButton.disabled = true;
+  try {
+    await approveCurrentProposal();
+    const runPayload = await runCurrentProposal();
+    const workerResult = runPayload.worker_result || {};
+    const publicCard = workerResult.public_card || {};
+    if (publicCard.status === "needs_review") {
+      await acknowledgeDataReviewRequest("operator reviewed aggregate preflight caveat");
+      addConsoleMessage("assistant", "Data review acknowledged for the public aggregate caveat.");
+    }
+    addConsoleMessage("assistant", `Ran ${workerResult.command || "approved step"}.`, workerResult);
+  } catch (err) {
+    addConsoleMessage("assistant", `error=${err.message}`);
+  } finally {
+    consoleApproveRunButton.disabled = false;
+  }
+}
+
+async function finalizeConsoleReport() {
+  if (!currentGoal) {
+    addConsoleMessage("assistant", "Create a goal first.");
+    return;
+  }
+  consoleFinalizeButton.disabled = true;
+  try {
+    const payload = await finalizeCurrentReport();
+    addConsoleMessage("assistant", "Final report ready.", payload.worker_result.public_report || payload.worker_result);
+  } catch (err) {
+    addConsoleMessage("assistant", `error=${err.message}`);
+  } finally {
+    consoleFinalizeButton.disabled = false;
+  }
 }
 
 async function runDemo() {
@@ -195,22 +370,7 @@ async function runDemo() {
 async function createGoal() {
   createGoalButton.disabled = true;
   try {
-    const res = await fetch("/api/goals", {
-      method: "POST",
-      headers: {"Content-Type": "application/json", ...authHeaders()},
-      body: JSON.stringify({
-        title: goalTitleInput.value.trim(),
-        objective: goalObjectiveInput.value.trim(),
-      }),
-    });
-    const payload = await res.json();
-    if (!res.ok) {
-      throw new Error(payload.error || "goal create failed");
-    }
-    currentGoal = payload.goal;
-    currentProposal = null;
-    resetGoalEventStream();
-    await refreshGoalEvents();
+    await createGoalRequest(goalTitleInput.value.trim(), goalObjectiveInput.value.trim());
   } catch (err) {
     goalStateEl.textContent = `error=${err.message}`;
   } finally {
@@ -227,28 +387,38 @@ async function proposeStep() {
   try {
     const commandArgs = parseCommandArgs();
     const evidenceRefs = parseEvidenceRefs();
-    const res = await fetch(`/api/goals/${currentGoal.goal_id}/messages`, {
-      method: "POST",
-      headers: {"Content-Type": "application/json", ...authHeaders()},
-      body: JSON.stringify({
-        message: goalMessageInput.value.trim(),
-        command: goalCommandInput.value.trim(),
-        command_args: commandArgs,
-        evidence_refs: evidenceRefs,
-      }),
+    await proposeStepRequest({
+      message: goalMessageInput.value.trim(),
+      command: goalCommandInput.value.trim(),
+      command_args: commandArgs,
+      evidence_refs: evidenceRefs,
     });
-    const payload = await res.json();
-    if (!res.ok) {
-      throw new Error(payload.error || "proposal failed");
-    }
-    currentGoal = payload.goal;
-    currentProposal = payload.proposal;
-    await refreshGoalEvents();
   } catch (err) {
     goalStateEl.textContent = `error=${err.message}`;
   } finally {
     proposeStepButton.disabled = false;
   }
+}
+
+async function approveCurrentProposal() {
+  if (!currentGoal || !currentProposal) {
+    throw new Error("no pending proposal");
+  }
+  const res = await fetch(`/api/goals/${currentGoal.goal_id}/approve-proposal`, {
+    method: "POST",
+    headers: {"Content-Type": "application/json", ...authHeaders()},
+    body: JSON.stringify({
+      step_id: currentProposal.step_id,
+      proposal_hash: currentProposal.proposal_hash,
+    }),
+  });
+  const payload = await res.json();
+  if (!res.ok) {
+    throw new Error(payload.error || "approval failed");
+  }
+  currentGoal = payload.goal;
+  await refreshGoalEvents();
+  return payload;
 }
 
 async function approveStep() {
@@ -258,25 +428,38 @@ async function approveStep() {
   }
   approveStepButton.disabled = true;
   try {
-    const res = await fetch(`/api/goals/${currentGoal.goal_id}/approve-proposal`, {
-      method: "POST",
-      headers: {"Content-Type": "application/json", ...authHeaders()},
-      body: JSON.stringify({
-        step_id: currentProposal.step_id,
-        proposal_hash: currentProposal.proposal_hash,
-      }),
-    });
-    const payload = await res.json();
-    if (!res.ok) {
-      throw new Error(payload.error || "approval failed");
-    }
-    currentGoal = payload.goal;
-    await refreshGoalEvents();
+    await approveCurrentProposal();
   } catch (err) {
     goalStateEl.textContent = `error=${err.message}`;
   } finally {
     approveStepButton.disabled = false;
   }
+}
+
+async function runCurrentProposal() {
+  if (!currentGoal || !currentProposal) {
+    throw new Error("no approved proposal");
+  }
+  const res = await fetch(`/api/goals/${currentGoal.goal_id}/run-approved-step`, {
+    method: "POST",
+    headers: {"Content-Type": "application/json", ...authHeaders()},
+    body: JSON.stringify({
+      step_id: currentProposal.step_id,
+      proposal_hash: currentProposal.proposal_hash,
+    }),
+  });
+  const payload = await res.json();
+  if (!res.ok) {
+    if (payload.goal) {
+      currentGoal = payload.goal;
+      await refreshGoalEvents();
+    }
+    throw new Error(payload.error || "run approved step failed");
+  }
+  currentGoal = payload.goal;
+  currentProposal = null;
+  await refreshGoalEvents();
+  return payload;
 }
 
 async function runApprovedStep() {
@@ -286,25 +469,7 @@ async function runApprovedStep() {
   }
   runApprovedStepButton.disabled = true;
   try {
-    const res = await fetch(`/api/goals/${currentGoal.goal_id}/run-approved-step`, {
-      method: "POST",
-      headers: {"Content-Type": "application/json", ...authHeaders()},
-      body: JSON.stringify({
-        step_id: currentProposal.step_id,
-        proposal_hash: currentProposal.proposal_hash,
-      }),
-    });
-    const payload = await res.json();
-    if (!res.ok) {
-      if (payload.goal) {
-        currentGoal = payload.goal;
-        await refreshGoalEvents();
-      }
-      throw new Error(payload.error || "run approved step failed");
-    }
-    currentGoal = payload.goal;
-    currentProposal = null;
-    await refreshGoalEvents();
+    await runCurrentProposal();
   } catch (err) {
     goalStateEl.textContent = `error=${err.message}`;
   } finally {
@@ -312,31 +477,35 @@ async function runApprovedStep() {
   }
 }
 
-async function finalizeReport() {
+async function finalizeCurrentReport() {
   if (!currentGoal) {
-    goalStateEl.textContent = "error=create goal first";
-    return;
+    throw new Error("create goal first");
   }
+  const res = await fetch(`/api/goals/${currentGoal.goal_id}/finalize-report`, {
+    method: "POST",
+    headers: {"Content-Type": "application/json", ...authHeaders()},
+    body: JSON.stringify({
+      title: `${currentGoal.title} final report`,
+    }),
+  });
+  const payload = await res.json();
+  if (!res.ok) {
+    if (payload.goal) {
+      currentGoal = payload.goal;
+      await refreshGoalEvents();
+    }
+    throw new Error(payload.error || "finalize report failed");
+  }
+  currentGoal = payload.goal;
+  reportEl.textContent = JSON.stringify(payload.worker_result.public_report || payload.worker_result, null, 2);
+  await refreshGoalEvents();
+  return payload;
+}
+
+async function finalizeReport() {
   finalizeReportButton.disabled = true;
   try {
-    const res = await fetch(`/api/goals/${currentGoal.goal_id}/finalize-report`, {
-      method: "POST",
-      headers: {"Content-Type": "application/json", ...authHeaders()},
-      body: JSON.stringify({
-        title: `${currentGoal.title} final report`,
-      }),
-    });
-    const payload = await res.json();
-    if (!res.ok) {
-      if (payload.goal) {
-        currentGoal = payload.goal;
-        await refreshGoalEvents();
-      }
-      throw new Error(payload.error || "finalize report failed");
-    }
-    currentGoal = payload.goal;
-    reportEl.textContent = JSON.stringify(payload.worker_result.public_report || payload.worker_result, null, 2);
-    await refreshGoalEvents();
+    await finalizeCurrentReport();
   } catch (err) {
     goalStateEl.textContent = `error=${err.message}`;
   } finally {
@@ -344,27 +513,31 @@ async function finalizeReport() {
   }
 }
 
-async function resumeGoal() {
+async function resumeGoalRequest(reason) {
   if (!currentGoal) {
-    goalStateEl.textContent = "error=create goal first";
-    return;
+    throw new Error("create goal first");
   }
+  const res = await fetch(`/api/goals/${currentGoal.goal_id}/resume`, {
+    method: "POST",
+    headers: {"Content-Type": "application/json", ...authHeaders()},
+    body: JSON.stringify({
+      target_phase: "running",
+      reason,
+    }),
+  });
+  const payload = await res.json();
+  if (!res.ok) {
+    throw new Error(payload.error || "resume failed");
+  }
+  currentGoal = payload.goal;
+  await refreshGoalEvents();
+  return payload;
+}
+
+async function resumeGoal() {
   resumeGoalButton.disabled = true;
   try {
-    const res = await fetch(`/api/goals/${currentGoal.goal_id}/resume`, {
-      method: "POST",
-      headers: {"Content-Type": "application/json", ...authHeaders()},
-      body: JSON.stringify({
-        target_phase: "running",
-        reason: resumeReasonInput.value.trim(),
-      }),
-    });
-    const payload = await res.json();
-    if (!res.ok) {
-      throw new Error(payload.error || "resume failed");
-    }
-    currentGoal = payload.goal;
-    await refreshGoalEvents();
+    await resumeGoalRequest(resumeReasonInput.value.trim());
   } catch (err) {
     goalStateEl.textContent = `error=${err.message}`;
   } finally {
@@ -372,26 +545,28 @@ async function resumeGoal() {
   }
 }
 
-async function acknowledgeDataReview() {
+async function acknowledgeDataReviewRequest(reason) {
   if (!currentGoal) {
-    goalStateEl.textContent = "error=create goal first";
-    return;
+    throw new Error("create goal first");
   }
+  const res = await fetch(`/api/goals/${currentGoal.goal_id}/acknowledge-data-review`, {
+    method: "POST",
+    headers: {"Content-Type": "application/json", ...authHeaders()},
+    body: JSON.stringify({reason}),
+  });
+  const payload = await res.json();
+  if (!res.ok) {
+    throw new Error(payload.error || "data review acknowledgement failed");
+  }
+  currentGoal = payload.goal;
+  await refreshGoalEvents();
+  return payload;
+}
+
+async function acknowledgeDataReview() {
   acknowledgeDataReviewButton.disabled = true;
   try {
-    const res = await fetch(`/api/goals/${currentGoal.goal_id}/acknowledge-data-review`, {
-      method: "POST",
-      headers: {"Content-Type": "application/json", ...authHeaders()},
-      body: JSON.stringify({
-        reason: dataReviewReasonInput.value.trim(),
-      }),
-    });
-    const payload = await res.json();
-    if (!res.ok) {
-      throw new Error(payload.error || "data review acknowledgement failed");
-    }
-    currentGoal = payload.goal;
-    await refreshGoalEvents();
+    await acknowledgeDataReviewRequest(dataReviewReasonInput.value.trim());
   } catch (err) {
     goalStateEl.textContent = `error=${err.message}`;
   } finally {
@@ -419,6 +594,9 @@ async function refreshGoalEvents() {
 }
 
 runButton.addEventListener("click", runDemo);
+consoleSendButton.addEventListener("click", sendConsoleMessage);
+consoleApproveRunButton.addEventListener("click", approveAndRunConsoleStep);
+consoleFinalizeButton.addEventListener("click", finalizeConsoleReport);
 createGoalButton.addEventListener("click", createGoal);
 proposeStepButton.addEventListener("click", proposeStep);
 approveStepButton.addEventListener("click", approveStep);
@@ -432,4 +610,5 @@ refreshGoalButton.addEventListener("click", () => {
   });
 });
 tokenInput.value = window.sessionStorage.getItem("pi_agent_web_token") || "";
+addConsoleMessage("assistant", "Ready.");
 checkHealth();

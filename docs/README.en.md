@@ -94,13 +94,12 @@ together:
 PYTHONPATH=src python3 scripts/run_local_user_flow.py
 ```
 
-Open the printed `web_url` and use:
+Open the printed `web_url`. The `Research Console` appears first. Type a
+request, then use:
 
 ```text
-Create Goal
--> Propose Step
--> Approve
--> Run Approved Step
+Send
+-> Approve & Run
 -> Finalize Report
 ```
 

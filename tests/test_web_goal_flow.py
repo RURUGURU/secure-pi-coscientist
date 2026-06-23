@@ -196,12 +196,19 @@ class WebGoalFlowTests(unittest.TestCase):
         html = (static_dir / "index.html").read_text(encoding="utf-8")
         js = (static_dir / "app.js").read_text(encoding="utf-8")
 
-        self.assertLess(html.index('class="goal-panel"'), html.index('class="control-panel trace-panel"'))
+        self.assertLess(html.index('class="console-panel"'), html.index("Advanced Goal Controls"))
+        self.assertIn('id="consoleInput"', html)
+        self.assertIn('id="consoleSendButton"', html)
+        self.assertIn('id="consoleApproveRunButton"', html)
+        self.assertIn('id="consoleFinalizeButton"', html)
         self.assertIn('id="runApprovedStepButton"', html)
         self.assertIn('id="finalizeReportButton"', html)
         self.assertIn('id="resumeGoalButton"', html)
         self.assertIn('id="resumeReasonInput"', html)
         self.assertIn('id="acknowledgeDataReviewButton"', html)
+        self.assertIn("sendConsoleMessage", js)
+        self.assertIn("approveAndRunConsoleStep", js)
+        self.assertIn("finalizeConsoleReport", js)
         self.assertIn("runApprovedStep", js)
         self.assertIn("finalizeReport", js)
         self.assertIn("resumeGoal", js)
@@ -221,9 +228,12 @@ class WebGoalFlowTests(unittest.TestCase):
         self.assertIn('value="operator-question"', html)
         self.assertIn("parseCommandArgs", js)
         self.assertIn("parseEvidenceRefs", js)
+        self.assertIn("buildConsoleProposal", js)
+        self.assertIn('command: "analyze_data"', js)
+        self.assertIn('command: "propose_hypothesis"', js)
         self.assertIn("command_args: commandArgs", js)
         self.assertIn("evidence_refs: evidenceRefs", js)
-        self.assertNotIn('command_args: {manifest_id: "synthetic-demo"}', js)
+        self.assertIn('command_args: {manifest_id: "synthetic-demo"}', js)
         self.assertNotIn('evidence_refs: ["data-inventory"]', js)
 
     def test_goal_ui_uses_session_storage_for_web_token(self) -> None:
@@ -246,6 +256,7 @@ class WebGoalFlowTests(unittest.TestCase):
         self.assertIn("events?cursor=${goalEventCursor}", js)
         self.assertIn("event.payload || event.public_payload || {}", js)
         self.assertIn("renderTimeline(goalEvents)", js)
+        self.assertIn("refsById.set", js)
         self.assertNotIn("events?cursor=0", js)
 
     def test_goal_message_creates_step_proposal_and_human_approval_event(self) -> None:

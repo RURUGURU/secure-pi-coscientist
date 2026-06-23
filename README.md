@@ -174,32 +174,32 @@ local_user_flow=started
 web_url=http://127.0.0.1:8765
 worker_url=http://127.0.0.1:<auto-port>
 dataset=synthetic-demo
-next_steps=Create Goal -> Propose Step -> Approve -> Run Approved Step -> Finalize Report
+next_steps=Send -> Approve & Run -> Finalize Report
 ```
 
-브라우저에서 `web_url`을 열고 다음 순서로 누릅니다.
+브라우저에서 `web_url`을 열면 `Research Console`이 먼저 보입니다. 콘솔 입력창에
+질문을 넣고 아래 순서로 진행합니다.
 
 ```text
-Create Goal
--> Propose Step
--> Approve
--> Run Approved Step
+Send
+-> Approve & Run
 -> Finalize Report
 ```
 
 이 한 명령은 한 컴퓨터 안에서 두 역할을 동시에 실행합니다.
 
 ```text
-Web UI / PI role
+Research Console / PI role
 -> loopback secure worker
 -> synthetic manifest 분석
 -> public DataAnalysisCard 반환
 -> public report 생성
 ```
 
-따라서 처음부터 두 장비를 연결하지 않아도 사용자는 goal/approval/report 흐름을
-브라우저에서 확인할 수 있습니다. 실제 private registry와 local LLM을 붙일 때도
-같은 Web UI와 approval 흐름을 사용합니다.
+`Send`는 goal 생성과 첫 step proposal을 자동으로 처리합니다. `Approve & Run`은
+제안된 step을 승인한 뒤 worker를 실행합니다. `Finalize Report`는 공개 가능한
+card를 바탕으로 report를 만듭니다. 세부 goal 필드와 trace demo는 화면 아래의
+advanced 영역에 접혀 있습니다.
 
 스크립트가 실제로 끝까지 도는지 CLI로 확인하려면 self-check 모드를 사용합니다.
 

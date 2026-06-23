@@ -13,11 +13,49 @@
         <h1>PI Agent Co-Scientist</h1>
         <p>Local secure multi-agent R&amp;D workflow</p>
       </div>
-      <div class="status-pill" id="health">checking</div>
+      <div class="topbar-actions">
+        <label class="token-field">
+          API Token
+          <input id="tokenInput" type="password" autocomplete="off" placeholder="optional">
+        </label>
+        <div class="status-pill" id="health">checking</div>
+      </div>
     </header>
 
-    <section class="goal-panel">
-      <h2>Goal Session</h2>
+    <section class="console-panel">
+      <h2>Research Console</h2>
+      <div id="consoleTranscript" class="console-transcript" aria-live="polite"></div>
+      <div class="console-composer">
+        <textarea id="consoleInput" rows="3">안저영상 synthetic manifest를 점검하고 공개 가능한 리포트까지 만들어줘.</textarea>
+        <button id="consoleSendButton" type="button">Send</button>
+        <button id="consoleApproveRunButton" type="button">Approve &amp; Run</button>
+        <button id="consoleFinalizeButton" type="button">Finalize Report</button>
+      </div>
+    </section>
+
+    <section class="summary-grid">
+      <article>
+        <h2>Final Report</h2>
+        <pre id="report">Finalize a goal to see the report.</pre>
+      </article>
+      <article>
+        <h2>Artifacts</h2>
+        <div id="artifacts" class="artifact-list">No artifacts yet.</div>
+      </article>
+    </section>
+
+    <section>
+      <h2>Agent Timeline</h2>
+      <ol id="timeline" class="timeline"></ol>
+    </section>
+
+    <section>
+      <h2>PI Agent Capability Status</h2>
+      <div id="capabilities" class="capability-grid">No capability status yet.</div>
+    </section>
+
+    <details class="advanced-panel">
+      <summary>Advanced Goal Controls</summary>
       <div class="goal-controls">
         <label>
           Title
@@ -69,44 +107,21 @@
       <div class="goal-state">
         <pre id="goalState">No goal session.</pre>
       </div>
-    </section>
+    </details>
 
-    <section class="control-panel trace-panel">
-      <h2>Trace Demo</h2>
-      <label>
-        Case
-        <select id="caseSelect">
-          <option value="safe_demo">safe_demo</option>
-          <option value="phi_leak">phi_leak</option>
-        </select>
-      </label>
-      <label>
-        API Token
-        <input id="tokenInput" type="password" autocomplete="off" placeholder="optional">
-      </label>
-      <button id="runButton" type="button">Run Trace Demo</button>
-    </section>
-
-    <section class="summary-grid">
-      <article>
-        <h2>Final Report</h2>
-        <pre id="report">Finalize a goal to see the report.</pre>
-      </article>
-      <article>
-        <h2>Artifacts</h2>
-        <div id="artifacts" class="artifact-list">No artifacts yet.</div>
-      </article>
-    </section>
-
-    <section>
-      <h2>PI Agent Capability Status</h2>
-      <div id="capabilities" class="capability-grid">No capability status yet.</div>
-    </section>
-
-    <section>
-      <h2>Agent Timeline</h2>
-      <ol id="timeline" class="timeline"></ol>
-    </section>
+    <details class="advanced-panel trace-panel">
+      <summary>Trace Demo</summary>
+      <div class="trace-controls">
+        <label>
+          Case
+          <select id="caseSelect">
+            <option value="safe_demo">safe_demo</option>
+            <option value="phi_leak">phi_leak</option>
+          </select>
+        </label>
+        <button id="runButton" type="button">Run Trace Demo</button>
+      </div>
+    </details>
   </main>
   <script src="/static/app.js"></script>
 </body>

@@ -24,13 +24,12 @@ local user flow입니다.
 PYTHONPATH=src python3 scripts/run_local_user_flow.py
 ```
 
-브라우저에서 출력된 `web_url`을 열고 아래 순서로 진행합니다.
+브라우저에서 출력된 `web_url`을 열면 `Research Console`이 먼저 보입니다.
+콘솔 입력창에 질문을 넣고 아래 순서로 진행합니다.
 
 ```text
-Create Goal
--> Propose Step
--> Approve
--> Run Approved Step
+Send
+-> Approve & Run
 -> Finalize Report
 ```
 

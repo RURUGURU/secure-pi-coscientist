@@ -74,6 +74,8 @@ p {
 
 .control-panel,
 .goal-panel,
+.console-panel,
+.advanced-panel,
 .summary-grid article,
 section:not(.summary-grid) {
   background: var(--panel);
@@ -90,13 +92,94 @@ section:not(.summary-grid) {
   margin-bottom: 18px;
 }
 
+.topbar-actions {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.token-field {
+  width: 210px;
+  min-width: 0;
+}
+
 .trace-panel h2 {
   flex: 1 0 100%;
   margin-bottom: 0;
 }
 
+.console-panel,
+.advanced-panel,
 .goal-panel {
   margin-bottom: 18px;
+}
+
+.console-transcript {
+  display: grid;
+  gap: 12px;
+  max-height: 420px;
+  overflow: auto;
+  padding: 14px;
+  background: #f6f8fa;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.console-message {
+  max-width: min(760px, 100%);
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.console-message.user {
+  justify-self: end;
+  background: #eef6ff;
+  border-color: #b6d7f2;
+}
+
+.console-message strong {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  color: var(--accent-strong);
+}
+
+.console-message p {
+  margin-bottom: 0;
+  color: var(--text);
+}
+
+.console-message pre {
+  margin-top: 10px;
+  max-height: 240px;
+  overflow: auto;
+}
+
+.console-composer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  gap: 12px;
+  align-items: end;
+  margin-top: 14px;
+}
+
+.console-composer textarea {
+  min-height: 84px;
+}
+
+.advanced-panel summary {
+  cursor: pointer;
+  font-weight: 800;
+}
+
+.trace-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: end;
+  margin-top: 14px;
 }
 
 .goal-controls {
@@ -276,6 +359,10 @@ pre {
     margin-top: 12px;
   }
 
+  .topbar-actions {
+    margin-top: 12px;
+  }
+
   .summary-grid article {
     margin-bottom: 18px;
   }
@@ -286,6 +373,10 @@ pre {
 
   .goal-controls {
     display: grid;
+  }
+
+  .console-composer {
+    grid-template-columns: 1fr;
   }
 
   label {
