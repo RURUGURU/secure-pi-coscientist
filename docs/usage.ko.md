@@ -13,17 +13,21 @@ PYTHONPATH=src python3 scripts/run_local_user_flow.py
 ```
 
 브라우저에서 터미널에 출력된 `web_url`을 열면 `Research Console`이 먼저
-보입니다. 콘솔 입력창에 질문을 넣고 아래 순서로 진행합니다.
+보입니다. 콘솔 입력창에 질문을 넣고, `Agent Conversation`과 `Approval Queue`를
+보면서 아래 순서로 진행합니다.
 
 ```text
 Send
--> Approve & Run
+-> Check Approval Queue
+-> Approve Step & Run
 -> Finalize Report
 ```
 
 이 흐름에서 확인하는 것은 다음입니다.
 
 - `Send`가 goal 생성과 첫 step proposal을 처리한다.
+- `Agent Conversation`에서 PI, Human Gate, secure worker, local LLM, reporter의 public event 흐름을 확인한다.
+- `Approval Queue`에서 실행 전 step 승인과 특별 review 승인을 확인한다.
 - PI role이 `analyze_data {"manifest_id":"synthetic-demo"}` step을 제안한다.
 - 사용자가 승인해야만 worker가 실행된다.
 - worker는 synthetic manifest를 로컬에서 읽고 public `DataAnalysisCard`만 반환한다.

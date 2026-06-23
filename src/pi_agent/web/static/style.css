@@ -77,7 +77,8 @@ p {
 .console-panel,
 .advanced-panel,
 .summary-grid article,
-section:not(.summary-grid) {
+.flow-grid article,
+section:not(.summary-grid):not(.flow-grid) {
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -112,6 +113,98 @@ section:not(.summary-grid) {
 .advanced-panel,
 .goal-panel {
   margin-bottom: 18px;
+}
+
+.flow-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(280px, .85fr);
+  gap: 18px;
+  margin-bottom: 18px;
+}
+
+.agent-conversation,
+.approval-queue {
+  display: grid;
+  gap: 12px;
+  max-height: 460px;
+  overflow: auto;
+}
+
+.empty-state {
+  padding: 12px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  color: var(--muted);
+  background: #f6f8fa;
+}
+
+.agent-turn,
+.approval-item {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.agent-turn.ok,
+.approval-item.ok {
+  border-left-color: var(--ok);
+}
+
+.agent-turn.pending,
+.approval-item.pending {
+  border-left-color: #b7791f;
+  background: #fffaf0;
+}
+
+.agent-turn.blocked,
+.approval-item.blocked {
+  border-left-color: var(--error);
+  background: #fff5f5;
+}
+
+.agent-turn-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: baseline;
+}
+
+.agent-turn-meta strong,
+.approval-item strong {
+  color: var(--accent-strong);
+}
+
+.agent-turn-meta span {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.agent-turn p,
+.approval-item p {
+  margin-bottom: 0;
+  color: var(--text);
+}
+
+.agent-turn details summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.agent-turn pre,
+.approval-item pre {
+  max-height: 180px;
+  overflow: auto;
+}
+
+.approval-item button {
+  justify-self: start;
 }
 
 .console-transcript {
@@ -350,8 +443,13 @@ pre {
 
 @media (max-width: 760px) {
   .topbar,
+  .flow-grid,
   .summary-grid {
     display: block;
+  }
+
+  .flow-grid article {
+    margin-bottom: 18px;
   }
 
   .status-pill {

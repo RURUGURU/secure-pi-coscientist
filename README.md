@@ -174,15 +174,17 @@ local_user_flow=started
 web_url=http://127.0.0.1:8765
 worker_url=http://127.0.0.1:<auto-port>
 dataset=synthetic-demo
-next_steps=Send -> Approve & Run -> Finalize Report
+next_steps=Send -> Check Approval Queue -> Approve Step & Run -> Finalize Report
 ```
 
 브라우저에서 `web_url`을 열면 `Research Console`이 먼저 보입니다. 콘솔 입력창에
-질문을 넣고 아래 순서로 진행합니다.
+질문을 넣고, 바로 아래의 `Agent Conversation`과 `Approval Queue`를 보면서
+아래 순서로 진행합니다.
 
 ```text
 Send
--> Approve & Run
+-> Check Approval Queue
+-> Approve Step & Run
 -> Finalize Report
 ```
 
@@ -196,10 +198,12 @@ Research Console / PI role
 -> public report 생성
 ```
 
-`Send`는 goal 생성과 첫 step proposal을 자동으로 처리합니다. `Approve & Run`은
-제안된 step을 승인한 뒤 worker를 실행합니다. `Finalize Report`는 공개 가능한
-card를 바탕으로 report를 만듭니다. 세부 goal 필드와 trace demo는 화면 아래의
-advanced 영역에 접혀 있습니다.
+`Send`는 goal 생성과 첫 step proposal을 자동으로 처리합니다. `Agent Conversation`은
+PI, Human Gate, secure worker, local LLM, reporter의 public event 흐름을
+대화처럼 보여줍니다. `Approval Queue`에는 실행 전 승인이나 `needs_review`
+같은 특별 review가 올라옵니다. 일반 step은 `Approve Step & Run`으로 승인 후
+실행하고, 특별 review가 있으면 큐에서 승인한 뒤 `Finalize Report`를 누릅니다.
+세부 goal 필드와 trace demo는 화면 아래의 advanced 영역에 접혀 있습니다.
 
 스크립트가 실제로 끝까지 도는지 CLI로 확인하려면 self-check 모드를 사용합니다.
 

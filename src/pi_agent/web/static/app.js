@@ -28,6 +28,8 @@ const consoleInput = document.getElementById("consoleInput");
 const consoleSendButton = document.getElementById("consoleSendButton");
 const consoleApproveRunButton = document.getElementById("consoleApproveRunButton");
 const consoleFinalizeButton = document.getElementById("consoleFinalizeButton");
+const agentConversationEl = document.getElementById("agentConversation");
+const approvalQueueEl = document.getElementById("approvalQueue");
 let currentGoal = null;
 let currentProposal = null;
 let goalEvents = [];
@@ -91,10 +93,286 @@ function renderGoal(payload, events) {
   goalStateEl.textContent = JSON.stringify(state, null, 2);
 }
 
+function eventPayload(event) {
+  return event?.public_payload || event?.payload || {};
+}
+
+function compactJson(value) {
+  return JSON.stringify(value || {}, null, 2);
+}
+
+function describeGoalEvent(event) {
+  const payload = eventPayload(event);
+  const card = payload.public_card || {};
+  const report = payload.public_report || {};
+  const publicEvent = payload.public_event || {};
+  const eventType = String(event.event_type || "event");
+  const command = String(payload.command || card.analysis_type || publicEvent.event_type || "");
+  const stepId = payload.step_id ? String(payload.step_id) : "";
+  const status = String(card.status || report.status || payload.worker_status || "");
+
+  if (eventType === "goal_created") {
+    return {
+      actor: "PI",
+      title: "Goal created",
+      text: String(payload.objective || payload.title || "Goal session started."),
+      tone: "neutral",
+    };
+  }
+  if (eventType === "step_proposed") {
+    return {
+      actor: "PI",
+      title: `Proposed ${String(payload.command || "step")}`,
+      text: String(payload.summary || "A step is ready for human approval."),
+      tone: "pending",
+      details: {
+        step_id: stepId,
+        command_args: payload.command_args,
+        evidence_refs: payload.evidence_refs,
+      },
+    };
+  }
+  if (eventType === "human_approval_required") {
+    return {
+      actor: "Human Gate",
+      title: "Approval required",
+      text: "Review the proposed step before the worker can run it.",
+      tone: "pending",
+      details: {step_id: stepId, proposal_hash: payload.proposal_hash},
+    };
+  }
+  if (eventType === "proposal_approved") {
+    return {
+      actor: "Human",
+      title: "Step approved",
+      text: "The proposed step was approved for execution.",
+      tone: "ok",
+      details: {step_id: stepId},
+    };
+  }
+  if (eventType === "step_started") {
+    return {
+      actor: "Secure Worker",
+      title: "Step started",
+      text: "The approved capability is running inside the worker boundary.",
+      tone: "neutral",
+      details: {step_id: stepId},
+    };
+  }
+  if (eventType === "step_result_card") {
+    return {
+      actor: "Secure Worker",
+      title: `${command || "Step"} returned ${status || "result"}`,
+      text: String(card.summary || "A public result card was released."),
+      tone: status === "ok" ? "ok" : status === "needs_review" ? "pending" : "blocked",
+      details: card,
+    };
+  }
+  if (eventType === "data_preflight_review_acknowledged") {
+    return {
+      actor: "Human",
+      title: "Data review acknowledged",
+      text: String(payload.reason || "The public aggregate caveat was reviewed."),
+      tone: "ok",
+      details: {preflight_event_id: payload.preflight_event_id},
+    };
+  }
+  if (eventType === "llm_unavailable") {
+    return {
+      actor: "Local LLM",
+      title: "LLM waiting",
+      text: "The approved LLM step is waiting for llama.cpp availability.",
+      tone: "pending",
+      details: payload,
+    };
+  }
+  if (eventType === "llm_public_event") {
+    return {
+      actor: "Local LLM",
+      title: "Public LLM event",
+      text: String(publicEvent.summary || publicEvent.title || "A public-safe LLM event was released."),
+      tone: "ok",
+      details: publicEvent,
+    };
+  }
+  if (eventType === "final_report_ready") {
+    return {
+      actor: "Reporter",
+      title: "Final report ready",
+      text: String(report.summary || "The final public report was released."),
+      tone: "ok",
+      details: report,
+    };
+  }
+  if (eventType.includes("blocked") || eventType.includes("failed") || eventType.includes("unavailable")) {
+    return {
+      actor: "PI Guard",
+      title: `Blocked: ${eventType}`,
+      text: String(payload.reason || "The goal needs operator review before continuing."),
+      tone: "blocked",
+      details: payload,
+    };
+  }
+  return {
+    actor: "System",
+    title: eventType,
+    text: "Public event recorded.",
+    tone: "neutral",
+    details: payload,
+  };
+}
+
+function renderAgentConversation(events) {
+  const rows = (events || []).map(describeGoalEvent);
+  if (rows.length === 0) {
+    agentConversationEl.innerHTML = '<div class="empty-state">Send a request to see PI, worker, Sentinel, and reporter events.</div>';
+    return;
+  }
+  agentConversationEl.innerHTML = "";
+  for (const row of rows) {
+    const item = document.createElement("div");
+    item.className = `agent-turn ${row.tone}`;
+    const meta = document.createElement("div");
+    meta.className = "agent-turn-meta";
+    const actor = document.createElement("strong");
+    actor.textContent = row.actor;
+    const title = document.createElement("span");
+    title.textContent = row.title;
+    meta.append(actor, title);
+    const text = document.createElement("p");
+    text.textContent = row.text;
+    item.append(meta, text);
+    if (row.details && Object.keys(row.details).length > 0) {
+      const details = document.createElement("details");
+      const summary = document.createElement("summary");
+      summary.textContent = "Public payload";
+      const pre = document.createElement("pre");
+      pre.textContent = compactJson(row.details);
+      details.append(summary, pre);
+      item.append(details);
+    }
+    agentConversationEl.append(item);
+  }
+  agentConversationEl.scrollTop = agentConversationEl.scrollHeight;
+}
+
+function latestUnacknowledgedReviewEvent() {
+  const acknowledgedIds = new Set();
+  for (const event of goalEvents) {
+    const payload = eventPayload(event);
+    if (event.event_type === "data_preflight_review_acknowledged" && payload.preflight_event_id) {
+      acknowledgedIds.add(String(payload.preflight_event_id));
+    }
+  }
+  for (const event of [...goalEvents].reverse()) {
+    const payload = eventPayload(event);
+    const card = payload.public_card || {};
+    if (
+      event.event_type === "step_result_card"
+      && card.status === "needs_review"
+      && card.analysis_type === "dataset_preflight"
+      && !acknowledgedIds.has(String(event.event_id || ""))
+    ) {
+      return event;
+    }
+  }
+  return null;
+}
+
+function makeApprovalItem({tone, title, text, action, actionLabel, details}) {
+  const item = document.createElement("div");
+  item.className = `approval-item ${tone || "pending"}`;
+  const heading = document.createElement("strong");
+  heading.textContent = title;
+  const body = document.createElement("p");
+  body.textContent = text;
+  item.append(heading, body);
+  if (details) {
+    const pre = document.createElement("pre");
+    pre.textContent = compactJson(details);
+    item.append(pre);
+  }
+  if (action) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.action = action;
+    button.textContent = actionLabel;
+    item.append(button);
+  }
+  return item;
+}
+
+function renderApprovalQueue() {
+  approvalQueueEl.innerHTML = "";
+  const items = [];
+  if (currentProposal && currentGoal?.phase === "waiting_approval") {
+    items.push(makeApprovalItem({
+      tone: "pending",
+      title: `Step approval: ${currentProposal.command}`,
+      text: currentProposal.summary || "Review the proposed command before worker execution.",
+      action: "approve-run",
+      actionLabel: "Approve Step & Run",
+      details: {
+        step_id: currentProposal.step_id,
+        command_args: currentProposal.command_args,
+        evidence_refs: currentProposal.evidence_refs,
+      },
+    }));
+  }
+  const reviewEvent = latestUnacknowledgedReviewEvent();
+  if (reviewEvent) {
+    const payload = eventPayload(reviewEvent);
+    const card = payload.public_card || {};
+    items.push(makeApprovalItem({
+      tone: "pending",
+      title: "Special review required",
+      text: String(card.summary || "A public aggregate caveat needs human acknowledgement before the report can close."),
+      action: "ack-review",
+      actionLabel: "Approve Review",
+      details: {
+        preflight_event_id: reviewEvent.event_id,
+        card_id: card.card_id,
+        caveats: card.caveats || [],
+      },
+    }));
+  }
+  if (currentGoal?.phase === "waiting_for_llm") {
+    items.push(makeApprovalItem({
+      tone: "pending",
+      title: "Local LLM waiting",
+      text: "Start llama.cpp, then resume or retry the approved step.",
+      details: {llm_status: currentGoal.llm_status},
+    }));
+  }
+  if (currentGoal?.phase === "blocked") {
+    items.push(makeApprovalItem({
+      tone: "blocked",
+      title: "Goal blocked",
+      text: String(currentGoal.blocked_reason || "Operator review is required before continuing."),
+      action: "resume",
+      actionLabel: "Resume Goal",
+      details: {blocked_reason: currentGoal.blocked_reason},
+    }));
+  }
+  if (items.length === 0) {
+    approvalQueueEl.innerHTML = '<div class="empty-state">No approval requests.</div>';
+    return;
+  }
+  for (const item of items) {
+    approvalQueueEl.append(item);
+  }
+}
+
+function renderDerivedViews() {
+  renderAgentConversation(goalEvents);
+  renderApprovalQueue();
+}
+
 function resetGoalEventStream() {
   goalEvents = [];
   goalEventCursor = 0;
   seenGoalEventIds = new Set();
+  renderDerivedViews();
 }
 
 function appendGoalEvents(events) {
@@ -305,10 +583,10 @@ async function approveAndRunConsoleStep() {
     const workerResult = runPayload.worker_result || {};
     const publicCard = workerResult.public_card || {};
     if (publicCard.status === "needs_review") {
-      await acknowledgeDataReviewRequest("operator reviewed aggregate preflight caveat");
-      addConsoleMessage("assistant", "Data review acknowledged for the public aggregate caveat.");
+      addConsoleMessage("assistant", "Worker returned a public aggregate caveat. Review the Approval Queue before finalizing.", workerResult);
+    } else {
+      addConsoleMessage("assistant", `Ran ${workerResult.command || "approved step"}.`, workerResult);
     }
-    addConsoleMessage("assistant", `Ran ${workerResult.command || "approved step"}.`, workerResult);
   } catch (err) {
     addConsoleMessage("assistant", `error=${err.message}`);
   } finally {
@@ -574,11 +852,35 @@ async function acknowledgeDataReview() {
   }
 }
 
+async function acknowledgeLatestReviewFromQueue() {
+  const reviewEvent = latestUnacknowledgedReviewEvent();
+  if (!reviewEvent) {
+    addConsoleMessage("assistant", "No pending public aggregate review.");
+    return;
+  }
+  try {
+    const payload = await acknowledgeDataReviewRequest("operator approved public aggregate review in UI");
+    addConsoleMessage("assistant", "Special review approved.", payload.event);
+  } catch (err) {
+    addConsoleMessage("assistant", `error=${err.message}`);
+  }
+}
+
+async function resumeFromApprovalQueue() {
+  try {
+    const payload = await resumeGoalRequest(resumeReasonInput.value.trim() || "operator resumed from approval queue");
+    addConsoleMessage("assistant", "Goal resumed.", payload.goal);
+  } catch (err) {
+    addConsoleMessage("assistant", `error=${err.message}`);
+  }
+}
+
 async function refreshGoalEvents() {
   if (!currentGoal) {
     resetGoalEventStream();
     renderGoal(null, []);
     renderTimeline([]);
+    renderDerivedViews();
     return;
   }
   const res = await fetch(`/api/goals/${currentGoal.goal_id}/events?cursor=${goalEventCursor}`, {
@@ -591,12 +893,25 @@ async function refreshGoalEvents() {
   appendGoalEvents(payload.events);
   renderGoal({goal: currentGoal, proposal: currentProposal}, goalEvents);
   renderTimeline(goalEvents);
+  renderDerivedViews();
 }
 
 runButton.addEventListener("click", runDemo);
 consoleSendButton.addEventListener("click", sendConsoleMessage);
 consoleApproveRunButton.addEventListener("click", approveAndRunConsoleStep);
 consoleFinalizeButton.addEventListener("click", finalizeConsoleReport);
+approvalQueueEl.addEventListener("click", (event) => {
+  const action = event.target?.dataset?.action;
+  if (action === "approve-run") {
+    approveAndRunConsoleStep();
+  }
+  if (action === "ack-review") {
+    acknowledgeLatestReviewFromQueue();
+  }
+  if (action === "resume") {
+    resumeFromApprovalQueue();
+  }
+});
 createGoalButton.addEventListener("click", createGoal);
 proposeStepButton.addEventListener("click", proposeStep);
 approveStepButton.addEventListener("click", approveStep);
@@ -611,4 +926,5 @@ refreshGoalButton.addEventListener("click", () => {
 });
 tokenInput.value = window.sessionStorage.getItem("pi_agent_web_token") || "";
 addConsoleMessage("assistant", "Ready.");
+renderDerivedViews();
 checkHealth();

@@ -28,9 +28,24 @@
       <div class="console-composer">
         <textarea id="consoleInput" rows="3">안저영상 synthetic manifest를 점검하고 공개 가능한 리포트까지 만들어줘.</textarea>
         <button id="consoleSendButton" type="button">Send</button>
-        <button id="consoleApproveRunButton" type="button">Approve &amp; Run</button>
+        <button id="consoleApproveRunButton" type="button">Approve Step &amp; Run</button>
         <button id="consoleFinalizeButton" type="button">Finalize Report</button>
       </div>
+    </section>
+
+    <section class="flow-grid">
+      <article>
+        <h2>Agent Conversation</h2>
+        <div id="agentConversation" class="agent-conversation" aria-live="polite">
+          <div class="empty-state">Send a request to see PI, worker, Sentinel, and reporter events.</div>
+        </div>
+      </article>
+      <article>
+        <h2>Approval Queue</h2>
+        <div id="approvalQueue" class="approval-queue" aria-live="polite">
+          <div class="empty-state">No approval requests.</div>
+        </div>
+      </article>
     </section>
 
     <section class="summary-grid">

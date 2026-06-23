@@ -299,7 +299,7 @@ def main() -> int:
             print("web_port_fallback=auto")
         print(f"worker_url={servers.worker_url}")
         print("dataset=synthetic-demo")
-        print("next_steps=Send -> Approve & Run -> Finalize Report")
+        print("next_steps=Send -> Check Approval Queue -> Approve Step & Run -> Finalize Report")
 
         if args.self_check:
             result = _run_goal_self_check(servers.web_url, web_token=args.web_token, worker_token=servers.worker_token)
