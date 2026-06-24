@@ -28,8 +28,11 @@ const consoleInput = document.getElementById("consoleInput");
 const consoleSendButton = document.getElementById("consoleSendButton");
 const consoleApproveRunButton = document.getElementById("consoleApproveRunButton");
 const consoleFinalizeButton = document.getElementById("consoleFinalizeButton");
+const startGuidedDemoButton = document.getElementById("startGuidedDemoButton");
+const continueGuidedFlowButton = document.getElementById("continueGuidedFlowButton");
 const agentConversationEl = document.getElementById("agentConversation");
 const approvalQueueEl = document.getElementById("approvalQueue");
+const guidedDemoPrompt = "안저영상 synthetic manifest를 점검하고 공개 가능한 리포트까지 만들어줘.";
 let currentGoal = null;
 let currentProposal = null;
 let goalEvents = [];
@@ -344,6 +347,15 @@ function renderApprovalQueue() {
       details: {llm_status: currentGoal.llm_status},
     }));
   }
+  if (currentGoal?.phase === "reviewing" && !reviewEvent) {
+    items.push(makeApprovalItem({
+      tone: "ok",
+      title: "Report can be finalized",
+      text: "All current public evidence is ready for the final report.",
+      action: "finalize",
+      actionLabel: "Finalize Report",
+    }));
+  }
   if (currentGoal?.phase === "blocked") {
     items.push(makeApprovalItem({
       tone: "blocked",
@@ -564,8 +576,10 @@ async function sendConsoleMessage() {
     goalCommandArgsInput.value = JSON.stringify(plan.command_args, null, 2);
     goalEvidenceRefsInput.value = plan.evidence_refs.join(",");
     addConsoleMessage("assistant", `Proposed ${proposalPayload.proposal.command}.`, proposalPayload.proposal);
+    return true;
   } catch (err) {
     addConsoleMessage("assistant", `error=${err.message}`);
+    return false;
   } finally {
     consoleSendButton.disabled = false;
   }
@@ -574,7 +588,7 @@ async function sendConsoleMessage() {
 async function approveAndRunConsoleStep() {
   if (!currentGoal || !currentProposal) {
     addConsoleMessage("assistant", "No pending proposal.");
-    return;
+    return false;
   }
   consoleApproveRunButton.disabled = true;
   try {
@@ -587,8 +601,10 @@ async function approveAndRunConsoleStep() {
     } else {
       addConsoleMessage("assistant", `Ran ${workerResult.command || "approved step"}.`, workerResult);
     }
+    return true;
   } catch (err) {
     addConsoleMessage("assistant", `error=${err.message}`);
+    return false;
   } finally {
     consoleApproveRunButton.disabled = false;
   }
@@ -597,16 +613,78 @@ async function approveAndRunConsoleStep() {
 async function finalizeConsoleReport() {
   if (!currentGoal) {
     addConsoleMessage("assistant", "Create a goal first.");
-    return;
+    return false;
   }
   consoleFinalizeButton.disabled = true;
   try {
     const payload = await finalizeCurrentReport();
     addConsoleMessage("assistant", "Final report ready.", payload.worker_result.public_report || payload.worker_result);
+    return true;
   } catch (err) {
     addConsoleMessage("assistant", `error=${err.message}`);
+    return false;
   } finally {
     consoleFinalizeButton.disabled = false;
+  }
+}
+
+async function startGuidedDemo() {
+  startGuidedDemoButton.disabled = true;
+  try {
+    if (currentGoal?.phase === "completed") {
+      currentGoal = null;
+      currentProposal = null;
+      resetGoalEventStream();
+      reportEl.textContent = "Finalize a goal to see the report.";
+      addConsoleMessage("assistant", "Starting a new guided flow.");
+    }
+    if (currentGoal && currentGoal.phase !== "completed") {
+      addConsoleMessage("assistant", "A goal is already active. Use Continue Guided Flow for the next step.");
+      return false;
+    }
+    consoleInput.value = guidedDemoPrompt;
+    addConsoleMessage("assistant", "Starting the synthetic guided flow.");
+    return await sendConsoleMessage();
+  } finally {
+    startGuidedDemoButton.disabled = false;
+  }
+}
+
+async function continueGuidedFlow() {
+  continueGuidedFlowButton.disabled = true;
+  try {
+    if (!currentGoal) {
+      return await startGuidedDemo();
+    }
+    if (currentProposal && currentGoal.phase === "waiting_approval") {
+      const didRun = await approveAndRunConsoleStep();
+      if (didRun && currentGoal?.phase === "reviewing" && !latestUnacknowledgedReviewEvent()) {
+        return await finalizeConsoleReport();
+      }
+      return didRun;
+    }
+    if (latestUnacknowledgedReviewEvent()) {
+      const didAcknowledge = await acknowledgeLatestReviewFromQueue();
+      if (didAcknowledge && currentGoal?.phase === "reviewing") {
+        return await finalizeConsoleReport();
+      }
+      return didAcknowledge;
+    }
+    if (currentGoal.phase === "reviewing") {
+      return await finalizeConsoleReport();
+    }
+    if (currentGoal.phase === "blocked") {
+      addConsoleMessage("assistant", "The goal is blocked. Review the Approval Queue before resuming.");
+      return false;
+    }
+    if (currentGoal.phase === "completed") {
+      addConsoleMessage("assistant", "This guided flow is already complete.");
+      return true;
+    }
+    addConsoleMessage("assistant", `Waiting at phase=${currentGoal.phase}.`);
+    return false;
+  } finally {
+    continueGuidedFlowButton.disabled = false;
   }
 }
 
@@ -856,13 +934,15 @@ async function acknowledgeLatestReviewFromQueue() {
   const reviewEvent = latestUnacknowledgedReviewEvent();
   if (!reviewEvent) {
     addConsoleMessage("assistant", "No pending public aggregate review.");
-    return;
+    return false;
   }
   try {
     const payload = await acknowledgeDataReviewRequest("operator approved public aggregate review in UI");
     addConsoleMessage("assistant", "Special review approved.", payload.event);
+    return true;
   } catch (err) {
     addConsoleMessage("assistant", `error=${err.message}`);
+    return false;
   }
 }
 
@@ -870,8 +950,10 @@ async function resumeFromApprovalQueue() {
   try {
     const payload = await resumeGoalRequest(resumeReasonInput.value.trim() || "operator resumed from approval queue");
     addConsoleMessage("assistant", "Goal resumed.", payload.goal);
+    return true;
   } catch (err) {
     addConsoleMessage("assistant", `error=${err.message}`);
+    return false;
   }
 }
 
@@ -897,6 +979,8 @@ async function refreshGoalEvents() {
 }
 
 runButton.addEventListener("click", runDemo);
+startGuidedDemoButton.addEventListener("click", startGuidedDemo);
+continueGuidedFlowButton.addEventListener("click", continueGuidedFlow);
 consoleSendButton.addEventListener("click", sendConsoleMessage);
 consoleApproveRunButton.addEventListener("click", approveAndRunConsoleStep);
 consoleFinalizeButton.addEventListener("click", finalizeConsoleReport);
@@ -910,6 +994,9 @@ approvalQueueEl.addEventListener("click", (event) => {
   }
   if (action === "resume") {
     resumeFromApprovalQueue();
+  }
+  if (action === "finalize") {
+    finalizeConsoleReport();
   }
 });
 createGoalButton.addEventListener("click", createGoal);
@@ -925,6 +1012,6 @@ refreshGoalButton.addEventListener("click", () => {
   });
 });
 tokenInput.value = window.sessionStorage.getItem("pi_agent_web_token") || "";
-addConsoleMessage("assistant", "Ready.");
+addConsoleMessage("assistant", "Ready. Press Start Synthetic Demo to begin without typing.");
 renderDerivedViews();
 checkHealth();

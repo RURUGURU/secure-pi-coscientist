@@ -13,19 +13,19 @@ PYTHONPATH=src python3 scripts/run_local_user_flow.py
 ```
 
 브라우저에서 터미널에 출력된 `web_url`을 열면 `Research Console`이 먼저
-보입니다. 콘솔 입력창에 질문을 넣고, `Agent Conversation`과 `Approval Queue`를
-보면서 아래 순서로 진행합니다.
+보입니다. 처음에는 문장을 직접 칠 필요 없이 아래 순서로 진행합니다.
 
 ```text
-Send
--> Check Approval Queue
--> Approve Step & Run
--> Finalize Report
+Start Synthetic Demo
+-> Continue Guided Flow
+-> Approval Queue에 요청이 있으면 승인
+-> Report 확인
 ```
 
 이 흐름에서 확인하는 것은 다음입니다.
 
-- `Send`가 goal 생성과 첫 step proposal을 처리한다.
+- `Start Synthetic Demo`가 기본 질문을 보내고 goal 생성과 첫 step proposal을 처리한다.
+- `Continue Guided Flow`가 현재 상태에 맞춰 실행, review 승인, report finalize 중 다음 동작을 고른다.
 - `Agent Conversation`에서 PI, Human Gate, secure worker, local LLM, reporter의 public event 흐름을 확인한다.
 - `Approval Queue`에서 실행 전 step 승인과 특별 review 승인을 확인한다.
 - PI role이 `analyze_data {"manifest_id":"synthetic-demo"}` step을 제안한다.

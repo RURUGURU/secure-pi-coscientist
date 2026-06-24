@@ -94,19 +94,20 @@ together:
 PYTHONPATH=src python3 scripts/run_local_user_flow.py
 ```
 
-Open the printed `web_url`. The `Research Console` appears first. Type a
-request, then watch `Agent Conversation` and `Approval Queue` while using:
+Open the printed `web_url`. The `Research Console` appears first. You do not
+need to type a first prompt for the guided demo:
 
 ```text
-Send
--> Check Approval Queue
--> Approve Step & Run
--> Finalize Report
+Start Synthetic Demo
+-> Continue Guided Flow
+-> approve requested gates in Approval Queue
+-> review Report
 ```
 
 `Agent Conversation` renders PI, Human Gate, secure worker, local LLM, and
 reporter public events as a readable flow. `Approval Queue` separates normal
-step approval from special review acknowledgements.
+step approval from special review acknowledgements. `Continue Guided Flow`
+selects the next safe action from the current goal state.
 
 This is the user-facing path. `python3 -m unittest` and
 `run_loopback_contract_check.py` are developer/verification commands.

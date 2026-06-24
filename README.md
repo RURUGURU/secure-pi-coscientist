@@ -174,18 +174,17 @@ local_user_flow=started
 web_url=http://127.0.0.1:8765
 worker_url=http://127.0.0.1:<auto-port>
 dataset=synthetic-demo
-next_steps=Send -> Check Approval Queue -> Approve Step & Run -> Finalize Report
+next_steps=Start Synthetic Demo -> Continue Guided Flow -> approve requested gates -> Report
 ```
 
-브라우저에서 `web_url`을 열면 `Research Console`이 먼저 보입니다. 콘솔 입력창에
-질문을 넣고, 바로 아래의 `Agent Conversation`과 `Approval Queue`를 보면서
-아래 순서로 진행합니다.
+브라우저에서 `web_url`을 열면 `Research Console`이 먼저 보입니다. 처음에는
+문장을 직접 칠 필요 없이 아래 순서로 진행합니다.
 
 ```text
-Send
--> Check Approval Queue
--> Approve Step & Run
--> Finalize Report
+Start Synthetic Demo
+-> Continue Guided Flow
+-> Approval Queue에 요청이 있으면 승인
+-> Report 확인
 ```
 
 이 한 명령은 한 컴퓨터 안에서 두 역할을 동시에 실행합니다.
@@ -198,12 +197,15 @@ Research Console / PI role
 -> public report 생성
 ```
 
-`Send`는 goal 생성과 첫 step proposal을 자동으로 처리합니다. `Agent Conversation`은
-PI, Human Gate, secure worker, local LLM, reporter의 public event 흐름을
-대화처럼 보여줍니다. `Approval Queue`에는 실행 전 승인이나 `needs_review`
-같은 특별 review가 올라옵니다. 일반 step은 `Approve Step & Run`으로 승인 후
-실행하고, 특별 review가 있으면 큐에서 승인한 뒤 `Finalize Report`를 누릅니다.
-세부 goal 필드와 trace demo는 화면 아래의 advanced 영역에 접혀 있습니다.
+`Start Synthetic Demo`는 기본 질문을 자동으로 보내고 goal 생성과 첫 step
+proposal까지 처리합니다. 이후 `Continue Guided Flow`는 현재 상태를 보고 다음
+동작을 고릅니다. 실행 전 승인이 필요하면 `Approval Queue`에 승인 요청을 띄우고,
+특별한 `needs_review`가 있으면 review 승인을 먼저 요구합니다. 승인할 것이 없고
+public evidence가 준비되어 있으면 report finalize까지 이어집니다.
+
+`Agent Conversation`은 PI, Human Gate, secure worker, local LLM, reporter의
+public event 흐름을 대화처럼 보여줍니다. 세부 goal 필드와 trace demo는 화면
+아래의 advanced 영역에 접혀 있습니다.
 
 스크립트가 실제로 끝까지 도는지 CLI로 확인하려면 self-check 모드를 사용합니다.
 

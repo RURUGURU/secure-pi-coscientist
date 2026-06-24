@@ -25,19 +25,19 @@ PYTHONPATH=src python3 scripts/run_local_user_flow.py
 ```
 
 브라우저에서 출력된 `web_url`을 열면 `Research Console`이 먼저 보입니다.
-콘솔 입력창에 질문을 넣고, `Agent Conversation`과 `Approval Queue`를 보면서
-아래 순서로 진행합니다.
+처음에는 문장을 직접 칠 필요 없이 아래 순서로 진행합니다.
 
 ```text
-Send
--> Check Approval Queue
--> Approve Step & Run
--> Finalize Report
+Start Synthetic Demo
+-> Continue Guided Flow
+-> Approval Queue에 요청이 있으면 승인
+-> Report 확인
 ```
 
 `Agent Conversation`은 PI, Human Gate, secure worker, local LLM, reporter의
 public event를 대화처럼 보여줍니다. `Approval Queue`는 실행 전 step 승인과
-특별 review 승인을 분리해서 보여줍니다.
+특별 review 승인을 분리해서 보여줍니다. `Continue Guided Flow`는 현재 상태를
+보고 다음 단계가 실행, review 승인, report finalize 중 무엇인지 자동으로 고릅니다.
 
 `python3 -m unittest`와 `run_loopback_contract_check.py`는 사용자 첫 실행이
 아니라 개발/검증용 명령입니다.

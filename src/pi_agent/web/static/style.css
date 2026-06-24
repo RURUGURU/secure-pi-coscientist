@@ -115,6 +115,25 @@ section:not(.summary-grid):not(.flow-grid) {
   margin-bottom: 18px;
 }
 
+.guided-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.guided-actions button {
+  min-width: 180px;
+}
+
+.guided-actions button:first-child {
+  background: var(--ok);
+}
+
+.guided-actions button:first-child:hover {
+  background: #125536;
+}
+
 .flow-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(280px, .85fr);
