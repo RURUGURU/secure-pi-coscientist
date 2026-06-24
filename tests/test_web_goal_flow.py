@@ -196,7 +196,10 @@ class WebGoalFlowTests(unittest.TestCase):
         html = (static_dir / "index.html").read_text(encoding="utf-8")
         js = (static_dir / "app.js").read_text(encoding="utf-8")
 
-        self.assertLess(html.index('class="console-panel"'), html.index("Advanced Goal Controls"))
+        self.assertLess(html.index('class="console-panel workbench-panel"'), html.index("Advanced Goal Controls"))
+        self.assertIn('class="workbench-grid"', html)
+        self.assertIn('class="agent-flow-panel workbench-panel"', html)
+        self.assertIn('class="side-rail"', html)
         self.assertIn('id="consoleInput"', html)
         self.assertIn('id="startGuidedDemoButton"', html)
         self.assertIn('id="continueGuidedFlowButton"', html)

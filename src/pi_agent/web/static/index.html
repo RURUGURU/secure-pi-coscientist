@@ -9,69 +9,104 @@
 <body>
   <main class="app-shell">
     <header class="topbar">
-      <div>
-        <h1>PI Agent Co-Scientist</h1>
-        <p>Local secure multi-agent R&amp;D workflow</p>
+      <div class="brand-block">
+        <div class="brand-mark" aria-hidden="true">PI</div>
+        <div class="brand-copy">
+          <h1>PI Agent Co-Scientist</h1>
+          <p>Local-first secure co-scientist research console</p>
+        </div>
       </div>
       <div class="topbar-actions">
         <label class="token-field">
           API Token
           <input id="tokenInput" type="password" autocomplete="off" placeholder="optional">
         </label>
+        <div class="status-chip">Local worker boundary</div>
         <div class="status-pill" id="health">checking</div>
       </div>
     </header>
 
-    <section class="console-panel">
-      <h2>Research Console</h2>
-      <div class="guided-actions">
-        <button id="startGuidedDemoButton" type="button">Start Synthetic Demo</button>
-        <button id="continueGuidedFlowButton" type="button">Continue Guided Flow</button>
-      </div>
-      <div id="consoleTranscript" class="console-transcript" aria-live="polite"></div>
-      <div class="console-composer">
-        <textarea id="consoleInput" rows="3">안저영상 synthetic manifest를 점검하고 공개 가능한 리포트까지 만들어줘.</textarea>
-        <button id="consoleSendButton" type="button">Send</button>
-        <button id="consoleApproveRunButton" type="button">Approve Step &amp; Run</button>
-        <button id="consoleFinalizeButton" type="button">Finalize Report</button>
-      </div>
-    </section>
+    <div class="workbench-grid">
+      <section class="console-panel workbench-panel">
+        <div class="panel-heading">
+          <div>
+            <h2>Research Console</h2>
+            <p>Ask the PI agent, approve special steps, and review public output.</p>
+          </div>
+        </div>
+        <div class="guided-actions">
+          <button id="startGuidedDemoButton" type="button">Start Synthetic Demo</button>
+          <button id="continueGuidedFlowButton" type="button">Continue Guided Flow</button>
+        </div>
+        <div id="consoleTranscript" class="console-transcript" aria-live="polite"></div>
+        <div class="console-composer">
+          <textarea id="consoleInput" rows="3">안저영상 synthetic manifest를 점검하고 공개 가능한 리포트까지 만들어줘.</textarea>
+          <button id="consoleSendButton" type="button" aria-label="Send request">Send</button>
+          <button id="consoleApproveRunButton" type="button">Approve Step &amp; Run</button>
+          <button id="consoleFinalizeButton" type="button">Finalize Report</button>
+        </div>
+      </section>
 
-    <section class="flow-grid">
-      <article>
-        <h2>Agent Conversation</h2>
+      <section class="agent-flow-panel workbench-panel">
+        <div class="panel-heading">
+          <div>
+            <h2>Agent Conversation</h2>
+            <p>PI, secure worker, Sentinel, local LLM, and reporter events.</p>
+          </div>
+        </div>
         <div id="agentConversation" class="agent-conversation" aria-live="polite">
           <div class="empty-state">Send a request to see PI, worker, Sentinel, and reporter events.</div>
         </div>
-      </article>
-      <article>
-        <h2>Approval Queue</h2>
-        <div id="approvalQueue" class="approval-queue" aria-live="polite">
-          <div class="empty-state">No approval requests.</div>
-        </div>
-      </article>
-    </section>
+        <details class="timeline-drawer">
+          <summary>Raw Agent Timeline</summary>
+          <ol id="timeline" class="timeline"></ol>
+        </details>
+      </section>
 
-    <section class="summary-grid">
-      <article>
-        <h2>Final Report</h2>
-        <pre id="report">Finalize a goal to see the report.</pre>
-      </article>
-      <article>
-        <h2>Artifacts</h2>
-        <div id="artifacts" class="artifact-list">No artifacts yet.</div>
-      </article>
-    </section>
+      <aside class="side-rail">
+        <section class="approval-panel workbench-panel">
+          <div class="panel-heading">
+            <div>
+              <h2>Approval Queue</h2>
+              <p>Human-in-the-loop checks before worker execution or final release.</p>
+            </div>
+          </div>
+          <div id="approvalQueue" class="approval-queue" aria-live="polite">
+            <div class="empty-state">No approval requests.</div>
+          </div>
+        </section>
 
-    <section>
-      <h2>Agent Timeline</h2>
-      <ol id="timeline" class="timeline"></ol>
-    </section>
+        <section class="report-panel workbench-panel">
+          <div class="panel-heading">
+            <div>
+              <h2>Final Report</h2>
+              <p>Only public-safe report content is shown here.</p>
+            </div>
+          </div>
+          <pre id="report">Finalize a goal to see the report.</pre>
+        </section>
 
-    <section>
-      <h2>PI Agent Capability Status</h2>
-      <div id="capabilities" class="capability-grid">No capability status yet.</div>
-    </section>
+        <section class="artifact-panel workbench-panel">
+          <div class="panel-heading">
+            <div>
+              <h2>Artifacts</h2>
+              <p>Public artifact references returned by the worker.</p>
+            </div>
+          </div>
+          <div id="artifacts" class="artifact-list">No artifacts yet.</div>
+        </section>
+
+        <section class="capability-panel workbench-panel">
+          <div class="panel-heading">
+            <div>
+              <h2>PI Agent Capability Status</h2>
+              <p>Capability health from the latest run.</p>
+            </div>
+          </div>
+          <div id="capabilities" class="capability-grid">No capability status yet.</div>
+        </section>
+      </aside>
+    </div>
 
     <details class="advanced-panel">
       <summary>Advanced Goal Controls</summary>
