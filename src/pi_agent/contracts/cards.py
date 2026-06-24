@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from pi_agent.contracts.events import validate_public_event_dict
 from pi_agent.contracts.release import PublicReleaseError, validate_public_payload
 from pi_agent.contracts.release import to_public_dict
 
@@ -211,4 +212,6 @@ class PublicEventEnvelope:
     artifact_refs: list[PublicArtifactRef] = field(default_factory=list)
 
     def to_public_dict(self) -> dict[str, Any]:
-        return to_public_dict(self)
+        public = to_public_dict(self)
+        validate_public_event_dict(public)
+        return public

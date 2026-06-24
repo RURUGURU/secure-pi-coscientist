@@ -8,6 +8,7 @@ import secrets
 import time
 from typing import Any
 
+from pi_agent.contracts.events import validate_public_event_dict
 from pi_agent.contracts.cards import PublicEventEnvelope
 from pi_agent.contracts.harness import make_public_harness_evidence_bundle
 from pi_agent.contracts.release import validate_public_payload
@@ -315,6 +316,11 @@ class GoalStore:
                 event = json.loads(line)
                 if not isinstance(event, dict):
                     raise ValueError(f"invalid_public_event:{goal_id}")
+                # [SECURITY][Risk:High][Scope:public_event_stream]
+                # The Web UI treats this JSONL stream as its source of truth.
+                # Re-validate stored events on read so stale/manual legacy
+                # records cannot bypass the release and event-shape contract.
+                validate_public_event_dict(event)
                 if int(event.get("seq", 0)) > cursor:
                     events.append(event)
         return events

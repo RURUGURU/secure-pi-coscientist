@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from pi_agent.contracts.events import FRONTEND_EVENT_TYPES, event_contract_schema
+
 
 STABLE_FRONTEND_API_PATHS = (
     "GET /api/health",
@@ -19,27 +21,6 @@ STABLE_FRONTEND_API_PATHS = (
 COMPATIBILITY_API_PATHS = (
     "POST /api/run",
     "GET /api/trace/{trace_id}",
-)
-
-FRONTEND_EVENT_TYPES = (
-    "goal_created",
-    "step_proposed",
-    "human_approval_required",
-    "proposal_approved",
-    "step_started",
-    "step_result_card",
-    "data_preflight_review_acknowledged",
-    "llm_public_event",
-    "llm_unavailable",
-    "insufficient_evidence",
-    "release_validation_failed",
-    "worker_unavailable",
-    "worker_protocol_error",
-    "worker_step_failed",
-    "worker_step_blocked",
-    "final_report_ready",
-    "final_report_failed",
-    "goal_resumed",
 )
 
 FRONTEND_STACK_OPTIONS = (
@@ -79,6 +60,7 @@ def frontend_contract() -> dict[str, Any]:
         "stable_frontend_api_paths": list(STABLE_FRONTEND_API_PATHS),
         "compatibility_api_paths": list(COMPATIBILITY_API_PATHS),
         "frontend_event_types": list(FRONTEND_EVENT_TYPES),
+        "event_contract": event_contract_schema(),
         "frontend_stack_options": list(FRONTEND_STACK_OPTIONS),
         "compatibility_api": {
             "enabled_by_default": False,

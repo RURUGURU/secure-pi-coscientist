@@ -9,6 +9,16 @@ from pi_agent.goals.approval import ProposalApprovalError, StepProposal
 from pi_agent.goals.store import GoalStore
 
 
+def _step_result_payload(public_card: dict[str, object], *, step_id: str = "step-abc123def456") -> dict[str, object]:
+    return {
+        "step_id": step_id,
+        "worker_status": "ok",
+        "command": "analyze_data",
+        "public_output_type": "DataAnalysisCard",
+        "public_card": public_card,
+    }
+
+
 class GoalStoreTests(unittest.TestCase):
     def test_create_goal_writes_goal_json(self) -> None:
         with TemporaryDirectory() as temp_dir:
@@ -32,8 +42,12 @@ class GoalStoreTests(unittest.TestCase):
             store = GoalStore(temp_dir)
             goal = store.create_goal("Goal", "Objective")
 
-            first = store.append_public_event(goal.goal_id, "goal_created", {"summary": "created"})
-            second = store.append_public_event(goal.goal_id, "data_analysis_card", {"summary": "safe aggregate"})
+            first = store.append_public_event(
+                goal.goal_id,
+                "goal_created",
+                {"title": "Goal", "objective": "Objective"},
+            )
+            second = store.append_public_event(goal.goal_id, "step_started", {"step_id": "step-abc123def456"})
 
             event_path = Path(temp_dir) / goal.goal_id / "public_events.jsonl"
             self.assertTrue(event_path.exists())
@@ -43,8 +57,43 @@ class GoalStoreTests(unittest.TestCase):
             all_events = store.read_events(goal.goal_id, cursor=0)
             after_first = store.read_events(goal.goal_id, cursor=1)
 
-            self.assertEqual(["goal_created", "data_analysis_card"], [event["event_type"] for event in all_events])
-            self.assertEqual(["data_analysis_card"], [event["event_type"] for event in after_first])
+            self.assertEqual(["goal_created", "step_started"], [event["event_type"] for event in all_events])
+            self.assertEqual(["step_started"], [event["event_type"] for event in after_first])
+
+    def test_append_public_event_rejects_unknown_event_type_without_writing_jsonl(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            store = GoalStore(temp_dir)
+            goal = store.create_goal("Goal", "Objective")
+
+            with self.assertRaises(ValueError):
+                store.append_public_event(goal.goal_id, "data_analysis_card", {"summary": "old ad-hoc event"})
+
+            self.assertEqual([], store.read_events(goal.goal_id, cursor=0))
+
+    def test_read_events_rejects_stored_legacy_event_shape(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            store = GoalStore(temp_dir)
+            goal = store.create_goal("Goal", "Objective")
+            event_path = Path(temp_dir) / goal.goal_id / "public_events.jsonl"
+            event_path.write_text(
+                json.dumps(
+                    {
+                        "event_id": f"{goal.goal_id}-event-000001",
+                        "goal_id": goal.goal_id,
+                        "seq": 1,
+                        "event_type": "data_analysis_card",
+                        "public_payload": {"summary": "legacy ad-hoc event"},
+                        "artifact_refs": [],
+                    },
+                    ensure_ascii=False,
+                    sort_keys=True,
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+
+            with self.assertRaises(ValueError):
+                store.read_events(goal.goal_id, cursor=0)
 
     def test_invalid_goal_id_cannot_escape_store_root(self) -> None:
         with TemporaryDirectory() as temp_dir:
@@ -67,8 +116,8 @@ class GoalStoreTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 store.append_public_event(
                     goal.goal_id,
-                    "data_analysis_card",
-                    {"patient_id": "P12345", "summary": "/data/fundus/P12345.png"},
+                    "goal_created",
+                    {"title": "patient_id: P12345", "objective": "/data/fundus/P12345.png"},
                 )
 
             self.assertEqual([], store.read_events(goal.goal_id, cursor=0))
@@ -79,7 +128,11 @@ class GoalStoreTests(unittest.TestCase):
         with TemporaryDirectory() as temp_dir:
             store = GoalStore(temp_dir)
             goal = store.create_goal("Goal", "Objective")
-            first = store.append_public_event(goal.goal_id, "goal_created", {"summary": "created"})
+            first = store.append_public_event(
+                goal.goal_id,
+                "goal_created",
+                {"title": "Goal", "objective": "Objective"},
+            )
             updated = store.update_goal(
                 goal.goal_id,
                 phase="waiting_approval",
@@ -214,11 +267,7 @@ class GoalStoreTests(unittest.TestCase):
             store.append_public_event(
                 goal.goal_id,
                 "step_result_card",
-                {
-                    "command": "analyze_data",
-                    "public_output_type": "DataAnalysisCard",
-                    "public_card": public_card,
-                },
+                _step_result_payload(public_card),
             )
 
             proposal = store.propose_step(
@@ -284,11 +333,7 @@ class GoalStoreTests(unittest.TestCase):
                 store.append_public_event(
                     goal.goal_id,
                     "step_result_card",
-                    {
-                        "command": "analyze_data",
-                        "public_output_type": "DataAnalysisCard",
-                        "public_card": card,
-                    },
+                    _step_result_payload(card),
                 )
 
             with self.assertRaises(ValueError) as caught:
@@ -346,11 +391,7 @@ class GoalStoreTests(unittest.TestCase):
                 latest_event = store.append_public_event(
                     goal.goal_id,
                     "step_result_card",
-                    {
-                        "command": "analyze_data",
-                        "public_output_type": "DataAnalysisCard",
-                        "public_card": card,
-                    },
+                    _step_result_payload(card),
                 )
             self.assertIsNotNone(latest_event)
 
@@ -400,11 +441,7 @@ class GoalStoreTests(unittest.TestCase):
             store.append_public_event(
                 goal.goal_id,
                 "step_result_card",
-                {
-                    "command": "analyze_data",
-                    "public_output_type": "DataAnalysisCard",
-                    "public_card": preflight_card,
-                },
+                _step_result_payload(preflight_card),
             )
 
             with self.assertRaises(ValueError) as caught:
@@ -429,10 +466,8 @@ class GoalStoreTests(unittest.TestCase):
             store.append_public_event(
                 goal.goal_id,
                 "step_result_card",
-                {
-                    "command": "analyze_data",
-                    "public_output_type": "DataAnalysisCard",
-                    "public_card": {
+                _step_result_payload(
+                    {
                         "analysis_scope": "dataset:synthetic-demo",
                         "card_id": "dataset-preflight",
                         "title": "Dataset preflight",
@@ -443,8 +478,8 @@ class GoalStoreTests(unittest.TestCase):
                         "tables": [],
                         "caveats": [],
                         "suppression_applied": False,
-                    },
-                },
+                    }
+                ),
             )
 
             proposal = store.propose_step(
@@ -475,11 +510,7 @@ class GoalStoreTests(unittest.TestCase):
             store.append_public_event(
                 goal.goal_id,
                 "step_result_card",
-                {
-                    "command": "analyze_data",
-                    "public_output_type": "DataAnalysisCard",
-                    "public_card": preflight_card,
-                },
+                _step_result_payload(preflight_card),
             )
 
             with self.assertRaises(ValueError) as caught:
@@ -515,11 +546,7 @@ class GoalStoreTests(unittest.TestCase):
             store.append_public_event(
                 goal.goal_id,
                 "step_result_card",
-                {
-                    "command": "analyze_data",
-                    "public_output_type": "DataAnalysisCard",
-                    "public_card": review_card,
-                },
+                _step_result_payload(review_card),
             )
 
             with self.assertRaises(ValueError) as caught:
@@ -564,11 +591,7 @@ class GoalStoreTests(unittest.TestCase):
             preflight_event = store.append_public_event(
                 goal.goal_id,
                 "step_result_card",
-                {
-                    "command": "analyze_data",
-                    "public_output_type": "DataAnalysisCard",
-                    "public_card": review_card,
-                },
+                _step_result_payload(review_card),
             )
             review_event = store.acknowledge_data_preflight_review(
                 goal.goal_id,
@@ -821,10 +844,8 @@ class GoalStoreTests(unittest.TestCase):
             store.append_public_event(
                 goal.goal_id,
                 "step_result_card",
-                {
-                    "command": "analyze_data",
-                    "public_output_type": "DataAnalysisCard",
-                    "public_card": {
+                _step_result_payload(
+                    {
                         "card_id": "dataset-preflight",
                         "title": "Dataset preflight",
                         "analysis_type": "dataset_preflight",
@@ -834,8 +855,8 @@ class GoalStoreTests(unittest.TestCase):
                         "tables": [],
                         "caveats": ["Duplicate hashes require review before hypothesis generation."],
                         "suppression_applied": False,
-                    },
-                },
+                    }
+                ),
             )
             completed = store.update_goal(goal.goal_id, status="completed", phase="completed")
 

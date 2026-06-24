@@ -37,6 +37,7 @@ REQUIRED_FILES = [
     "scripts/run_local_user_flow.py",
     "scripts/run_loopback_contract_check.py",
     "scripts/print_two_machine_runbook.py",
+    "src/pi_agent/contracts/events.py",
 ]
 
 README_REQUIRED_LINKS = [

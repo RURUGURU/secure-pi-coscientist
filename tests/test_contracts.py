@@ -104,11 +104,16 @@ class PublicReleaseContractTests(unittest.TestCase):
 
     def test_private_artifact_id_is_rejected(self) -> None:
         event = PublicEventEnvelope(
-            event_id="event-000001",
+            event_id="goal-abc123def456-event-000001",
             goal_id="goal-abc123def456",
             seq=1,
-            event_type="report_ready",
-            public_payload={"status": "ok"},
+            event_type="final_report_ready",
+            public_payload={
+                "worker_status": "ok",
+                "command": "finalize_report",
+                "public_output_type": "PublicReportCard",
+                "public_report": {"report_id": "pub-report-abc123", "title": "Report", "status": "ok", "summary": "Ready."},
+            },
             artifact_refs=[
                 PublicArtifactRef(
                     artifact_id="private-artifact-123",
@@ -123,11 +128,16 @@ class PublicReleaseContractTests(unittest.TestCase):
 
     def test_relative_artifact_path_is_rejected(self) -> None:
         event = PublicEventEnvelope(
-            event_id="event-000001",
+            event_id="goal-abc123def456-event-000001",
             goal_id="goal-abc123def456",
             seq=1,
-            event_type="report_ready",
-            public_payload={"relative_path": "../private/trace.jsonl"},
+            event_type="final_report_ready",
+            public_payload={
+                "worker_status": "ok",
+                "command": "finalize_report",
+                "public_output_type": "PublicReportCard",
+                "public_report": {"relative_path": "../private/trace.jsonl"},
+            },
             artifact_refs=[],
         )
 
@@ -136,11 +146,16 @@ class PublicReleaseContractTests(unittest.TestCase):
 
     def test_public_artifact_ref_serializes(self) -> None:
         event = PublicEventEnvelope(
-            event_id="event-000001",
+            event_id="goal-abc123def456-event-000001",
             goal_id="goal-abc123def456",
             seq=1,
-            event_type="report_ready",
-            public_payload={"status": "ok"},
+            event_type="final_report_ready",
+            public_payload={
+                "worker_status": "ok",
+                "command": "finalize_report",
+                "public_output_type": "PublicReportCard",
+                "public_report": {"report_id": "pub-report-abc123", "title": "Report", "status": "ok", "summary": "Ready."},
+            },
             artifact_refs=[
                 PublicArtifactRef(
                     artifact_id="pub-report-abc123",
@@ -153,6 +168,48 @@ class PublicReleaseContractTests(unittest.TestCase):
         public = event.to_public_dict()
 
         self.assertEqual(public["artifact_refs"][0]["artifact_id"], "pub-report-abc123")
+
+    def test_public_event_envelope_rejects_unknown_event_type(self) -> None:
+        event = PublicEventEnvelope(
+            event_id="goal-abc123def456-event-000001",
+            goal_id="goal-abc123def456",
+            seq=1,
+            event_type="data_analysis_card",
+            public_payload={"summary": "old ad-hoc event type"},
+        )
+
+        with self.assertRaises(PublicReleaseError):
+            event.to_public_dict()
+
+    def test_public_event_envelope_requires_stable_id_and_payload_shape(self) -> None:
+        bad_id = PublicEventEnvelope(
+            event_id="event-000001",
+            goal_id="goal-abc123def456",
+            seq=1,
+            event_type="goal_created",
+            public_payload={"title": "Goal", "objective": "Run one public step."},
+        )
+        missing_payload_key = PublicEventEnvelope(
+            event_id="goal-abc123def456-event-000001",
+            goal_id="goal-abc123def456",
+            seq=1,
+            event_type="goal_created",
+            public_payload={"title": "Goal"},
+        )
+        extra_payload_key = PublicEventEnvelope(
+            event_id="goal-abc123def456-event-000001",
+            goal_id="goal-abc123def456",
+            seq=1,
+            event_type="goal_created",
+            public_payload={"title": "Goal", "objective": "Run one public step.", "unexpected": "redacted"},
+        )
+
+        with self.assertRaises(PublicReleaseError):
+            bad_id.to_public_dict()
+        with self.assertRaises(PublicReleaseError):
+            missing_payload_key.to_public_dict()
+        with self.assertRaises(PublicReleaseError):
+            extra_payload_key.to_public_dict()
 
     def test_public_report_card_serializes_validated_sections_and_charts(self) -> None:
         report = PublicReportCard(

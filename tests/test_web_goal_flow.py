@@ -65,6 +65,16 @@ class CapturingLLMBackend:
         return self.response
 
 
+def _step_result_payload(public_card: dict[str, Any], *, step_id: str = "step-abc123def456") -> dict[str, Any]:
+    return {
+        "step_id": step_id,
+        "worker_status": "ok",
+        "command": "analyze_data",
+        "public_output_type": "DataAnalysisCard",
+        "public_card": public_card,
+    }
+
+
 class WebGoalFlowTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temp_dir = TemporaryDirectory()
@@ -202,6 +212,12 @@ class WebGoalFlowTests(unittest.TestCase):
         self.assertIn("human_approval_required", payload["frontend_event_types"])
         self.assertIn("step_result_card", payload["frontend_event_types"])
         self.assertIn("final_report_ready", payload["frontend_event_types"])
+        self.assertEqual("pi_agent_goal_events.v1", payload["event_contract"]["version"])
+        event_specs = {event["event_type"]: event for event in payload["event_contract"]["events"]}
+        self.assertEqual(set(payload["frontend_event_types"]), set(event_specs))
+        self.assertEqual(["title", "objective"], event_specs["goal_created"]["required_payload_keys"])
+        self.assertIn("proposal_hash", event_specs["human_approval_required"]["required_payload_keys"])
+        self.assertIn("public_report", event_specs["final_report_ready"]["required_payload_keys"])
         serialized = json.dumps(payload, ensure_ascii=False).lower()
         self.assertNotIn("addon", serialized)
         self.assertNotIn(str(Path(self.temp_dir.name)).lower(), serialized)
@@ -2441,14 +2457,29 @@ class WebGoalFlowTests(unittest.TestCase):
                 {"step_id": proposal["step_id"], "proposal_hash": proposal["proposal_hash"]},
             )
             self.assertEqual(200, run_status)
+            goal_store = GoalStore(Path(self.temp_dir.name) / "goals")
+            released_card_event = next(
+                event
+                for event in goal_store.read_events(goal["goal_id"], cursor=0)
+                if event["event_type"] == "step_result_card"
+                and event["public_payload"]["public_card"]["card_id"] == "data-inventory"
+            )
 
-            GoalStore(Path(self.temp_dir.name) / "goals").append_public_event(
+            goal_store.append_public_event(
                 goal["goal_id"],
                 "llm_public_event",
                 {
                     "step_id": "step-abc123def456",
                     "command": "propose_hypothesis",
                     "public_event": {"text": "Hypothesis: tune aggregate augmentation after dataset preflight."},
+                    "evidence_refs": [
+                        {
+                            "id": "data-inventory",
+                            "type": "DataAnalysisCard",
+                            "summary": "Synthetic manifest summarized without row-level records.",
+                            "source_event_id": released_card_event["event_id"],
+                        }
+                    ],
                 },
             )
 
@@ -2845,10 +2876,8 @@ class WebGoalFlowTests(unittest.TestCase):
             GoalStore(Path(self.temp_dir.name) / "goals").append_public_event(
                 goal["goal_id"],
                 "step_result_card",
-                {
-                    "command": "analyze_data",
-                    "public_output_type": "DataAnalysisCard",
-                    "public_card": {
+                _step_result_payload(
+                    {
                         "card_id": "data-inventory",
                         "title": "Dataset inventory",
                         "analysis_type": "inventory",
@@ -2858,8 +2887,8 @@ class WebGoalFlowTests(unittest.TestCase):
                         "tables": [],
                         "caveats": [],
                         "suppression_applied": False,
-                    },
-                },
+                    }
+                ),
             )
 
             FakeWorkerHandler.payload = {
@@ -2919,10 +2948,8 @@ class WebGoalFlowTests(unittest.TestCase):
             goal_store.append_public_event(
                 goal["goal_id"],
                 "step_result_card",
-                {
-                    "command": "analyze_data",
-                    "public_output_type": "DataAnalysisCard",
-                    "public_card": {
+                _step_result_payload(
+                    {
                         "card_id": "dataset-preflight",
                         "title": "Dataset preflight",
                         "analysis_type": "dataset_preflight",
@@ -2934,15 +2961,14 @@ class WebGoalFlowTests(unittest.TestCase):
                         "caveats": [],
                         "suppression_applied": False,
                     },
-                },
+                    step_id="step-preflight-v1",
+                ),
             )
             goal_store.append_public_event(
                 goal["goal_id"],
                 "step_result_card",
-                {
-                    "command": "analyze_data",
-                    "public_output_type": "DataAnalysisCard",
-                    "public_card": {
+                _step_result_payload(
+                    {
                         "card_id": "metric-analysis",
                         "title": "Metric analysis",
                         "analysis_type": "metric_analysis",
@@ -2954,7 +2980,8 @@ class WebGoalFlowTests(unittest.TestCase):
                         "caveats": [],
                         "suppression_applied": False,
                     },
-                },
+                    step_id="step-metric-v2",
+                ),
             )
             goal_store.update_goal(goal["goal_id"], phase="reviewing")
             FakeWorkerHandler.last_body = {}
@@ -3017,10 +3044,8 @@ class WebGoalFlowTests(unittest.TestCase):
             goal_store.append_public_event(
                 goal["goal_id"],
                 "step_result_card",
-                {
-                    "command": "analyze_data",
-                    "public_output_type": "DataAnalysisCard",
-                    "public_card": {
+                _step_result_payload(
+                    {
                         "card_id": "dataset-preflight",
                         "title": "Dataset preflight",
                         "analysis_type": "dataset_preflight",
@@ -3031,7 +3056,8 @@ class WebGoalFlowTests(unittest.TestCase):
                         "caveats": [],
                         "suppression_applied": False,
                     },
-                },
+                    step_id="step-preflight-old",
+                ),
             )
 
             FakeWorkerHandler.payload = {
@@ -3080,10 +3106,8 @@ class WebGoalFlowTests(unittest.TestCase):
             goal_store.append_public_event(
                 goal["goal_id"],
                 "step_result_card",
-                {
-                    "command": "analyze_data",
-                    "public_output_type": "DataAnalysisCard",
-                    "public_card": {
+                _step_result_payload(
+                    {
                         "card_id": "dataset-preflight",
                         "title": "Dataset preflight",
                         "analysis_type": "dataset_preflight",
@@ -3094,7 +3118,8 @@ class WebGoalFlowTests(unittest.TestCase):
                         "caveats": [],
                         "suppression_applied": False,
                     },
-                },
+                    step_id="step-preflight-latest",
+                ),
             )
             FakeWorkerHandler.payload = {
                 "status": "ok",

@@ -62,28 +62,31 @@ PYTHONPATH=src python3 scripts/run_web_demo.py --host 127.0.0.1 --port 8765
 ## Event Model
 
 프론트엔드는 event를 append-only message로 렌더링한다. 현재는 cursor polling을
-사용한다.
+사용한다. event contract의 단일 구현 소스는
+`src/pi_agent/contracts/events.py`이고, 런타임에서는
+`GET /api/frontend-contract`의 `event_contract.version =
+pi_agent_goal_events.v1`로 노출된다.
 
-```text
-goal_created
-step_proposed
-human_approval_required
-proposal_approved
-step_started
-step_result_card
-data_preflight_review_acknowledged
-llm_public_event
-llm_unavailable
-insufficient_evidence
-release_validation_failed
-worker_unavailable
-worker_protocol_error
-worker_step_failed
-worker_step_blocked
-final_report_ready
-final_report_failed
-goal_resumed
-```
+| Event type | Required public payload keys |
+| --- | --- |
+| `goal_created` | `title`, `objective` |
+| `step_proposed` | `step_id`, `command`, `command_args`, `evidence_refs`, `normalized_args_hash`, `proposal_hash`, `summary`, `expires_at_unix` |
+| `human_approval_required` | `step_id`, `proposal_hash` |
+| `proposal_approved` | `step_id`, `proposal_hash` |
+| `step_started` | `step_id` |
+| `step_result_card` | `step_id`, `worker_status`, `command`, `public_output_type`, `public_card` |
+| `data_preflight_review_acknowledged` | `preflight_event_id`, `preflight_status`, `reason` |
+| `llm_public_event` | `step_id`, `command`, `public_event`, `evidence_refs` |
+| `llm_unavailable` | `step_id`, `command`, `worker_status` |
+| `insufficient_evidence` | `reason` |
+| `release_validation_failed` | `reason` |
+| `worker_unavailable` | `reason` |
+| `worker_protocol_error` | `reason` |
+| `worker_step_failed` | `reason` |
+| `worker_step_blocked` | `reason` |
+| `final_report_ready` | `worker_status`, `command`, `public_output_type`, `public_report` |
+| `final_report_failed` | `reason` |
+| `goal_resumed` | `target_phase`, `reason`, `previous_blocked_reason` |
 
 나중에 streaming UI가 필요하면 이 event stream을 SSE 또는 AG-UI adapter로
 감싸면 된다. backend의 기본 의미는 event type과 public payload가 소유한다.
