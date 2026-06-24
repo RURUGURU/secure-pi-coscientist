@@ -390,7 +390,7 @@ architecture, threat model, audit, red-team 문서는 [docs/](docs/)에 함께
 
 ```text
 src/pi_agent/
-  addons/       legacy module path for PI Agent capabilities
+  addons/       PI Agent capability modules
   contracts/    public card/report validators
   goals/        durable goal store and approval logic
   llm/          llama.cpp backend

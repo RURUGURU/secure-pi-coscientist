@@ -17,9 +17,8 @@ worker command, or local co-scientist loop. Examples:
 Capabilities are not throwaway plugins. They are the standard way to make PI
 Agent useful across sites while keeping the public contract stable.
 
-The historical Python package path is still `src/pi_agent/addons/` for backward
-compatibility. New user-facing docs, API fields, and UI labels should use
-capability terminology.
+The Python package path is `src/pi_agent/addons/`. User-facing docs, API fields,
+and UI labels should use capability terminology.
 
 ## Execution Contract
 

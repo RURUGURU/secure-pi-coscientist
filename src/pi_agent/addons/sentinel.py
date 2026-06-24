@@ -50,7 +50,7 @@ class SentinelAddon:
         append_trace(context.trace_path, f"sentinel_{stage}", sentinel)
 
         status = "allowed" if sentinel.is_allowed else "blocked"
-        context.add_addon_status(self.name, status, stage)
+        context.add_capability_status(self.name, status, stage)
         return AddonResult(
             status=status,
             payload={"sentinel": sentinel, "message": message, "redacted_content": sentinel.redacted_content},

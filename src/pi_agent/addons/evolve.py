@@ -26,8 +26,8 @@ class EvolveAddon:
         try:
             evolved = revise_hypothesis(hypothesis, critique, self.backend)
         except LLMBackendError as exc:
-            context.add_addon_status(self.name, "llama_cpp_unavailable", "evolve")
+            context.add_capability_status(self.name, "llama_cpp_unavailable", "evolve")
             return AddonResult(status="llama_cpp_unavailable", payload={"reason": str(exc), "stage": "evolve"})
 
-        context.add_addon_status(self.name, "ok", "evolve")
+        context.add_capability_status(self.name, "ok", "evolve")
         return AddonResult(status="ok", payload={"hypothesis": evolved})

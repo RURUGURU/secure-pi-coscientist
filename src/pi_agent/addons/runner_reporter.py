@@ -38,13 +38,13 @@ class RunnerReporterAddon:
         raise ValueError(f"Unknown runner_reporter action: {action}")
 
     def finalize_blocked(self, context: RunContext, status: str, sentinel: SentinelResult) -> CoScientistRunResult:
-        context.add_addon_status(self.name, status, "finalize")
+        context.add_capability_status(self.name, status, "finalize")
         report = report_blocked(context.case, status, context.backend_name, sentinel)
         append_trace(context.trace_path, "report", {"report": report})
         return finalize_artifacts(context, status=status, report=report, blocked_terms=sentinel.blocked_terms)
 
     def finalize_backend_unavailable(self, context: RunContext, reason: str) -> CoScientistRunResult:
-        context.add_addon_status(self.name, "llama_cpp_unavailable", "finalize")
+        context.add_capability_status(self.name, "llama_cpp_unavailable", "finalize")
         append_trace(context.trace_path, "backend_error", {"backend": context.backend_name, "reason": reason})
         report = report_backend_unavailable(context.case, context.backend_name, reason)
         append_trace(context.trace_path, "report", {"report": report})
@@ -64,7 +64,7 @@ class RunnerReporterAddon:
         context.add_artifact("toy_result", result.artifact_path)
         append_trace(context.trace_path, "toy_result", result)
 
-        context.add_addon_status(self.name, "completed", "run")
+        context.add_capability_status(self.name, "completed", "run")
         report = report_completed(context.case, context.backend_name, sentinel, result)
         append_trace(context.trace_path, "report", {"report": report})
         return finalize_artifacts(context, status="completed", report=report)

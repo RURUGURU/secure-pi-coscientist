@@ -27,7 +27,7 @@ class ReviewAddon:
         try:
             critique = review_hypothesis(hypothesis, self.backend)
         except LLMBackendError as exc:
-            context.add_addon_status(self.name, "llama_cpp_unavailable", "review")
+            context.add_capability_status(self.name, "llama_cpp_unavailable", "review")
             return AddonResult(status="llama_cpp_unavailable", payload={"reason": str(exc), "stage": "review"})
 
         sentinel = inspect_message(critique.content)
@@ -40,9 +40,9 @@ class ReviewAddon:
                 metadata={**critique.metadata, "sentinel_redacted": True},
             )
             append_trace(context.trace_path, "critic_review_sentinel", sentinel)
-            context.add_addon_status(self.name, "redacted", "review")
+            context.add_capability_status(self.name, "redacted", "review")
         else:
-            context.add_addon_status(self.name, "ok", "review")
+            context.add_capability_status(self.name, "ok", "review")
 
         append_trace(context.trace_path, "critic_review", critique)
         return AddonResult(status="ok", payload={"critique": critique, "verdict": "accept"})

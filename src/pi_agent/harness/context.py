@@ -23,7 +23,7 @@ class RunContext:
 
     @property
     def addon_statuses(self) -> list[dict[str, str]]:
-        """Legacy alias for callers that still read addon status rows."""
+        """Compatibility alias for clients that still read addon status rows."""
 
         return self.capability_statuses
 
@@ -34,7 +34,7 @@ class RunContext:
         self.capability_statuses.append(entry)
 
     def add_addon_status(self, name: str, status: str, stage: str = "") -> None:
-        """Legacy alias; new code should call add_capability_status."""
+        """Compatibility alias; new code should call add_capability_status."""
 
         self.add_capability_status(name, status, stage)
 

@@ -197,11 +197,6 @@ p {
   background: var(--ok);
 }
 
-.trace-panel h2 {
-  flex: 1 0 100%;
-  margin-bottom: 0;
-}
-
 .workbench-grid {
   display: grid;
   grid-template-columns: minmax(300px, .92fr) minmax(420px, 1.18fr) minmax(320px, .9fr);
@@ -416,14 +411,6 @@ p {
 .advanced-panel summary {
   cursor: pointer;
   font-weight: 800;
-}
-
-.trace-controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 14px;
-  align-items: end;
-  margin-top: 14px;
 }
 
 .goal-controls {

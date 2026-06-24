@@ -20,11 +20,11 @@ class LLMAddon:
         try:
             content = self.backend.generate(LLMRequest(role=role, prompt=prompt, metadata=metadata))
         except LLMBackendError as exc:
-            context.add_addon_status(self.name, "llama_cpp_unavailable", role)
+            context.add_capability_status(self.name, "llama_cpp_unavailable", role)
             return AddonResult(
                 status="llama_cpp_unavailable",
                 payload={"backend": self.backend.name, "reason": str(exc), "role": role},
             )
 
-        context.add_addon_status(self.name, "ok", role)
+        context.add_capability_status(self.name, "ok", role)
         return AddonResult(status="ok", payload={"content": content, "backend": self.backend.name, "role": role})

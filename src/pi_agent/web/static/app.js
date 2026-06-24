@@ -1,7 +1,5 @@
 const healthEl = document.getElementById("health");
-const caseSelect = document.getElementById("caseSelect");
 const tokenInput = document.getElementById("tokenInput");
-const runButton = document.getElementById("runButton");
 const reportEl = document.getElementById("report");
 const artifactsEl = document.getElementById("artifacts");
 const timelineEl = document.getElementById("timeline");
@@ -688,41 +686,6 @@ async function continueGuidedFlow() {
   }
 }
 
-async function runDemo() {
-  runButton.disabled = true;
-  runButton.textContent = "Running...";
-  reportEl.textContent = "Running...";
-  timelineEl.innerHTML = "";
-  artifactsEl.textContent = "Waiting for artifacts...";
-  capabilitiesEl.textContent = "Waiting for capability status...";
-
-  try {
-    const res = await fetch("/api/run", {
-      method: "POST",
-      headers: {"Content-Type": "application/json", ...authHeaders()},
-      body: JSON.stringify({
-        case: caseSelect.value,
-        backend: "llama_cpp",
-      }),
-    });
-    const payload = await res.json();
-    if (!res.ok) {
-      throw new Error(payload.detail || payload.error || "request failed");
-    }
-    reportEl.textContent = payload.report;
-    renderArtifacts(payload.artifact_paths);
-    renderCapabilities(payload.capabilities || payload.addons);
-    renderTimeline(payload.events);
-  } catch (err) {
-    reportEl.textContent = `error=${err.message}`;
-    artifactsEl.textContent = "No artifacts.";
-    capabilitiesEl.textContent = "No capability status.";
-  } finally {
-    runButton.disabled = false;
-    runButton.textContent = "Run Trace Demo";
-  }
-}
-
 async function createGoal() {
   createGoalButton.disabled = true;
   try {
@@ -978,7 +941,6 @@ async function refreshGoalEvents() {
   renderDerivedViews();
 }
 
-runButton.addEventListener("click", runDemo);
 startGuidedDemoButton.addEventListener("click", startGuidedDemo);
 continueGuidedFlowButton.addEventListener("click", continueGuidedFlow);
 consoleSendButton.addEventListener("click", sendConsoleMessage);
