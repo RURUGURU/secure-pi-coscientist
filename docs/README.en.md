@@ -112,23 +112,27 @@ selects the next safe action from the current goal state.
 This is the user-facing path. `python3 -m unittest` and
 `run_loopback_contract_check.py` are developer/verification commands.
 
-## Verify Without Installing Packages
+## Verify The Source Checkout
 
-The repository uses Python stdlib only.
+The repository uses Python stdlib only. Editable install is recommended for
+local development so plain `python3 -m unittest` can import `pi_agent` without a
+manual `PYTHONPATH`.
+
+```bash
+python3 -m pip install -e .
+python3 -m unittest discover -s tests -v
+python3 scripts/check_plan_consistency.py
+```
+
+For a no-install check, keep using `PYTHONPATH=src`.
 
 ```bash
 PYTHONPATH=src python3 -m unittest discover -s tests -v
 PYTHONPATH=src python3 scripts/check_plan_consistency.py
 ```
 
-Current source check summary:
-
-```text
-Ran 275 tests
-OK
-```
-
-Runtime is environment-dependent and is not an acceptance criterion.
+The source check must exit with `OK`. Test count and runtime are intentionally
+not part of the acceptance criterion because they change as coverage changes.
 
 ## Prepare Local LLM
 
@@ -252,6 +256,7 @@ public `DataAnalysisCard`.
 - [architecture.md](architecture.md): system architecture
 - [direct_ip_access.md](direct_ip_access.md): PC1/PC2 runbook
 - [pi_agent_capability_authoring.md](pi_agent_capability_authoring.md): PI Agent capability guide
+- [pi_agent_frontend_contract.md](pi_agent_frontend_contract.md): Web UI and future React/AG-UI contract
 - [pi_agent_goal_state_machine.md](pi_agent_goal_state_machine.md): goal state machine
 - [pi_agent_data_analysis_loop.md](pi_agent_data_analysis_loop.md): data-analysis loop
 - [pi_agent_threat_model.md](pi_agent_threat_model.md): threat model

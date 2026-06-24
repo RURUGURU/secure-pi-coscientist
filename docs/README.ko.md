@@ -73,17 +73,26 @@ LLM step은 PC1이 쓴 임의 텍스트를 그대로 받지 않습니다. PC1 go
 | Sentinel/public release validator | 구현 |
 | evidence validator와 go/no-go gate | 구현 |
 | public harness evidence envelope | 구현 |
-| regression suite | `275` tests passing |
+| regression suite | source validation command가 `OK`여야 함 |
 
 ## 최신 검증 결과
+
+```bash
+python3 -m pip install -e .
+python3 -m unittest discover -s tests -v
+python3 scripts/check_plan_consistency.py
+```
+
+설치 없이 source checkout만 확인할 때는 아래처럼 실행합니다.
 
 ```bash
 PYTHONPATH=src python3 -m unittest discover -s tests -v
 PYTHONPATH=src python3 scripts/check_plan_consistency.py
 ```
 
-현재 소스 검증 기준은 `275` tests, `OK`입니다. 실행 시간은 장비와 부하에 따라
-달라지므로 문서의 acceptance 기준에 포함하지 않습니다.
+현재 소스 검증 기준은 위 명령이 `OK`로 종료되는 것입니다. 테스트 개수와 실행
+시간은 기능 추가와 장비 부하에 따라 달라지므로 문서의 acceptance 기준에 포함하지
+않습니다.
 
 ## 참고 문서
 
@@ -92,6 +101,7 @@ PYTHONPATH=src python3 scripts/check_plan_consistency.py
 - [direct_ip_access.md](direct_ip_access.md): 상세 direct-IP runbook
 - [coscientist_comparison.ko.md](coscientist_comparison.ko.md): 외부 co-scientist 대비 범위
 - [pi_agent_capability_authoring.md](pi_agent_capability_authoring.md): PI Agent capability 작성법
+- [pi_agent_frontend_contract.md](pi_agent_frontend_contract.md): Web UI와 향후 React/AG-UI 연결 contract
 - [pi_agent_goal_state_machine.md](pi_agent_goal_state_machine.md): goal 상태 전이
 - [pi_agent_data_analysis_loop.md](pi_agent_data_analysis_loop.md): data-analysis loop
 - [pi_agent_threat_model.md](pi_agent_threat_model.md): threat model

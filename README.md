@@ -23,7 +23,7 @@
     <img alt="Python" src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white">
     <img alt="Dependencies" src="https://img.shields.io/badge/Dependencies-stdlib--only-0B6E4F?style=for-the-badge">
     <img alt="LLM" src="https://img.shields.io/badge/LLM-local%20llama.cpp-6B4EFF?style=for-the-badge">
-    <img alt="Tests" src="https://img.shields.io/badge/Tests-275%20passing-1F883D?style=for-the-badge">
+    <img alt="Tests" src="https://img.shields.io/badge/Tests-source%20OK-1F883D?style=for-the-badge">
   </p>
 
   <p>
@@ -204,8 +204,8 @@ proposal까지 처리합니다. 이후 `Continue Guided Flow`는 현재 상태�
 public evidence가 준비되어 있으면 report finalize까지 이어집니다.
 
 `Agent Conversation`은 PI, Human Gate, secure worker, local LLM, reporter의
-public event 흐름을 대화처럼 보여줍니다. 세부 goal 필드와 trace demo는 화면
-아래의 advanced 영역에 접혀 있습니다.
+public event 흐름을 대화처럼 보여줍니다. 세부 goal 필드와 command argument
+편집기는 화면 아래의 advanced 영역에 접혀 있습니다.
 
 스크립트가 실제로 끝까지 도는지 CLI로 확인하려면 self-check 모드를 사용합니다.
 
@@ -265,6 +265,15 @@ ID/path가 포함되어 Sentinel에서 차단됩니다.
 public contract가 깨지지 않았는지 확인하는 개발자용 검증입니다.
 
 ```bash
+python3 -m pip install -e .
+python3 -m unittest discover -s tests -v
+python3 scripts/check_plan_consistency.py
+python3 scripts/run_loopback_contract_check.py --session-id local-check-readme
+```
+
+설치 없이 source checkout만 확인할 때는 아래처럼 실행합니다.
+
+```bash
 PYTHONPATH=src python3 -m unittest discover -s tests -v
 PYTHONPATH=src python3 scripts/check_plan_consistency.py
 PYTHONPATH=src python3 scripts/run_loopback_contract_check.py --session-id local-check-readme
@@ -282,14 +291,15 @@ PYTHONPATH=src python3 scripts/run_loopback_contract_check.py --session-id local
 git clone https://github.com/RURUGURU/secure-pi-coscientist.git
 cd secure-pi-coscientist
 
-PYTHONPATH=src python3 scripts/run_local_user_flow.py
+python3 -m pip install -e .
+python3 scripts/run_local_user_flow.py
 ```
 
 개발자라면 그 다음에 전체 회귀를 확인합니다.
 
 ```bash
-PYTHONPATH=src python3 -m unittest discover -s tests -v
-PYTHONPATH=src python3 scripts/check_plan_consistency.py
+python3 -m unittest discover -s tests -v
+python3 scripts/check_plan_consistency.py
 ```
 
 ## PC1/PC2로 나누어 실행
@@ -365,11 +375,9 @@ TLS/mTLS, 접근 정책, 감사 로그는 기관 환경에 맞게 PC2 capability
 두고, PC1에는 public-safe evidence와 report만 전달되는 구조를 안정적으로
 확장해 가는 것입니다.
 
-현재 source check 기준:
-
-```text
-275 tests passing
-```
+현재 source check는 `python3 -m unittest discover -s tests -v`와
+`python3 scripts/check_plan_consistency.py`가 모두 통과해야 합니다. 테스트 개수는
+기능 추가에 따라 바뀌므로 문서의 acceptance 기준으로 고정하지 않습니다.
 
 ## 문서 구조
 
@@ -382,6 +390,7 @@ TLS/mTLS, 접근 정책, 감사 로그는 기관 환경에 맞게 PC2 capability
 | [docs/two_machine_setup.ko.md](docs/two_machine_setup.ko.md) | 장비 분리 실행이 필요할 때의 절차 |
 | [docs/coscientist_comparison.ko.md](docs/coscientist_comparison.ko.md) | 논문형 co-scientist와 이 프로젝트의 차이 |
 | [docs/pi_agent_capability_authoring.md](docs/pi_agent_capability_authoring.md) | PI Agent capability 작성법 |
+| [docs/pi_agent_frontend_contract.md](docs/pi_agent_frontend_contract.md) | Web UI와 향후 React/AG-UI 연결 contract |
 
 architecture, threat model, audit, red-team 문서는 [docs/](docs/)에 함께
 정리되어 있습니다.

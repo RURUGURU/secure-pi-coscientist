@@ -42,7 +42,6 @@ def finalize_artifacts(
         "backend": context.backend_name,
         "blocked_terms": blocked_terms or [],
         "capabilities": context.capability_statuses,
-        "addons": context.addon_statuses,
         "artifact_paths": context.artifact_paths,
         "artifact_paths_public": public_paths,
         "event_count": len(events),
@@ -60,5 +59,4 @@ def finalize_artifacts(
         events=events,
         blocked_terms=blocked_terms or [],
         capabilities=list(context.capability_statuses),
-        addons=list(context.addon_statuses),
     )

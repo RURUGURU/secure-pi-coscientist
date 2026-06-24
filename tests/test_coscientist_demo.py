@@ -64,8 +64,6 @@ class CoScientistDemoTests(unittest.TestCase):
             self.assertIn("research_card", trace_text)
             self.assertIn("review", {row["name"] for row in result.capabilities})
             self.assertIn("evolve", {row["name"] for row in result.capabilities})
-            self.assertIn("review", {row["name"] for row in result.addons})
-            self.assertIn("evolve", {row["name"] for row in result.addons})
             self.assertTrue(Path(result.artifact_paths["summary"]).exists())
             self.assertTrue(Path(result.artifact_paths["report_html"]).exists())
             self.assertEqual(result.artifact_paths_public["summary"], f"{result.trace_id}/summary.json")
@@ -190,19 +188,47 @@ class WebApiSecurityTests(unittest.TestCase):
         finally:
             conn.close()
 
-    def test_run_api_rejects_non_llama_cpp_backend_names(self) -> None:
+    def test_compatibility_api_is_disabled_by_default(self) -> None:
         status, payload = self._request("GET", "/api/health")
         self.assertEqual(status, 200)
         self.assertEqual(payload["status"], "ok")
+        self.assertFalse(payload["compat_api_enabled"])
 
         status, payload = self._request(
             "POST",
             "/api/run",
-            body='{"case":"safe_demo","backend":"fixture"}',
+            body='{"case":"safe_demo","backend":"llama_cpp"}',
             headers={"Content-Type": "application/json"},
         )
-        self.assertEqual(status, 400)
-        self.assertEqual(payload["error"], "bad_request")
+        self.assertEqual(status, 404)
+        self.assertEqual(payload["error"], "not_found")
+
+        status, payload = self._request("GET", "/api/trace/demo-012345abcdef")
+        self.assertEqual(status, 404)
+        self.assertEqual(payload["error"], "not_found")
+
+    def test_run_api_rejects_non_llama_cpp_backend_names_when_compat_enabled(self) -> None:
+        old_compat = os.environ.get("PI_AGENT_ENABLE_COMPAT_API")
+        os.environ["PI_AGENT_ENABLE_COMPAT_API"] = "1"
+        try:
+            status, payload = self._request("GET", "/api/health")
+            self.assertEqual(status, 200)
+            self.assertEqual(payload["status"], "ok")
+            self.assertTrue(payload["compat_api_enabled"])
+
+            status, payload = self._request(
+                "POST",
+                "/api/run",
+                body='{"case":"safe_demo","backend":"fixture"}',
+                headers={"Content-Type": "application/json"},
+            )
+            self.assertEqual(status, 400)
+            self.assertEqual(payload["error"], "bad_request")
+        finally:
+            if old_compat is None:
+                os.environ.pop("PI_AGENT_ENABLE_COMPAT_API", None)
+            else:
+                os.environ["PI_AGENT_ENABLE_COMPAT_API"] = old_compat
 
     def test_fixture_run_result_uses_public_artifacts_without_local_paths(self) -> None:
         result = run_coscientist_demo("safe_demo", self.temp_dir.name, backend=FixtureLLMBackend())
@@ -211,13 +237,23 @@ class WebApiSecurityTests(unittest.TestCase):
         self.assertNotIn(self.temp_dir.name, str(result.artifact_paths_public))
 
     def test_invalid_trace_id_is_rejected_before_path_lookup(self) -> None:
-        status, payload = self._request("GET", "/api/trace/%2e%2e/x")
-        self.assertEqual(status, 400)
-        self.assertEqual(payload["error"], "bad_trace_id")
+        old_compat = os.environ.get("PI_AGENT_ENABLE_COMPAT_API")
+        os.environ["PI_AGENT_ENABLE_COMPAT_API"] = "1"
+        try:
+            status, payload = self._request("GET", "/api/trace/%2e%2e/x")
+            self.assertEqual(status, 400)
+            self.assertEqual(payload["error"], "bad_trace_id")
+        finally:
+            if old_compat is None:
+                os.environ.pop("PI_AGENT_ENABLE_COMPAT_API", None)
+            else:
+                os.environ["PI_AGENT_ENABLE_COMPAT_API"] = old_compat
 
     def test_token_required_mode_rejects_missing_token_for_run(self) -> None:
         old_token = os.environ.get("PI_AGENT_WEB_TOKEN")
         old_base_url = os.environ.get("LLAMA_CPP_BASE_URL")
+        old_compat = os.environ.get("PI_AGENT_ENABLE_COMPAT_API")
+        os.environ["PI_AGENT_ENABLE_COMPAT_API"] = "1"
         os.environ["PI_AGENT_WEB_TOKEN"] = "test-token"
         os.environ["LLAMA_CPP_BASE_URL"] = "http://127.0.0.1:9"
         try:
@@ -239,6 +275,9 @@ class WebApiSecurityTests(unittest.TestCase):
             self.assertEqual(status, 200)
             self.assertEqual(payload["status"], "llama_cpp_unavailable")
             self.assertIn("capabilities", payload)
+            self.assertIn("artifact_paths_public", payload)
+            self.assertNotIn("artifact_paths", payload)
+            self.assertNotIn("addons", payload)
             self.assertIn("runner_reporter", {row["name"] for row in payload["capabilities"]})  # type: ignore[index]
         finally:
             if old_token is None:
@@ -249,11 +288,17 @@ class WebApiSecurityTests(unittest.TestCase):
                 os.environ.pop("LLAMA_CPP_BASE_URL", None)
             else:
                 os.environ["LLAMA_CPP_BASE_URL"] = old_base_url
+            if old_compat is None:
+                os.environ.pop("PI_AGENT_ENABLE_COMPAT_API", None)
+            else:
+                os.environ["PI_AGENT_ENABLE_COMPAT_API"] = old_compat
 
     def test_token_required_mode_protects_trace_reads(self) -> None:
         old_token = os.environ.get("PI_AGENT_WEB_TOKEN")
         old_base_url = os.environ.get("LLAMA_CPP_BASE_URL")
+        old_compat = os.environ.get("PI_AGENT_ENABLE_COMPAT_API")
         os.environ.pop("PI_AGENT_WEB_TOKEN", None)
+        os.environ["PI_AGENT_ENABLE_COMPAT_API"] = "1"
         os.environ["LLAMA_CPP_BASE_URL"] = "http://127.0.0.1:9"
         try:
             status, payload = self._request(
@@ -287,6 +332,10 @@ class WebApiSecurityTests(unittest.TestCase):
                 os.environ.pop("LLAMA_CPP_BASE_URL", None)
             else:
                 os.environ["LLAMA_CPP_BASE_URL"] = old_base_url
+            if old_compat is None:
+                os.environ.pop("PI_AGENT_ENABLE_COMPAT_API", None)
+            else:
+                os.environ["PI_AGENT_ENABLE_COMPAT_API"] = old_compat
 
 
 class DirectIpCheckScriptTests(unittest.TestCase):
@@ -2320,6 +2369,7 @@ class PlanConsistencyTests(unittest.TestCase):
                 "docs/direct_ip_access.md",
                 "docs/pi_agent_acceptance_audit.md",
                 "docs/pi_agent_capability_authoring.md",
+                "docs/pi_agent_frontend_contract.md",
                 "docs/pi_agent_goal_state_machine.md",
                 "docs/github_publish_checklist.md",
                 "docs/verification_report.md",
@@ -2362,6 +2412,7 @@ class PlanConsistencyTests(unittest.TestCase):
                 "docs/direct_ip_access.md",
                 "docs/pi_agent_acceptance_audit.md",
                 "docs/pi_agent_capability_authoring.md",
+                "docs/pi_agent_frontend_contract.md",
                 "docs/pi_agent_goal_state_machine.md",
                 "docs/github_publish_checklist.md",
                 "docs/verification_report.md",
@@ -2404,6 +2455,7 @@ class PlanConsistencyTests(unittest.TestCase):
                 "docs/direct_ip_access.md",
                 "docs/pi_agent_acceptance_audit.md",
                 "docs/pi_agent_capability_authoring.md",
+                "docs/pi_agent_frontend_contract.md",
                 "docs/pi_agent_goal_state_machine.md",
                 "docs/github_publish_checklist.md",
                 "docs/verification_report.md",

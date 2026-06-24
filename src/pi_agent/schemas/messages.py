@@ -115,4 +115,3 @@ class CoScientistRunResult:
     events: list[dict[str, Any]] = field(default_factory=list)
     blocked_terms: list[str] = field(default_factory=list)
     capabilities: list[dict[str, str]] = field(default_factory=list)
-    addons: list[dict[str, str]] = field(default_factory=list)

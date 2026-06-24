@@ -64,7 +64,6 @@ GoalState(
     pending_step_id=None,
     approved_step_id=None,
     blocked_reason=None,
-    last_private_seq=0,
     last_public_seq=0,
     llm_status="unknown",
     last_public_event_id=None,
@@ -75,8 +74,8 @@ Rules:
 
 - `status` is coarse and UI-facing.
 - `phase` is the state-machine position.
-- `last_private_seq` is PC2-only.
 - `last_public_seq` is visible to PC1.
+- `last_private_seq` is storage-only and must not appear in public API responses.
 - `pending_step_id` can point to only one proposal.
 - `approved_step_id` can point to only one unconsumed approval.
 - `blocked_reason` must be public-safe.

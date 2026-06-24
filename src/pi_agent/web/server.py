@@ -10,6 +10,7 @@ from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
 from pi_agent.contracts.cards import validate_public_data_analysis_card_payload, validate_public_report_card_payload
+from pi_agent.contracts.frontend import frontend_contract
 from pi_agent.contracts.release import PublicReleaseError, validate_public_payload
 from pi_agent.goals.approval import ProposalApprovalError
 from pi_agent.goals.store import GOAL_ID_RE, GoalStore
@@ -74,6 +75,10 @@ def _collect_public_cards(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 card_with_source["source_event_id"] = str(event.get("event_id", ""))
                 cards_by_id[card_id] = card_with_source
     return list(cards_by_id.values())
+
+
+def _compat_api_enabled() -> bool:
+    return os.environ.get("PI_AGENT_ENABLE_COMPAT_API") == "1"
 
 
 def _collect_public_report_events(events: list[dict[str, Any]], cards: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -327,7 +332,16 @@ def make_handler(output_root: str | Path):
                 self._send_file(STATIC_DIR / "style.css", "text/css; charset=utf-8")
                 return
             if parsed.path == "/api/health":
-                self._send_json({"status": "ok", "auth_required": bool(os.environ.get("PI_AGENT_WEB_TOKEN"))})
+                self._send_json(
+                    {
+                        "status": "ok",
+                        "auth_required": bool(os.environ.get("PI_AGENT_WEB_TOKEN")),
+                        "compat_api_enabled": _compat_api_enabled(),
+                    }
+                )
+                return
+            if parsed.path == "/api/frontend-contract":
+                self._send_json(frontend_contract())
                 return
             if parsed.path.startswith("/api/goals/") and parsed.path.endswith("/events"):
                 if not self._is_authorized():
@@ -346,6 +360,9 @@ def make_handler(output_root: str | Path):
                 self._send_json({"goal_id": goal_id, "events": events})
                 return
             if parsed.path.startswith("/api/trace/"):
+                if not _compat_api_enabled():
+                    self._send_json({"error": "not_found"}, HTTPStatus.NOT_FOUND)
+                    return
                 trace_id = unquote(parsed.path.removeprefix("/api/trace/"))
                 trace_path = self._resolve_trace_path(trace_id)
                 if trace_path is None:
@@ -387,6 +404,9 @@ def make_handler(output_root: str | Path):
             if parsed.path != "/api/run":
                 self._send_json({"error": "not_found"}, HTTPStatus.NOT_FOUND)
                 return
+            if not _compat_api_enabled():
+                self._send_json({"error": "not_found"}, HTTPStatus.NOT_FOUND)
+                return
             if not self._is_authorized():
                 self._send_json({"error": "unauthorized"}, HTTPStatus.UNAUTHORIZED)
                 return
@@ -411,12 +431,10 @@ def make_handler(output_root: str | Path):
                     "trace_id": result.trace_id,
                     "events": events,
                     "report": _public_string(result.report, root, result.trace_id),
-                    "artifact_paths": result.artifact_paths_public,
                     "artifact_paths_public": result.artifact_paths_public,
                     "backend": result.backend,
                     "blocked_terms": result.blocked_terms,
                     "capabilities": result.capabilities,
-                    "addons": result.addons,
                 },
                 HTTPStatus.OK,
             )

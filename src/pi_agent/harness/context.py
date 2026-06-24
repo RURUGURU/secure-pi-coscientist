@@ -21,22 +21,11 @@ class RunContext:
     def add_artifact(self, name: str, path: str | Path) -> None:
         self.artifact_paths[name] = str(path)
 
-    @property
-    def addon_statuses(self) -> list[dict[str, str]]:
-        """Compatibility alias for clients that still read addon status rows."""
-
-        return self.capability_statuses
-
     def add_capability_status(self, name: str, status: str, stage: str = "") -> None:
         entry = {"name": name, "status": status}
         if stage:
             entry["stage"] = stage
         self.capability_statuses.append(entry)
-
-    def add_addon_status(self, name: str, status: str, stage: str = "") -> None:
-        """Compatibility alias; new code should call add_capability_status."""
-
-        self.add_capability_status(name, status, stage)
 
 
 def create_run_context(

@@ -80,7 +80,6 @@ PYTHONPATH=src python3 scripts/check_plan_consistency.py
 Current local source result:
 
 ```text
-Ran 274 tests
 OK
 ```
 
@@ -96,7 +95,7 @@ red_team_coverage=loaded
 
 ## QA/QC Status
 
-- Unit tests: Pass, 274 tests.
+- Unit tests: Pass when the source validation command exits with `OK`.
 - Plan consistency: Pass.
 - Synthetic data only: Pass by repository contents.
 - Real PHI safety: Not applicable.

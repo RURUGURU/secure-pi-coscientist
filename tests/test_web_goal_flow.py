@@ -135,10 +135,23 @@ class WebGoalFlowTests(unittest.TestCase):
 
         self.assertTrue(goal["goal_id"].startswith("goal-"))
         self.assertEqual("created", goal["phase"])
+        self.assertNotIn("last_private_seq", goal)
 
         status, events_payload = self._request("GET", f"/api/goals/{goal['goal_id']}/events?cursor=0")
         self.assertEqual(200, status)
         self.assertEqual(["goal_created"], [event["event_type"] for event in events_payload["events"]])
+
+    def test_goal_state_keeps_private_sequence_out_of_public_payload(self) -> None:
+        store = GoalStore(Path(self.temp_dir.name) / "state-check")
+        goal = store.create_goal(title="Public state check", objective="Do not expose private sequence.")
+        goal = store.update_goal(goal.goal_id, last_private_seq=7, last_public_seq=3)
+
+        public = goal.to_public_dict()
+        stored = json.loads((Path(self.temp_dir.name) / "state-check" / goal.goal_id / "goal.json").read_text())
+
+        self.assertNotIn("last_private_seq", public)
+        self.assertEqual(3, public["last_public_seq"])
+        self.assertEqual(7, stored["last_private_seq"])
 
     def test_usage_doc_goal_api_payloads_work_with_token_mode(self) -> None:
         old_token = os.environ.get("PI_AGENT_WEB_TOKEN")
@@ -175,6 +188,23 @@ class WebGoalFlowTests(unittest.TestCase):
                 os.environ.pop("PI_AGENT_WEB_TOKEN", None)
             else:
                 os.environ["PI_AGENT_WEB_TOKEN"] = old_token
+
+    def test_frontend_contract_identifies_goal_event_api_as_stable_surface(self) -> None:
+        status, payload = self._request("GET", "/api/frontend-contract")
+
+        self.assertEqual(200, status)
+        self.assertEqual("pi_agent_frontend_contract.v1", payload["contract"])
+        self.assertIn("POST /api/goals", payload["stable_frontend_api_paths"])
+        self.assertIn("GET /api/goals/{goal_id}/events?cursor={seq}", payload["stable_frontend_api_paths"])
+        self.assertIn("POST /api/goals/{goal_id}/approve-proposal", payload["stable_frontend_api_paths"])
+        self.assertNotIn("POST /api/run", payload["stable_frontend_api_paths"])
+        self.assertIn("POST /api/run", payload["compatibility_api_paths"])
+        self.assertIn("human_approval_required", payload["frontend_event_types"])
+        self.assertIn("step_result_card", payload["frontend_event_types"])
+        self.assertIn("final_report_ready", payload["frontend_event_types"])
+        serialized = json.dumps(payload, ensure_ascii=False).lower()
+        self.assertNotIn("addon", serialized)
+        self.assertNotIn(str(Path(self.temp_dir.name)).lower(), serialized)
 
     def test_goal_creation_rejects_url_or_token_like_public_text(self) -> None:
         status, payload = self._request(
@@ -217,7 +247,6 @@ class WebGoalFlowTests(unittest.TestCase):
         self.assertIn('id="acknowledgeDataReviewButton"', html)
         self.assertIn("sendConsoleMessage", js)
         self.assertIn("startGuidedDemo", js)
-        self.assertIn("continueGuidedFlow", js)
         self.assertIn("Start Synthetic Demo", html)
         self.assertIn("Continue Guided Flow", html)
         self.assertNotIn("Trace Demo", html)

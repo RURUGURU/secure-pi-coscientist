@@ -53,8 +53,12 @@ class GoalState:
     def create(cls, title: str, objective: str) -> "GoalState":
         return cls(goal_id=f"goal-{secrets.token_hex(6)}", title=title, objective=objective)
 
+    def to_storage_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
     def to_public_dict(self) -> dict[str, Any]:
-        payload = asdict(self)
+        payload = self.to_storage_dict()
+        payload.pop("last_private_seq", None)
         validate_public_payload(payload)
         return payload
 
@@ -68,6 +72,7 @@ class GoalStore:
 
     def create_goal(self, title: str, objective: str) -> GoalState:
         goal = GoalState.create(title=title, objective=objective)
+        goal.to_public_dict()
         self._write_goal(goal)
         return goal
 
@@ -315,7 +320,7 @@ class GoalStore:
         return events
 
     def _write_goal(self, goal: GoalState) -> None:
-        payload = goal.to_public_dict()
+        payload = goal.to_storage_dict()
         goal_dir = self._goal_dir(goal.goal_id)
         goal_dir.mkdir(parents=True, exist_ok=True)
         (goal_dir / "goal.json").write_text(

@@ -29,20 +29,27 @@ cd secure-pi-coscientist
 
 private repository이므로 GitHub 계정 권한이 필요합니다.
 
-## 3. Python 동작 확인
+## 3. Python 설치와 동작 확인
 
-패키지 설치 없이 바로 테스트할 수 있습니다.
+개발 checkout에서는 editable install을 권장합니다. 의존성은 stdlib-only이지만,
+이 설정을 해두면 `PYTHONPATH` 없이도 `pi_agent` package를 import할 수 있습니다.
 
 ```bash
 python3 --version
+python3 -m pip install -e .
+python3 -m unittest discover -s tests -v
+python3 scripts/check_plan_consistency.py
+```
+
+설치 없이 확인해야 하는 환경에서는 아래처럼 `PYTHONPATH=src`를 붙여 실행합니다.
+
+```bash
 PYTHONPATH=src python3 -m unittest discover -s tests -v
 PYTHONPATH=src python3 scripts/check_plan_consistency.py
 ```
 
-현재 검증된 기준:
-
-현재 소스 검증 기준은 `274` tests, `OK`입니다. 실행 시간은 장비와 부하에 따라
-달라질 수 있습니다.
+현재 소스 검증 기준은 위 명령이 `OK`로 종료되는 것입니다. 테스트 개수와 실행
+시간은 기능 추가와 장비 부하에 따라 달라질 수 있습니다.
 
 ## 4. llama.cpp 설치
 
