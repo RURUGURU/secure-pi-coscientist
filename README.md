@@ -126,6 +126,19 @@ PI role은 `manifest_id`, `artifact_id`, `evidence_ref` 같은 안전한 ID만
 텍스트가 아니라 PC2가 이미 release한 public evidence refs로 다시 구성된
 `pi_agent_public_harness.v1` bundle을 받습니다.
 
+## 실제 Web UI 캡처
+
+아래 화면은 PC1 Web UI에서 synthetic goal을 만들고, approval gate를 거쳐
+PC2 secure worker 결과와 public report를 확인하는 흐름입니다.
+
+| 시작 화면 | Human approval |
+| --- | --- |
+| <img src="docs/assets/screenshots/secure-pi-gpu-01-start.png" alt="Secure PI Co-Scientist start screen" width="100%"> | <img src="docs/assets/screenshots/secure-pi-gpu-02-approval.png" alt="Secure PI Co-Scientist approval screen" width="100%"> |
+
+| Secure worker result | Final public report |
+| --- | --- |
+| <img src="docs/assets/screenshots/secure-pi-gpu-03-worker-result.png" alt="Secure worker result screen" width="100%"> | <img src="docs/assets/screenshots/secure-pi-gpu-04-final-report.png" alt="Final public report screen" width="100%"> |
+
 ## 사용 시나리오
 
 사용자는 테스트 스크립트를 먼저 보는 사람이 아니라, **연구 질문을 만들고,
@@ -305,6 +318,22 @@ python3 scripts/check_plan_consistency.py
 ## PC1/PC2로 나누어 실행
 
 PC2는 local LLM과 private registry를 가진 secure worker입니다.
+
+PC2에서 local LLM을 GPU로 띄우려면 `llama.cpp` CUDA 빌드나 CUDA server
+컨테이너를 사용합니다. Docker NVIDIA runtime이 있는 서버에서는 아래처럼
+loopback에만 바인딩합니다.
+
+```bash
+docker run -d --name pi-agent-llama-gpu --gpus all --network host \
+  -v "$HOME/.cache/huggingface:/root/.cache/huggingface" \
+  ghcr.io/ggml-org/llama.cpp:server-cuda \
+  -hf unsloth/Qwen3.5-4B-GGUF:UD-Q4_K_XL \
+  --host 127.0.0.1 --port 8080 \
+  -c 2048 -ngl 99 --reasoning off --reasoning-budget 0 -n 512
+```
+
+native `llama-server`를 직접 쓸 때도 핵심은 `-ngl 99`처럼 GPU layer를
+offload하는 것입니다.
 
 ```bash
 export PI_AGENT_WORKER_TOKEN='<random-session-token>'

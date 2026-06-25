@@ -22,7 +22,19 @@ PC1 browser / CLI
 The local LLM endpoint should bind only to loopback on PC2:
 
 ```bash
-llama-server -hf unsloth/Qwen3.5-4B-GGUF:UD-Q4_K_XL --host 127.0.0.1 --port 8080
+llama-server -hf unsloth/Qwen3.5-4B-GGUF:UD-Q4_K_XL --host 127.0.0.1 --port 8080 -ngl 99
+```
+
+If the host has Docker NVIDIA runtime but no local CUDA toolkit, use the CUDA
+server image and keep the endpoint on PC2 loopback:
+
+```bash
+docker run -d --name pi-agent-llama-gpu --gpus all --network host \
+  -v "$HOME/.cache/huggingface:/root/.cache/huggingface" \
+  ghcr.io/ggml-org/llama.cpp:server-cuda \
+  -hf unsloth/Qwen3.5-4B-GGUF:UD-Q4_K_XL \
+  --host 127.0.0.1 --port 8080 \
+  -c 2048 -ngl 99 --reasoning off --reasoning-budget 0 -n 512
 ```
 
 The worker may bind to a specific direct interface when it is protected by a token, a PC1 IP allowlist, and a firewall. Valid direct-run addresses are RFC1918 LAN IPs or numeric private overlay IPs in `100.64.0.0/10`; public IPs and DNS names are still rejected:

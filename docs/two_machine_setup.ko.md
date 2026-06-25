@@ -43,12 +43,27 @@ PC2에서:
 llama-server -hf unsloth/Qwen3.5-4B-GGUF:UD-Q4_K_XL --host 127.0.0.1 --port 8080
 ```
 
+GPU로 실행하려면 `llama.cpp` CUDA 빌드에 `-ngl 99`처럼 GPU layer offload 값을
+줍니다. CUDA toolkit 설치 없이 Docker NVIDIA runtime을 쓸 수 있는 서버라면
+CUDA server 이미지를 loopback에만 바인딩합니다.
+
+```bash
+docker run -d --name pi-agent-llama-gpu --gpus all --network host \
+  -v "$HOME/.cache/huggingface:/root/.cache/huggingface" \
+  ghcr.io/ggml-org/llama.cpp:server-cuda \
+  -hf unsloth/Qwen3.5-4B-GGUF:UD-Q4_K_XL \
+  --host 127.0.0.1 --port 8080 \
+  -c 2048 -ngl 99 --reasoning off --reasoning-budget 0 -n 512
+```
+
 다른 PC2 터미널에서:
 
 ```bash
 export LLAMA_CPP_BASE_URL=http://127.0.0.1:8080
 export LLAMA_CPP_MODEL=qwen3.5-4b
 PYTHONPATH=src python3 scripts/check_llama_cpp.py
+curl -fsS http://127.0.0.1:8080/health
+nvidia-smi
 ```
 
 ## 3. PC2 readiness evidence 생성
