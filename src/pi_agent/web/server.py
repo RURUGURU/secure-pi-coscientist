@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import ipaddress
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import mimetypes
@@ -80,6 +81,48 @@ def _collect_public_cards(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 def _compat_api_enabled() -> bool:
     return os.environ.get("PI_AGENT_ENABLE_COMPAT_API") == "1"
+
+
+def _worker_endpoint_kind(worker_url: str) -> str:
+    """Classify worker connectivity without exposing the configured URL."""
+
+    clean = worker_url.strip()
+    if not clean:
+        return "not_configured"
+    parsed = urlparse(clean)
+    host = parsed.hostname or ""
+    if not host:
+        return "invalid"
+    if host == "localhost":
+        return "loopback"
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return "hostname"
+    if address.is_loopback:
+        return "loopback"
+    if address.version == 4 and address in ipaddress.ip_network("100.64.0.0/10"):
+        return "private_overlay_ipv4"
+    if address.is_private:
+        return "private_ipv4" if address.version == 4 else "private_ipv6"
+    if address.is_global:
+        return "public_ip"
+    return "non_global_ip"
+
+
+def _runtime_health() -> dict[str, Any]:
+    worker_url = os.environ.get("PI_WORKER_URL", "").strip()
+    worker_token = os.environ.get("PI_AGENT_WORKER_TOKEN", "").strip()
+    worker_url_configured = bool(worker_url)
+    worker_auth_configured = bool(worker_token)
+    worker_configured = worker_url_configured and worker_auth_configured
+    return {
+        "worker_configured": worker_configured,
+        "worker_url_configured": worker_url_configured,
+        "worker_auth_configured": worker_auth_configured,
+        "worker_endpoint_kind": _worker_endpoint_kind(worker_url),
+        "run_mode": "remote_worker" if worker_configured else "local_api_only",
+    }
 
 
 def _collect_public_report_events(events: list[dict[str, Any]], cards: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -335,6 +378,7 @@ def make_handler(output_root: str | Path):
                         "status": "ok",
                         "auth_required": bool(os.environ.get("PI_AGENT_WEB_TOKEN")),
                         "compat_api_enabled": _compat_api_enabled(),
+                        **_runtime_health(),
                     }
                 )
                 return

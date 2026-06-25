@@ -261,6 +261,7 @@ p {
 .approval-list,
 .guided-flow,
 .capability-list,
+.operator-readiness,
 .report-section-list {
   display: grid;
   gap: 10px;
@@ -435,6 +436,7 @@ pre {
 .guided-step,
 .report-section,
 .capability-row,
+.operator-next-action,
 .report-empty,
 .empty-state {
   border: 1px solid var(--line);
@@ -554,6 +556,21 @@ pre {
   background: #fff;
 }
 
+.capability-row.success {
+  border-color: #c5e4d2;
+  background: var(--green-soft);
+}
+
+.capability-row.warning {
+  border-color: #ecd7ad;
+  background: var(--amber-soft);
+}
+
+.capability-row.danger {
+  border-color: #efc6cb;
+  background: var(--red-soft);
+}
+
 .capability-row span {
   color: var(--muted);
   font-size: 12px;
@@ -562,6 +579,25 @@ pre {
 
 .capability-row small {
   grid-column: 1 / -1;
+}
+
+.operator-next-action {
+  background: var(--blue-soft);
+  border-color: #c7dbef;
+}
+
+.operator-next-action strong {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--blue-strong);
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.operator-next-action p {
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.45;
 }
 
 .error-banner {

@@ -30,7 +30,7 @@ card를 검토하고, 마지막 report를 확인한다.
 
 | Path | UI 역할 |
 | --- | --- |
-| `GET /api/health` | backend 상태 확인 |
+| `GET /api/health` | backend 상태와 raw 값 없는 worker readiness 확인 |
 | `GET /api/frontend-contract` | UI가 의존할 public contract 확인 |
 | `POST /api/goals` | 새 연구 goal 생성 |
 | `GET /api/goals/{goal_id}/events?cursor={seq}` | append-only event 읽기 |
@@ -90,6 +90,19 @@ pi_agent_goal_events.v1`로 노출된다.
 
 나중에 streaming UI가 필요하면 이 event stream을 SSE 또는 AG-UI adapter로
 감싸면 된다. backend의 기본 의미는 event type과 public payload가 소유한다.
+
+## Runtime Health
+
+`GET /api/health`는 화면에서 다음 작업을 안내하기 위한 runtime readiness를
+반환한다. 이 값은 raw worker URL, token, LLM URL을 포함하지 않는다.
+
+| Key | 의미 |
+| --- | --- |
+| `worker_configured` | `PI_WORKER_URL`과 `PI_AGENT_WORKER_TOKEN`이 모두 있는지 |
+| `worker_url_configured` | worker URL 설정 여부만 표시 |
+| `worker_auth_configured` | worker token 설정 여부만 표시 |
+| `worker_endpoint_kind` | `loopback`, `private_ipv4`, `private_overlay_ipv4`, `hostname`, `public_ip` 같은 분류 |
+| `run_mode` | `remote_worker` 또는 `local_api_only` |
 
 ## Approval Contract
 

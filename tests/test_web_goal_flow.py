@@ -241,6 +241,34 @@ class WebGoalFlowTests(unittest.TestCase):
         self.assertNotIn("addon", serialized)
         self.assertNotIn(str(Path(self.temp_dir.name)).lower(), serialized)
 
+    def test_health_reports_worker_readiness_without_raw_worker_config(self) -> None:
+        old_worker_url = os.environ.get("PI_WORKER_URL")
+        old_worker_token = os.environ.get("PI_AGENT_WORKER_TOKEN")
+        os.environ["PI_WORKER_URL"] = "http://100.64.0.10:9000"
+        os.environ["PI_AGENT_WORKER_TOKEN"] = "worker-token"
+        try:
+            status, payload = self._request("GET", "/api/health")
+        finally:
+            if old_worker_url is None:
+                os.environ.pop("PI_WORKER_URL", None)
+            else:
+                os.environ["PI_WORKER_URL"] = old_worker_url
+            if old_worker_token is None:
+                os.environ.pop("PI_AGENT_WORKER_TOKEN", None)
+            else:
+                os.environ["PI_AGENT_WORKER_TOKEN"] = old_worker_token
+
+        self.assertEqual(200, status)
+        self.assertEqual("ok", payload["status"])
+        self.assertTrue(payload["worker_configured"])
+        self.assertTrue(payload["worker_url_configured"])
+        self.assertTrue(payload["worker_auth_configured"])
+        self.assertEqual("private_overlay_ipv4", payload["worker_endpoint_kind"])
+        self.assertEqual("remote_worker", payload["run_mode"])
+        serialized = json.dumps(payload, ensure_ascii=False)
+        self.assertNotIn("100.64.0.10", serialized)
+        self.assertNotIn("worker-token", serialized)
+
     def test_goal_creation_rejects_url_or_token_like_public_text(self) -> None:
         status, payload = self._request(
             "POST",
@@ -268,11 +296,14 @@ class WebGoalFlowTests(unittest.TestCase):
         self.assertIn("Research Console", app)
         self.assertIn("Agent Event Stream", app)
         self.assertIn("Guided Flow", app)
+        self.assertIn("Operator Next Step", app)
         self.assertIn("Approval Queue", app)
         self.assertIn("Final Report", app)
         self.assertIn("Capability Status", app)
         self.assertIn("Start Synthetic Demo", app)
         self.assertIn("Continue Guided Flow", app)
+        self.assertIn("nextOperatorAction", app)
+        self.assertIn("OperatorReadiness", app)
         self.assertIn("approveAndRunConsoleStep", app)
         self.assertIn("finalizeConsoleReport", app)
         self.assertIn("latestUnacknowledgedReview", app)

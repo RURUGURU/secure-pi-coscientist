@@ -141,6 +141,18 @@ data preflight, metric analysis, error analysis, local LLM proposal, public repo
 | --- | --- |
 | <img src="docs/assets/screenshots/secure-pi-gpu-03-worker-result.png" alt="Secure worker result screen" width="100%"> | <img src="docs/assets/screenshots/secure-pi-gpu-04-final-report.png" alt="Final public report screen" width="100%"> |
 
+`Operator Next Step` 패널은 현재 연결 상태와 goal phase를 보고 다음에 해야 할
+작업을 직접 보여줍니다. PC2 worker URL이나 token은 화면에 표시하지 않고,
+`loopback`, `private_overlay_ipv4`, `remote_worker` 같은 분류만 표시합니다.
+
+| Approval 대기 | local LLM 대기 |
+| --- | --- |
+| <img src="docs/assets/screenshots/secure-pi-operator-01-approval.png" alt="Operator next step approval screen" width="100%"> | <img src="docs/assets/screenshots/secure-pi-operator-02-waiting-llm.png" alt="Operator next step waiting for local LLM screen" width="100%"> |
+
+모바일 폭에서도 같은 흐름이 한 열로 접힙니다.
+
+<img src="docs/assets/screenshots/secure-pi-operator-03-mobile.png" alt="Secure PI Co-Scientist mobile operator flow" width="360">
+
 ## 사용 시나리오
 
 사용자는 테스트 스크립트를 먼저 보는 사람이 아니라, **연구 질문을 만들고,

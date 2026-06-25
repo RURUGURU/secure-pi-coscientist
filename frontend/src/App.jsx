@@ -435,6 +435,72 @@ function CapabilityStatus({ health, events }) {
   );
 }
 
+function nextOperatorAction(health, goal, events) {
+  if (!health?.worker_configured) {
+    if (health?.worker_url_configured && !health?.worker_auth_configured) {
+      return "PC1 Web UI에 PI_AGENT_WORKER_TOKEN을 설정한 뒤 서버를 다시 시작합니다.";
+    }
+    if (!health?.worker_url_configured && health?.worker_auth_configured) {
+      return "PC1 Web UI에 PI_WORKER_URL=http://<pc2-ip>:9000 값을 설정합니다.";
+    }
+    return "PC2에서 GPU llama.cpp와 secure worker를 띄운 뒤 PC1 Web UI를 worker env와 함께 시작합니다.";
+  }
+  if (events.length === 0) return "Start Synthetic Demo를 눌러 첫 data preflight proposal을 만듭니다.";
+  if (goal?.phase === "waiting_approval") return "Approval Queue에서 proposal_hash를 확인하고 Approve & Run을 누릅니다.";
+  if (goal?.phase === "waiting_for_llm") return "PC2의 llama.cpp health를 확인한 뒤 Continue Guided Flow로 같은 step을 재시도합니다.";
+  if (latestUnacknowledgedReview(events)) return "Data preflight review 항목을 확인하고 Acknowledge Review를 누릅니다.";
+  if (canFinalizeGuidedReport(events)) return "Final Report를 생성해 public-safe report를 확인합니다.";
+  if (!hasFinalReport(events)) return "Continue Guided Flow로 다음 secure worker step을 진행합니다.";
+  return "Public report가 준비되었습니다. 필요한 경우 새 session으로 다음 연구 질문을 시작합니다.";
+}
+
+function OperatorReadiness({ health, goal, events }) {
+  const workerReady = Boolean(health?.worker_configured);
+  const rows = [
+    {
+      label: "PC1 Web UI",
+      value: health?.status === "ok" ? "ready" : "checking",
+      help: health?.auth_required ? "API token mode" : "local operator mode",
+      tone: health?.status === "ok" ? "success" : "warning",
+    },
+    {
+      label: "PC2 Worker Config",
+      value: workerReady ? "configured" : "missing",
+      help: workerReady ? "PI_WORKER_URL + token present" : "PC1 needs worker URL and token env",
+      tone: workerReady ? "success" : "warning",
+    },
+    {
+      label: "Worker Endpoint",
+      value: health?.worker_endpoint_kind || "unknown",
+      help: "raw IP/URL is never rendered in the browser",
+      tone: health?.worker_endpoint_kind === "public_ip" ? "danger" : "neutral",
+    },
+    {
+      label: "Run Mode",
+      value: health?.run_mode || "loading",
+      help: workerReady ? "remote secure worker calls enabled" : "UI/API is up, worker calls will block",
+      tone: workerReady ? "success" : "warning",
+    },
+  ];
+  return (
+    <div className="operator-readiness">
+      <div className="operator-next-action">
+        <strong>Next action</strong>
+        <p>{nextOperatorAction(health, goal, events)}</p>
+      </div>
+      <div className="capability-list">
+        {rows.map((row) => (
+          <div className={`capability-row ${row.tone}`} key={row.label}>
+            <span>{row.label}</span>
+            <strong>{row.value}</strong>
+            <small>{row.help}</small>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function TimelineStrip({ events }) {
   return (
     <div className="timeline-strip" aria-label="public event timeline">
@@ -786,6 +852,17 @@ export function App() {
               <IconBadge icon={Sparkles} tone={isGuidedFlowComplete(events) ? "success" : "neutral"} />
             </div>
             <GuidedFlowPanel goal={goal} events={events} proposal={proposal} />
+          </section>
+
+          <section className="panel compact-panel">
+            <div className="panel-title-row">
+              <div>
+                <h2>Operator Next Step</h2>
+                <p>PC2 연결과 현재 goal 상태 기준 다음 작업</p>
+              </div>
+              <IconBadge icon={Server} tone={health?.worker_configured ? "success" : "warning"} />
+            </div>
+            <OperatorReadiness health={health} goal={goal} events={events} />
           </section>
 
           <section className="panel compact-panel">
