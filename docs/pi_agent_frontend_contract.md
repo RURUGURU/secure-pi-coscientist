@@ -1,7 +1,7 @@
 # PI Agent Frontend Contract
 
-이 문서는 Web UI, React UI, 또는 다른 operator console이 Secure PI
-Co-Scientist backend에 붙을 때 의존해야 하는 안정 계약을 정리한다.
+이 문서는 React Web UI 또는 다른 operator console이 Secure PI Co-Scientist
+backend에 붙을 때 의존해야 하는 안정 계약을 정리한다.
 
 핵심 결정은 하나다. 사용자 화면은 `goal/event API`를 기준으로 만든다.
 `/api/run`과 `/api/trace/{trace_id}`는 기존 CLI 흐름을 확인하기 위한
@@ -131,15 +131,23 @@ UI는 `proposal_hash`를 숨기면 안 된다. 사용자가 승인한 step과 �
 
 | 선택지 | 상태 | 판단 |
 | --- | --- | --- |
-| stdlib operator console | 현재 구현 | dependency 없이 goal/approval/report 흐름을 확인하는 reference UI |
-| `assistant-ui` | 향후 선택 | React 기반 채팅 UI가 필요할 때 대화창 shell로 사용 가능 |
+| React/Vite operator console | 현재 구현 | 대화창, goal review, approval queue, public report review를 담당하는 기본 UI |
+| Python stdlib API/static server | 현재 구현 | build된 React app과 goal/event API를 서빙 |
+| `assistant-ui` | 향후 선택 | 외부 React 채팅 component library가 필요할 때 검토 |
 | `AG-UI` event bridge | 향후 선택 | agent와 frontend 사이 event protocol이 필요할 때 adapter로 추가 |
 | `CopilotKit` + `AG-UI` | 향후 선택 | React에서 human-in-the-loop agent UX를 더 크게 만들 때 검토 |
 | Pi coding-agent extension | 대상 아님 | Python secure worker harness가 아니라 Pi coding-agent 생태계 확장 지점 |
 
-현재 repository는 stdlib UI를 reference로 유지한다. 새 프론트엔드를 만들 때는
-`/api/frontend-contract`와 goal/event API를 먼저 맞춘 뒤, 대화창/승인 큐/리포트
-패널을 교체한다.
+현재 repository는 `frontend/`의 React/Vite source를 build해서
+`src/pi_agent/web/static/`에 넣고, Python stdlib server가 그 build 결과를
+서빙한다. 새 프론트엔드 컴포넌트를 만들 때도 `/api/frontend-contract`와
+goal/event API를 먼저 맞춘 뒤 대화창/승인 큐/리포트 패널을 교체한다.
+
+```bash
+cd frontend
+npm install
+npm run build
+```
 
 ## Verification
 

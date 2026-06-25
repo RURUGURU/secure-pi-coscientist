@@ -25,14 +25,19 @@ COMPATIBILITY_API_PATHS = (
 
 FRONTEND_STACK_OPTIONS = (
     {
-        "name": "stdlib_operator_console",
+        "name": "react_vite_operator_console",
         "status": "current",
-        "scope": "reference Web UI, goal review, approval, report review",
+        "scope": "primary Web UI, chat console, goal review, approval, report review",
+    },
+    {
+        "name": "stdlib_reference_api_server",
+        "status": "current",
+        "scope": "Python stdlib HTTP server that serves the built React app and stable goal/event API",
     },
     {
         "name": "assistant_ui",
         "status": "future",
-        "scope": "React chat shell when a richer user-facing console is needed",
+        "scope": "optional React chat component library if the console needs external UI primitives",
     },
     {
         "name": "ag_ui_event_bridge",

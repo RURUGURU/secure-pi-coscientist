@@ -31,7 +31,7 @@ Core rules:
 | Feature | Status |
 | --- | --- |
 | Local co-scientist CLI loop | Implemented |
-| stdlib Web UI | Implemented |
+| React/Vite Web UI | Implemented |
 | Persistent goal mode | Implemented |
 | Human approval gate | Implemented |
 | PC2 secure worker | Implemented |
@@ -42,7 +42,7 @@ Core rules:
 | Sentinel/public release validator | Implemented |
 | Evidence validator and go/no-go gate | Implemented |
 | Public harness evidence envelope | Implemented |
-| Regression tests | `275` passing |
+| Regression tests | Source validation command must exit with `OK` |
 
 Included examples use synthetic data. Site-specific integrations should attach
 real private registries, image training jobs, artifact storage, access policy,
@@ -114,9 +114,11 @@ This is the user-facing path. `python3 -m unittest` and
 
 ## Verify The Source Checkout
 
-The repository uses Python stdlib only. Editable install is recommended for
-local development so plain `python3 -m unittest` can import `pi_agent` without a
-manual `PYTHONPATH`.
+The Python backend uses stdlib HTTP/runtime code. The React/Vite console is
+checked in as source under `frontend/`, with the production build served from
+`src/pi_agent/web/static/`. Editable Python install is recommended for local
+development so plain `python3 -m unittest` can import `pi_agent` without a manual
+`PYTHONPATH`.
 
 ```bash
 python3 -m pip install -e .
@@ -256,7 +258,7 @@ public `DataAnalysisCard`.
 - [architecture.md](architecture.md): system architecture
 - [direct_ip_access.md](direct_ip_access.md): PC1/PC2 runbook
 - [pi_agent_capability_authoring.md](pi_agent_capability_authoring.md): PI Agent capability guide
-- [pi_agent_frontend_contract.md](pi_agent_frontend_contract.md): Web UI and future React/AG-UI contract
+- [pi_agent_frontend_contract.md](pi_agent_frontend_contract.md): React Web UI and future AG-UI contract
 - [pi_agent_goal_state_machine.md](pi_agent_goal_state_machine.md): goal state machine
 - [pi_agent_data_analysis_loop.md](pi_agent_data_analysis_loop.md): data-analysis loop
 - [pi_agent_threat_model.md](pi_agent_threat_model.md): threat model

@@ -19,6 +19,7 @@ Build and maintain a reproducible co-scientist harness where:
 In scope:
 
 - stdlib-only Python server/client code,
+- React/Vite operator console source and checked-in production static build,
 - local `llama.cpp` backend,
 - synthetic examples,
 - optional direct numeric-IP PC1/PC2 worker access,

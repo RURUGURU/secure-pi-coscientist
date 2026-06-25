@@ -5,6 +5,7 @@ import os
 import re
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import mimetypes
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
@@ -325,11 +326,8 @@ def make_handler(output_root: str | Path):
             if parsed.path == "/":
                 self._send_file(STATIC_DIR / "index.html", "text/html; charset=utf-8")
                 return
-            if parsed.path == "/static/app.js":
-                self._send_file(STATIC_DIR / "app.js", "text/javascript; charset=utf-8")
-                return
-            if parsed.path == "/static/style.css":
-                self._send_file(STATIC_DIR / "style.css", "text/css; charset=utf-8")
+            if parsed.path.startswith("/static/"):
+                self._send_static_asset(parsed.path)
                 return
             if parsed.path == "/api/health":
                 self._send_json(
@@ -942,6 +940,21 @@ def make_handler(output_root: str | Path):
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
             self.wfile.write(data)
+
+        def _send_static_asset(self, request_path: str) -> None:
+            relative = unquote(request_path.removeprefix("/static/"))
+            candidate = (STATIC_DIR / relative).resolve()
+            # [SECURITY][Risk:High][Scope:static_assets]
+            # Vite emits nested hashed assets under /static/assets. Keep the
+            # resolved-path guard so arbitrary /static/../ requests cannot read
+            # Python source, run artifacts, or local private files.
+            if not _is_relative_to(candidate, STATIC_DIR) or not candidate.is_file():
+                self._send_json({"error": "static_file_not_found"}, HTTPStatus.NOT_FOUND)
+                return
+            content_type = mimetypes.guess_type(candidate.name)[0] or "application/octet-stream"
+            if candidate.suffix == ".js":
+                content_type = "text/javascript"
+            self._send_file(candidate, content_type)
 
         def _send_json(self, payload: dict[str, Any], status: HTTPStatus = HTTPStatus.OK) -> None:
             data = json.dumps(payload, ensure_ascii=False, sort_keys=True).encode("utf-8")

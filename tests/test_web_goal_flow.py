@@ -3,6 +3,7 @@ from __future__ import annotations
 import http.client
 import json
 import os
+import re
 import threading
 import unittest
 from http import HTTPStatus
@@ -105,6 +106,24 @@ class WebGoalFlowTests(unittest.TestCase):
             response = conn.getresponse()
             payload = json.loads(response.read().decode("utf-8"))
             return response.status, payload
+        finally:
+            conn.close()
+
+    def _request_text(
+        self,
+        method: str,
+        path: str,
+        body: dict[str, Any] | None = None,
+        headers: dict[str, str] | None = None,
+    ) -> tuple[int, str]:
+        request_headers = {"Content-Type": "application/json"}
+        request_headers.update(headers or {})
+        raw_body = json.dumps(body).encode("utf-8") if body is not None else None
+        conn = http.client.HTTPConnection(self.host, self.port, timeout=10)
+        try:
+            conn.request(method, path, body=raw_body, headers=request_headers)
+            response = conn.getresponse()
+            return response.status, response.read().decode("utf-8")
         finally:
             conn.close()
 
@@ -238,98 +257,79 @@ class WebGoalFlowTests(unittest.TestCase):
         self.assertEqual([], list(goals_root.glob("goal-*")))
 
     def test_goal_ui_exposes_run_approved_step_control(self) -> None:
-        static_dir = Path(__file__).resolve().parents[1] / "src" / "pi_agent" / "web" / "static"
-        html = (static_dir / "index.html").read_text(encoding="utf-8")
-        js = (static_dir / "app.js").read_text(encoding="utf-8")
+        root = Path(__file__).resolve().parents[1]
+        html = (root / "src" / "pi_agent" / "web" / "static" / "index.html").read_text(encoding="utf-8")
+        app = (root / "frontend" / "src" / "App.jsx").read_text(encoding="utf-8")
+        static_assets = list((root / "src" / "pi_agent" / "web" / "static" / "assets").glob("index-*.js"))
 
-        self.assertLess(html.index('class="console-panel workbench-panel"'), html.index("Advanced Goal Controls"))
-        self.assertIn('class="workbench-grid"', html)
-        self.assertIn('class="agent-flow-panel workbench-panel"', html)
-        self.assertIn('class="side-rail"', html)
-        self.assertIn('id="consoleInput"', html)
-        self.assertIn('id="startGuidedDemoButton"', html)
-        self.assertIn('id="continueGuidedFlowButton"', html)
-        self.assertIn('id="consoleSendButton"', html)
-        self.assertIn('id="consoleApproveRunButton"', html)
-        self.assertIn('id="consoleFinalizeButton"', html)
-        self.assertIn('id="agentConversation"', html)
-        self.assertIn('id="approvalQueue"', html)
-        self.assertLess(html.index("Agent Conversation"), html.index("Final Report"))
-        self.assertLess(html.index("Approval Queue"), html.index("Final Report"))
-        self.assertIn('id="runApprovedStepButton"', html)
-        self.assertIn('id="finalizeReportButton"', html)
-        self.assertIn('id="resumeGoalButton"', html)
-        self.assertIn('id="resumeReasonInput"', html)
-        self.assertIn('id="acknowledgeDataReviewButton"', html)
-        self.assertIn("sendConsoleMessage", js)
-        self.assertIn("startGuidedDemo", js)
-        self.assertIn("Start Synthetic Demo", html)
-        self.assertIn("Continue Guided Flow", html)
-        self.assertNotIn("Trace Demo", html)
-        self.assertNotIn("Run Trace Demo", html)
-        self.assertNotIn("caseSelect", js)
-        self.assertNotIn("runDemo", js)
-        self.assertIn("Press Start Synthetic Demo to begin without typing.", js)
-        self.assertIn("guidedDemoPrompt", js)
-        self.assertIn("approveAndRunConsoleStep", js)
-        self.assertIn("finalizeConsoleReport", js)
-        self.assertIn("renderAgentConversation", js)
-        self.assertIn("renderApprovalQueue", js)
-        self.assertIn("latestUnacknowledgedReviewEvent", js)
-        self.assertIn("acknowledgeLatestReviewFromQueue", js)
-        self.assertIn('action === "approve-run"', js)
-        self.assertIn('action === "ack-review"', js)
-        self.assertIn('action === "finalize"', js)
-        self.assertNotIn("await acknowledgeDataReviewRequest(\"operator reviewed aggregate preflight caveat\")", js)
-        self.assertIn("runApprovedStep", js)
-        self.assertIn("finalizeReport", js)
-        self.assertIn("resumeGoal", js)
-        self.assertIn("acknowledgeDataReview", js)
-        self.assertIn("/run-approved-step", js)
-        self.assertIn("/finalize-report", js)
-        self.assertIn("/resume", js)
-        self.assertIn("/acknowledge-data-review", js)
+        self.assertIn('id="root"', html)
+        self.assertTrue(static_assets)
+        self.assertIn("Secure PI Co-Scientist", app)
+        self.assertIn("Research Console", app)
+        self.assertIn("Agent Event Stream", app)
+        self.assertIn("Approval Queue", app)
+        self.assertIn("Final Report", app)
+        self.assertIn("Capability Status", app)
+        self.assertIn("Start Synthetic Demo", app)
+        self.assertIn("Continue Guided Flow", app)
+        self.assertIn("approveAndRunConsoleStep", app)
+        self.assertIn("finalizeConsoleReport", app)
+        self.assertIn("latestUnacknowledgedReview", app)
+        self.assertIn("acknowledgeLatestReviewFromQueue", app)
+        self.assertIn("runApprovedStep", app)
+        self.assertIn("finalizeReport", app)
+        self.assertIn("resumeGoal", app)
+        self.assertIn("acknowledgeDataReview", app)
+        self.assertNotIn("Trace Demo", app)
+        self.assertNotIn("Run Trace Demo", app)
+        self.assertNotIn("caseSelect", app)
+        self.assertNotIn("runDemo", app)
 
     def test_goal_ui_allows_command_specific_args_for_data_analysis_addons(self) -> None:
-        static_dir = Path(__file__).resolve().parents[1] / "src" / "pi_agent" / "web" / "static"
-        html = (static_dir / "index.html").read_text(encoding="utf-8")
-        js = (static_dir / "app.js").read_text(encoding="utf-8")
+        root = Path(__file__).resolve().parents[1]
+        app = (root / "frontend" / "src" / "App.jsx").read_text(encoding="utf-8")
 
-        self.assertIn('id="goalCommandArgsInput"', html)
-        self.assertIn('id="goalEvidenceRefsInput"', html)
-        self.assertIn('value="operator-question"', html)
-        self.assertIn("parseCommandArgs", js)
-        self.assertIn("parseEvidenceRefs", js)
-        self.assertIn("buildConsoleProposal", js)
-        self.assertIn('command: "analyze_data"', js)
-        self.assertIn('command: "propose_hypothesis"', js)
-        self.assertIn("command_args: commandArgs", js)
-        self.assertIn("evidence_refs: evidenceRefs", js)
-        self.assertIn('command_args: {manifest_id: "synthetic-demo"}', js)
-        self.assertNotIn('evidence_refs: ["data-inventory"]', js)
+        self.assertIn('command: "analyze_data"', app)
+        self.assertIn('command_args: { manifest_id: "synthetic-demo" }', app)
+        self.assertIn('evidence_refs: ["operator-question"]', app)
+        self.assertNotIn('evidence_refs: ["data-inventory"]', app)
 
     def test_goal_ui_uses_session_storage_for_web_token(self) -> None:
-        static_dir = Path(__file__).resolve().parents[1] / "src" / "pi_agent" / "web" / "static"
-        js = (static_dir / "app.js").read_text(encoding="utf-8")
+        root = Path(__file__).resolve().parents[1]
+        api_source = (root / "frontend" / "src" / "api.js").read_text(encoding="utf-8")
 
-        self.assertIn('window.sessionStorage.setItem("pi_agent_web_token"', js)
-        self.assertIn('window.sessionStorage.getItem("pi_agent_web_token"', js)
-        self.assertIn('window.sessionStorage.removeItem("pi_agent_web_token"', js)
-        self.assertNotIn("window.localStorage", js)
+        self.assertIn('window.sessionStorage.setItem(TOKEN_KEY', api_source)
+        self.assertIn('window.sessionStorage.getItem(TOKEN_KEY', api_source)
+        self.assertIn('window.sessionStorage.removeItem(TOKEN_KEY', api_source)
+        self.assertNotIn("window.localStorage", api_source)
 
     def test_goal_ui_uses_incremental_event_cursor_for_continuous_updates(self) -> None:
-        static_dir = Path(__file__).resolve().parents[1] / "src" / "pi_agent" / "web" / "static"
-        js = (static_dir / "app.js").read_text(encoding="utf-8")
+        root = Path(__file__).resolve().parents[1]
+        app = (root / "frontend" / "src" / "App.jsx").read_text(encoding="utf-8")
+        api_source = (root / "frontend" / "src" / "api.js").read_text(encoding="utf-8")
 
-        self.assertIn("let goalEventCursor = 0", js)
-        self.assertIn("let goalEvents = []", js)
-        self.assertIn("resetGoalEventStream", js)
-        self.assertIn("appendGoalEvents", js)
-        self.assertIn("events?cursor=${goalEventCursor}", js)
-        self.assertIn("event.payload || event.public_payload || {}", js)
-        self.assertIn("renderTimeline(goalEvents)", js)
-        self.assertIn("refsById.set", js)
-        self.assertNotIn("events?cursor=0", js)
+        self.assertIn("const [cursor, setCursor] = useState(0)", app)
+        self.assertIn("const [events, setEvents] = useState([])", app)
+        self.assertIn("appendUniqueEvents", app)
+        self.assertIn("setCursor(Math.max", app)
+        self.assertIn("events?cursor=${cursor}", api_source)
+        self.assertIn("event?.public_payload || event?.payload || {}", app)
+        self.assertIn("<TimelineStrip events={events} />", app)
+
+    def test_web_server_serves_vite_static_assets(self) -> None:
+        status, html = self._request_text("GET", "/")
+        self.assertEqual(200, status)
+        self.assertIn('id="root"', html)
+        asset_match = re.search(r'src="(/static/assets/index-[^"]+\.js)"', html)
+        self.assertIsNotNone(asset_match)
+
+        asset_status, asset_text = self._request_text("GET", asset_match.group(1))
+        self.assertEqual(200, asset_status)
+        self.assertIn("Secure PI Co-Scientist", asset_text)
+
+        traversal_status, traversal_payload = self._request("GET", "/static/../server.py")
+        self.assertEqual(404, traversal_status)
+        self.assertEqual("static_file_not_found", traversal_payload["error"])
 
     def test_goal_message_creates_step_proposal_and_human_approval_event(self) -> None:
         goal = self._create_goal()

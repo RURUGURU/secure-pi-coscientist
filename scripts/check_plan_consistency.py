@@ -38,6 +38,9 @@ REQUIRED_FILES = [
     "scripts/run_loopback_contract_check.py",
     "scripts/print_two_machine_runbook.py",
     "src/pi_agent/contracts/events.py",
+    "frontend/package.json",
+    "frontend/src/App.jsx",
+    "frontend/src/api.js",
 ]
 
 README_REQUIRED_LINKS = [

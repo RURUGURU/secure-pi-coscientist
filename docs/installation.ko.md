@@ -7,7 +7,8 @@
 | 항목 | 요구사항 |
 | --- | --- |
 | Python | 3.10 이상 |
-| Python package | 프로젝트 코드는 stdlib-only |
+| Python package | backend/runtime 코드는 stdlib 중심 |
+| Node.js/npm | React/Vite UI source를 수정하거나 다시 build할 때 필요 |
 | OS | macOS, Linux, Windows 지원 목표 |
 | local LLM | `llama.cpp` server |
 | 데이터 | `examples/`의 synthetic 예시 파일 |
@@ -31,8 +32,9 @@ private repository이므로 GitHub 계정 권한이 필요합니다.
 
 ## 3. Python 설치와 동작 확인
 
-개발 checkout에서는 editable install을 권장합니다. 의존성은 stdlib-only이지만,
-이 설정을 해두면 `PYTHONPATH` 없이도 `pi_agent` package를 import할 수 있습니다.
+개발 checkout에서는 editable install을 권장합니다. Python backend는 stdlib
+중심이고, 이 설정을 해두면 `PYTHONPATH` 없이도 `pi_agent` package를 import할 수
+있습니다.
 
 ```bash
 python3 --version
@@ -51,7 +53,20 @@ PYTHONPATH=src python3 scripts/check_plan_consistency.py
 현재 소스 검증 기준은 위 명령이 `OK`로 종료되는 것입니다. 테스트 개수와 실행
 시간은 기능 추가와 장비 부하에 따라 달라질 수 있습니다.
 
-## 4. llama.cpp 설치
+## 4. React/Vite UI build
+
+일반 사용자는 이미 build된 UI를 `run_web_demo.py`로 바로 볼 수 있습니다. UI
+source를 수정한 경우에만 아래 명령으로 `src/pi_agent/web/static/` build output을
+갱신합니다.
+
+```bash
+cd frontend
+npm install
+npm run build
+cd ..
+```
+
+## 5. llama.cpp 설치
 
 macOS 예시:
 
@@ -66,7 +81,7 @@ Linux/Windows에서는 `llama.cpp` 공식 빌드 또는 사전 빌드 binary를 
 llama-server --help
 ```
 
-## 5. local LLM 서버 실행
+## 6. local LLM 서버 실행
 
 PC2 또는 local test machine에서 실행합니다.
 

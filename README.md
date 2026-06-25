@@ -21,7 +21,7 @@
 
   <p>
     <img alt="Python" src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white">
-    <img alt="Dependencies" src="https://img.shields.io/badge/Dependencies-stdlib--only-0B6E4F?style=for-the-badge">
+    <img alt="UI" src="https://img.shields.io/badge/UI-React%20%2B%20Vite-0B6E4F?style=for-the-badge">
     <img alt="LLM" src="https://img.shields.io/badge/LLM-local%20llama.cpp-6B4EFF?style=for-the-badge">
     <img alt="Tests" src="https://img.shields.io/badge/Tests-source%20OK-1F883D?style=for-the-badge">
   </p>
@@ -390,7 +390,7 @@ TLS/mTLS, 접근 정책, 감사 로그는 기관 환경에 맞게 PC2 capability
 | [docs/two_machine_setup.ko.md](docs/two_machine_setup.ko.md) | 장비 분리 실행이 필요할 때의 절차 |
 | [docs/coscientist_comparison.ko.md](docs/coscientist_comparison.ko.md) | 논문형 co-scientist와 이 프로젝트의 차이 |
 | [docs/pi_agent_capability_authoring.md](docs/pi_agent_capability_authoring.md) | PI Agent capability 작성법 |
-| [docs/pi_agent_frontend_contract.md](docs/pi_agent_frontend_contract.md) | Web UI와 향후 React/AG-UI 연결 contract |
+| [docs/pi_agent_frontend_contract.md](docs/pi_agent_frontend_contract.md) | React Web UI와 향후 AG-UI 연결 contract |
 
 architecture, threat model, audit, red-team 문서는 [docs/](docs/)에 함께
 정리되어 있습니다.
@@ -404,9 +404,10 @@ src/pi_agent/
   goals/        durable goal store and approval logic
   llm/          llama.cpp backend
   remote/       PC1 remote worker client
-  web/          stdlib Web UI/API
+  web/          Python API/static server and built React UI
   worker/       PC2 secure worker
 
+frontend/       React/Vite Research Console source
 scripts/        runbooks, preflights, contract checks, validators
 docs/           한국어/영어 문서, architecture, threat model, audit docs
 examples/       synthetic manifests, metrics, public artifacts

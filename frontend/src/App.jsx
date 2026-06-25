@@ -1,0 +1,666 @@
+import {
+  Activity,
+  AlertTriangle,
+  Bot,
+  CheckCircle2,
+  ClipboardCheck,
+  FileText,
+  KeyRound,
+  LockKeyhole,
+  Play,
+  RefreshCw,
+  Send,
+  Server,
+  ShieldCheck,
+  Sparkles,
+  UserCheck,
+} from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { api, getStoredToken, setStoredToken } from "./api.js";
+
+const guidedDemoPrompt = "안저영상 synthetic manifest를 점검하고 공개 가능한 리포트까지 만들어줘.";
+
+function eventPayload(event) {
+  return event?.public_payload || event?.payload || {};
+}
+
+function eventTone(event) {
+  const payload = eventPayload(event);
+  const card = payload.public_card || {};
+  const report = payload.public_report || {};
+  const status = String(card.status || report.status || payload.worker_status || "");
+  const type = String(event?.event_type || "");
+  if (type.includes("failed") || type.includes("blocked") || status === "blocked" || status === "failed") {
+    return "danger";
+  }
+  if (type.includes("approval") || status === "needs_review" || status === "waiting_for_llm") {
+    return "warning";
+  }
+  if (type === "final_report_ready" || status === "ok" || type === "proposal_approved") {
+    return "success";
+  }
+  return "neutral";
+}
+
+function actorForEvent(event) {
+  const type = String(event?.event_type || "");
+  if (type === "goal_created" || type === "step_proposed" || type === "goal_resumed") return "PI";
+  if (type === "proposal_approved") return "Human";
+  if (type.includes("approval") || type.includes("acknowledged")) return "Human Gate";
+  if (type === "step_started" || type === "step_result_card") return "Secure Worker";
+  if (type === "llm_public_event" || type === "llm_unavailable") return "Local LLM";
+  if (type === "final_report_ready" || type === "final_report_failed") return "Reporter";
+  return "Sentinel";
+}
+
+function iconForActor(actor) {
+  if (actor === "PI") return Bot;
+  if (actor === "Human Gate") return UserCheck;
+  if (actor === "Secure Worker") return Server;
+  if (actor === "Local LLM") return Sparkles;
+  if (actor === "Reporter") return FileText;
+  return ShieldCheck;
+}
+
+function summarizeEvent(event) {
+  const payload = eventPayload(event);
+  const type = String(event?.event_type || "event");
+  const card = payload.public_card || {};
+  const report = payload.public_report || {};
+  const publicEvent = payload.public_event || {};
+  if (type === "goal_created") return payload.objective || payload.title || "Goal session started.";
+  if (type === "step_proposed") return payload.summary || `Proposed ${payload.command || "step"}.`;
+  if (type === "human_approval_required") return "실행 전 human approval이 필요합니다.";
+  if (type === "proposal_approved") return "승인이 기록되었습니다. 같은 proposal_hash만 실행됩니다.";
+  if (type === "step_started") return "승인된 step이 secure worker에서 시작되었습니다.";
+  if (type === "step_result_card") return card.summary || "Public DataAnalysisCard가 반환되었습니다.";
+  if (type === "data_preflight_review_acknowledged") return payload.reason || "Data review가 승인되었습니다.";
+  if (type === "llm_unavailable") return "llama.cpp local LLM이 아직 준비되지 않았습니다.";
+  if (type === "llm_public_event") return publicEvent.text || publicEvent.summary || "Local LLM public event가 반환되었습니다.";
+  if (type === "final_report_ready") return report.summary || "최종 public report가 준비되었습니다.";
+  return payload.reason || "Public event가 기록되었습니다.";
+}
+
+function titleForEvent(event) {
+  const payload = eventPayload(event);
+  const type = String(event?.event_type || "event");
+  const card = payload.public_card || {};
+  if (type === "step_result_card") return `${payload.command || "worker"} · ${card.status || payload.worker_status || "result"}`;
+  if (type === "step_proposed") return `proposal · ${payload.command || "step"}`;
+  return type.replaceAll("_", " ");
+}
+
+function latestEvent(events, eventType) {
+  return [...events].reverse().find((event) => event.event_type === eventType) || null;
+}
+
+function latestProposal(events) {
+  const proposed = latestEvent(events, "step_proposed");
+  const payload = eventPayload(proposed);
+  if (!proposed || !payload.step_id || !payload.proposal_hash) return null;
+  return {
+    step_id: payload.step_id,
+    proposal_hash: payload.proposal_hash,
+    command: payload.command,
+    summary: payload.summary,
+    command_args: payload.command_args || {},
+  };
+}
+
+function latestUnacknowledgedReview(events) {
+  const acknowledged = new Set(
+    events
+      .filter((event) => event.event_type === "data_preflight_review_acknowledged")
+      .map((event) => String(eventPayload(event).preflight_event_id || "")),
+  );
+  return (
+    [...events].reverse().find((event) => {
+      const payload = eventPayload(event);
+      const card = payload.public_card || {};
+      return (
+        event.event_type === "step_result_card" &&
+        card.status === "needs_review" &&
+        card.analysis_type === "dataset_preflight" &&
+        !acknowledged.has(String(event.event_id || ""))
+      );
+    }) || null
+  );
+}
+
+function newestReport(events) {
+  const event = latestEvent(events, "final_report_ready");
+  return event ? eventPayload(event).public_report || null : null;
+}
+
+function hasFinalReport(events) {
+  return Boolean(newestReport(events));
+}
+
+function hasWorkerCard(events) {
+  return events.some((event) => event.event_type === "step_result_card");
+}
+
+function appendUniqueEvents(previous, next) {
+  const seen = new Set(previous.map((event) => event.event_id));
+  return [...previous, ...next.filter((event) => !seen.has(event.event_id))];
+}
+
+function formatJson(value) {
+  return JSON.stringify(value || {}, null, 2);
+}
+
+function StatusPill({ tone = "neutral", children }) {
+  return <span className={`status-pill ${tone}`}>{children}</span>;
+}
+
+function IconBadge({ icon: Icon, tone = "neutral" }) {
+  return (
+    <span className={`icon-badge ${tone}`}>
+      <Icon size={16} strokeWidth={2.2} />
+    </span>
+  );
+}
+
+function AgentEvent({ event }) {
+  const actor = actorForEvent(event);
+  const Icon = iconForActor(actor);
+  const tone = eventTone(event);
+  const payload = eventPayload(event);
+  return (
+    <article className={`agent-event ${tone}`}>
+      <div className="agent-event-head">
+        <IconBadge icon={Icon} tone={tone} />
+        <div>
+          <strong>{actor}</strong>
+          <span>{titleForEvent(event)}</span>
+        </div>
+        <code>{event.event_id || event.seq}</code>
+      </div>
+      <p>{summarizeEvent(event)}</p>
+      <details>
+        <summary>public payload</summary>
+        <pre>{formatJson(payload)}</pre>
+      </details>
+    </article>
+  );
+}
+
+function ApprovalQueue({ goal, events, proposal, busy, onApproveRun, onAcknowledgeReview, onFinalize, onResume }) {
+  const reviewEvent = latestUnacknowledgedReview(events);
+  const reportReady = hasFinalReport(events);
+  const workerReady = hasWorkerCard(events);
+  const approvalRequired = goal?.phase === "waiting_approval" ? latestEvent(events, "human_approval_required") : null;
+  const isBlocked = goal?.status === "blocked" || goal?.phase === "blocked";
+  if (!isBlocked && !reviewEvent && !approvalRequired && (!workerReady || reportReady)) {
+    return <div className="empty-state">승인 대기 항목이 없습니다.</div>;
+  }
+  return (
+    <div className="approval-list">
+      {isBlocked && (
+        <div className="approval-card danger">
+          <div className="approval-card-title">
+            <AlertTriangle size={17} />
+            <strong>goal blocked</strong>
+          </div>
+          <p>{goal.blocked_reason || "operator resume이 필요합니다."}</p>
+          <button type="button" onClick={onResume} disabled={busy}>
+            <RefreshCw size={16} />
+            Resume Goal
+          </button>
+        </div>
+      )}
+      {approvalRequired && proposal && (
+        <div className="approval-card warning">
+          <div className="approval-card-title">
+            <ClipboardCheck size={17} />
+            <strong>human approval required</strong>
+          </div>
+          <p>{proposal.summary || `${proposal.command} 실행 요청`}</p>
+          <code>{proposal.proposal_hash}</code>
+          <button type="button" onClick={onApproveRun} disabled={busy}>
+            <Play size={16} />
+            Approve & Run
+          </button>
+        </div>
+      )}
+      {reviewEvent && (
+        <div className="approval-card warning">
+          <div className="approval-card-title">
+            <AlertTriangle size={17} />
+            <strong>data preflight review</strong>
+          </div>
+          <p>{summarizeEvent(reviewEvent)}</p>
+          <button type="button" onClick={onAcknowledgeReview} disabled={busy}>
+            <CheckCircle2 size={16} />
+            Acknowledge Review
+          </button>
+        </div>
+      )}
+      {workerReady && !reportReady && (
+        <div className="approval-card success">
+          <div className="approval-card-title">
+            <FileText size={17} />
+            <strong>report can be finalized</strong>
+          </div>
+          <p>검증된 public card만 모아 final report를 생성합니다.</p>
+          <button type="button" onClick={onFinalize} disabled={busy}>
+            <FileText size={16} />
+            Finalize Report
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ReportPanel({ events }) {
+  const report = newestReport(events);
+  if (!report) {
+    return (
+      <div className="report-empty">
+        <FileText size={28} />
+        <p>승인된 worker step을 실행한 뒤 final report를 생성합니다.</p>
+      </div>
+    );
+  }
+  return (
+    <div className="report-card">
+      <div className="report-title-row">
+        <h3>{report.title || "Public report"}</h3>
+        <StatusPill tone={report.status === "ok" ? "success" : "warning"}>{report.status || "ready"}</StatusPill>
+      </div>
+      <p>{report.summary}</p>
+      <div className="report-section-list">
+        {(report.sections || []).map((section, index) => (
+          <div className="report-section" key={`${section.card_id || "section"}-${index}`}>
+            <strong>{section.title || section.card_id}</strong>
+            <span>{section.summary}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function CapabilityStatus({ health, events }) {
+  const finalReport = hasFinalReport(events);
+  const workerCard = latestEvent(events, "step_result_card");
+  const llmEvent = latestEvent(events, "llm_public_event") || latestEvent(events, "llm_unavailable");
+  const rows = [
+    ["Web API", health?.status === "ok" ? "ready" : "offline", health?.auth_required ? "token required" : "local"],
+    ["Secure Worker", workerCard ? eventPayload(workerCard).worker_status || "ok" : "waiting", "public card boundary"],
+    ["Local LLM", llmEvent ? eventPayload(llmEvent).worker_status || "public event" : "not called", "llama.cpp optional"],
+    ["Reporter", finalReport ? "completed" : "waiting", "public report only"],
+  ];
+  return (
+    <div className="capability-list">
+      {rows.map(([name, status, meta]) => (
+        <div className="capability-row" key={name}>
+          <span>{name}</span>
+          <strong>{status}</strong>
+          <small>{meta}</small>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function TimelineStrip({ events }) {
+  return (
+    <div className="timeline-strip" aria-label="public event timeline">
+      {events.map((event) => (
+        <span className={`timeline-dot ${eventTone(event)}`} key={event.event_id} title={event.event_type}>
+          {event.seq}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+export function App() {
+  const [token, setToken] = useState(getStoredToken());
+  const [health, setHealth] = useState(null);
+  const [contract, setContract] = useState(null);
+  const [goal, setGoal] = useState(null);
+  const [events, setEvents] = useState([]);
+  const [cursor, setCursor] = useState(0);
+  const [message, setMessage] = useState(guidedDemoPrompt);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const proposal = useMemo(() => latestProposal(events), [events]);
+  const report = useMemo(() => newestReport(events), [events]);
+
+  useEffect(() => {
+    setStoredToken(token);
+  }, [token]);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      try {
+        const [healthPayload, contractPayload] = await Promise.all([api.health(token), api.frontendContract(token)]);
+        if (!cancelled) {
+          setHealth(healthPayload);
+          setContract(contractPayload);
+        }
+      } catch (err) {
+        if (!cancelled) setError(err.message);
+      }
+    }
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
+
+  async function refreshEvents(goalId = goal?.goal_id, nextCursor = cursor) {
+    if (!goalId) return { nextEvents: [], mergedEvents: events, goal };
+    const payload = await api.readEvents(token, goalId, nextCursor);
+    const nextEvents = payload.events || [];
+    let mergedEvents = events;
+    if (nextEvents.length > 0) {
+      mergedEvents = appendUniqueEvents(events, nextEvents);
+      setEvents(mergedEvents);
+      setCursor(Math.max(...nextEvents.map((event) => Number(event.seq || 0)), nextCursor));
+    }
+    if (payload.goal) setGoal(payload.goal);
+    return { nextEvents, mergedEvents, goal: payload.goal || goal };
+  }
+
+  async function runTask(label, task) {
+    setBusy(true);
+    setError("");
+    try {
+      await task();
+    } catch (err) {
+      setError(err.payload?.error || err.message || `${label} failed`);
+      if (goal?.goal_id) {
+        await refreshEvents(goal.goal_id, cursor).catch(() => []);
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function ensureGoal() {
+    if (goal?.goal_id) return goal;
+    const payload = await api.createGoal(token, {
+      title: "안저영상 secure co-scientist run",
+      objective: "Synthetic manifest를 점검하고 public-safe report까지 생성합니다.",
+    });
+    setGoal(payload.goal);
+    setEvents([]);
+    setCursor(0);
+    await refreshEvents(payload.goal.goal_id, 0);
+    return payload.goal;
+  }
+
+  async function proposeFromMessage(currentGoal) {
+    const payload = await api.proposeStep(token, currentGoal.goal_id, {
+      message,
+      command: "analyze_data",
+      command_args: { manifest_id: "synthetic-demo" },
+      evidence_refs: ["operator-question"],
+    });
+    if (payload.goal) setGoal(payload.goal);
+    await refreshEvents(currentGoal.goal_id, cursor);
+  }
+
+  function startSyntheticDemo() {
+    runTask("start", async () => {
+      const currentGoal = await ensureGoal();
+      if (!latestEvent(events, "human_approval_required")) {
+        await proposeFromMessage(currentGoal);
+      }
+    });
+  }
+
+  function sendConsoleMessage() {
+    runTask("send", async () => {
+      const currentGoal = await ensureGoal();
+      await proposeFromMessage(currentGoal);
+    });
+  }
+
+  function approveAndRunConsoleStep() {
+    runTask("approve-run", async () => {
+      if (!goal?.goal_id || !proposal) throw new Error("approval_required");
+      await api.approveProposal(token, goal.goal_id, {
+        step_id: proposal.step_id,
+        proposal_hash: proposal.proposal_hash,
+      });
+      await refreshEvents(goal.goal_id, cursor);
+      const runPayload = await api.runApprovedStep(token, goal.goal_id, {
+        step_id: proposal.step_id,
+        proposal_hash: proposal.proposal_hash,
+      });
+      if (runPayload.goal) setGoal(runPayload.goal);
+      await refreshEvents(goal.goal_id, cursor);
+    });
+  }
+
+  function acknowledgeLatestReviewFromQueue() {
+    runTask("ack-review", async () => {
+      if (!goal?.goal_id) throw new Error("goal_required");
+      await api.acknowledgeDataReview(token, goal.goal_id, {
+        reason: "operator reviewed aggregate preflight caveat",
+      });
+      await refreshEvents(goal.goal_id, cursor);
+    });
+  }
+
+  function finalizeConsoleReport() {
+    runTask("finalize", async () => {
+      if (!goal?.goal_id) throw new Error("goal_required");
+      const payload = await api.finalizeReport(token, goal.goal_id, {
+        title: "Synthetic co-scientist public report",
+      });
+      if (payload.goal) setGoal(payload.goal);
+      await refreshEvents(goal.goal_id, cursor);
+    });
+  }
+
+  function resumeGoal() {
+    runTask("resume", async () => {
+      if (!goal?.goal_id) throw new Error("goal_required");
+      const payload = await api.resumeGoal(token, goal.goal_id, {
+        target_phase: "running",
+        reason: "operator restored worker connectivity",
+      });
+      if (payload.goal) setGoal(payload.goal);
+      await refreshEvents(goal.goal_id, cursor);
+    });
+  }
+
+  function continueGuidedFlow() {
+    runTask("continue", async () => {
+      const currentGoal = await ensureGoal();
+      const snapshot = await refreshEvents(currentGoal.goal_id, cursor);
+      const currentEvents = snapshot.mergedEvents;
+      const currentProposal = latestProposal(currentEvents);
+      if (latestUnacknowledgedReview(currentEvents)) {
+        await api.acknowledgeDataReview(token, currentGoal.goal_id, {
+          reason: "operator reviewed aggregate preflight caveat",
+        });
+        await refreshEvents(currentGoal.goal_id, cursor);
+        return;
+      }
+      if (currentGoal.phase === "waiting_approval" && currentProposal && latestEvent(currentEvents, "human_approval_required")) {
+        await api.approveProposal(token, currentGoal.goal_id, {
+          step_id: currentProposal.step_id,
+          proposal_hash: currentProposal.proposal_hash,
+        });
+        const runPayload = await api.runApprovedStep(token, currentGoal.goal_id, {
+          step_id: currentProposal.step_id,
+          proposal_hash: currentProposal.proposal_hash,
+        });
+        if (runPayload.goal) setGoal(runPayload.goal);
+        await refreshEvents(currentGoal.goal_id, cursor);
+        return;
+      }
+      if (hasWorkerCard(currentEvents) && !hasFinalReport(currentEvents)) {
+        const payload = await api.finalizeReport(token, currentGoal.goal_id, {
+          title: "Synthetic co-scientist public report",
+        });
+        if (payload.goal) setGoal(payload.goal);
+        await refreshEvents(currentGoal.goal_id, cursor);
+        return;
+      }
+      if (!latestEvent(currentEvents, "step_proposed")) {
+        await proposeFromMessage(currentGoal);
+      }
+    });
+  }
+
+  const eventCount = events.length;
+  const contractVersion = contract?.event_contract?.version || "loading";
+
+  return (
+    <main className="app-shell">
+      <header className="topbar">
+        <div className="brand">
+          <div className="brand-mark">
+            <ShieldCheck size={22} />
+          </div>
+          <div>
+            <h1>Secure PI Co-Scientist</h1>
+            <p>병원/연구실 내부망을 위한 local LLM 기반 secure co-scientist</p>
+          </div>
+        </div>
+        <div className="topbar-actions">
+          <label className="token-control">
+            <KeyRound size={16} />
+            <input
+              type="password"
+              placeholder="API token"
+              value={token}
+              onChange={(event) => setToken(event.target.value)}
+            />
+          </label>
+          <StatusPill tone={health?.status === "ok" ? "success" : "danger"}>
+            {health?.status === "ok" ? "API ready" : "checking"}
+          </StatusPill>
+          <StatusPill tone="neutral">{contractVersion}</StatusPill>
+        </div>
+      </header>
+
+      {error && (
+        <div className="error-banner">
+          <AlertTriangle size={18} />
+          <span>{error}</span>
+        </div>
+      )}
+
+      <section className="console-grid">
+        <section className="panel chat-panel">
+          <div className="panel-title-row">
+            <div>
+              <h2>Research Console</h2>
+              <p>질문을 보내면 PI가 public contract에 맞는 step을 제안합니다.</p>
+            </div>
+            <StatusPill tone={goal?.status === "completed" ? "success" : goal?.status === "blocked" ? "danger" : "neutral"}>
+              {goal?.phase || "no goal"}
+            </StatusPill>
+          </div>
+
+          <div className="chat-log">
+            <div className="chat-message user">
+              <strong>Researcher</strong>
+              <p>{message}</p>
+            </div>
+            {events.slice(-5).map((event) => (
+              <div className="chat-message assistant" key={`chat-${event.event_id}`}>
+                <strong>{actorForEvent(event)}</strong>
+                <p>{summarizeEvent(event)}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="composer">
+            <textarea value={message} onChange={(event) => setMessage(event.target.value)} rows={4} />
+            <div className="composer-actions">
+              <button type="button" className="primary" onClick={startSyntheticDemo} disabled={busy}>
+                <Sparkles size={17} />
+                Start Synthetic Demo
+              </button>
+              <button type="button" onClick={sendConsoleMessage} disabled={busy}>
+                <Send size={17} />
+                Send
+              </button>
+              <button type="button" onClick={continueGuidedFlow} disabled={busy}>
+                <RefreshCw size={17} />
+                Continue Guided Flow
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <section className="panel stream-panel">
+          <div className="panel-title-row">
+            <div>
+              <h2>Agent Event Stream</h2>
+              <p>PI, Secure Worker, Sentinel, Local LLM, Reporter의 public event만 표시합니다.</p>
+            </div>
+            <StatusPill tone="neutral">{eventCount} events</StatusPill>
+          </div>
+          <div className="agent-stream">
+            {events.length === 0 ? (
+              <div className="empty-state">
+                <Bot size={24} />
+                <p>Start Synthetic Demo를 누르면 goal/event 흐름이 시작됩니다.</p>
+              </div>
+            ) : (
+              events.map((event) => <AgentEvent event={event} key={event.event_id} />)
+            )}
+          </div>
+          <TimelineStrip events={events} />
+        </section>
+
+        <aside className="side-rail">
+          <section className="panel compact-panel">
+            <div className="panel-title-row">
+              <div>
+                <h2>Approval Queue</h2>
+                <p>특별한 실행은 승인 후 진행됩니다.</p>
+              </div>
+              <IconBadge icon={LockKeyhole} tone="warning" />
+            </div>
+            <ApprovalQueue
+              goal={goal}
+              events={events}
+              proposal={proposal}
+              busy={busy}
+              onApproveRun={approveAndRunConsoleStep}
+              onAcknowledgeReview={acknowledgeLatestReviewFromQueue}
+              onFinalize={finalizeConsoleReport}
+              onResume={resumeGoal}
+            />
+          </section>
+
+          <section className="panel compact-panel">
+            <div className="panel-title-row">
+              <div>
+                <h2>Final Report</h2>
+                <p>public-safe report preview</p>
+              </div>
+              <IconBadge icon={FileText} tone={report ? "success" : "neutral"} />
+            </div>
+            <ReportPanel events={events} />
+          </section>
+
+          <section className="panel compact-panel">
+            <div className="panel-title-row">
+              <div>
+                <h2>Capability Status</h2>
+                <p>worker와 local LLM boundary 상태</p>
+              </div>
+              <IconBadge icon={Activity} tone="neutral" />
+            </div>
+            <CapabilityStatus health={health} events={events} />
+          </section>
+        </aside>
+      </section>
+    </main>
+  );
+}

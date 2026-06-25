@@ -62,7 +62,7 @@ LLM step은 PC1이 쓴 임의 텍스트를 그대로 받지 않습니다. PC1 go
 | 기능 | 상태 |
 | --- | --- |
 | local co-scientist CLI loop | 구현 |
-| stdlib Web UI와 goal API | 구현 |
+| React/Vite Web UI와 goal API | 구현 |
 | persistent goal mode | 구현 |
 | human approval gate | 구현 |
 | PC2 secure worker | 구현 |
@@ -101,7 +101,7 @@ PYTHONPATH=src python3 scripts/check_plan_consistency.py
 - [direct_ip_access.md](direct_ip_access.md): 상세 direct-IP runbook
 - [coscientist_comparison.ko.md](coscientist_comparison.ko.md): 외부 co-scientist 대비 범위
 - [pi_agent_capability_authoring.md](pi_agent_capability_authoring.md): PI Agent capability 작성법
-- [pi_agent_frontend_contract.md](pi_agent_frontend_contract.md): Web UI와 향후 React/AG-UI 연결 contract
+- [pi_agent_frontend_contract.md](pi_agent_frontend_contract.md): React Web UI와 향후 AG-UI 연결 contract
 - [pi_agent_goal_state_machine.md](pi_agent_goal_state_machine.md): goal 상태 전이
 - [pi_agent_data_analysis_loop.md](pi_agent_data_analysis_loop.md): data-analysis loop
 - [pi_agent_threat_model.md](pi_agent_threat_model.md): threat model
