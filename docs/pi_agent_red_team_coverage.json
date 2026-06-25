@@ -1129,6 +1129,29 @@
         }
       ],
       "residual_risk": "New Windows-specific path forms should be added to the release-validator fixture set as they appear."
+    },
+    {
+      "case_id": "remote_report_no_endpoint_token_or_phi",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_web_goal_api_never_returns_local_absolute_paths"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_web_goal_flow.py::WebGoalFlowTests::test_health_reports_worker_readiness_without_raw_worker_config"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_contracts.py::PublicReleaseContractTests::test_public_payload_rejects_urls_and_bearer_tokens"
+        },
+        {
+          "type": "smoke",
+          "ref": "docs/verification_report.md#live-target-verification"
+        }
+      ],
+      "residual_risk": "The committed screenshot and verification report are public-safe; raw target evidence remains under runs/ and must not be committed."
     }
   ]
 }

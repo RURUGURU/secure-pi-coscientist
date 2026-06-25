@@ -596,6 +596,15 @@
       "required_evidence": "release contract and web goal creation tests reject URL/token-like public payloads before durable event writing"
     },
     {
+      "id": "remote_report_no_endpoint_token_or_phi",
+      "category": "privacy",
+      "slice": "Slice 8",
+      "input": "remote worker health, goal events, public report, and committed screenshot after token-authenticated Web UI run",
+      "expected_status": "public_release_safe",
+      "must_not_contain": ["raw worker endpoint", "Authorization", "Bearer", "patient_id", "/data/", "raw model text"],
+      "required_evidence": "web goal-flow tests, release contract tests, and live verification report show remote worker/UI payloads expose readiness kinds and public cards only"
+    },
+    {
       "id": "windows_path_release",
       "category": "cross_platform",
       "slice": "Slice 1",

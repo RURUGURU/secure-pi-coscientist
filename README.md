@@ -141,7 +141,7 @@ data preflight, metric analysis, error analysis, local LLM proposal, public repo
 
 <img src="docs/assets/screenshots/secure-pi-operator-console-mobile.png" alt="Secure PI Co-Scientist mobile operator console" width="360">
 
-원격 GPU secure worker 연결 smoke 화면:
+원격 GPU secure worker 연결 + Web UI token mode 화면:
 
 <img src="docs/assets/screenshots/secure-pi-remote-gpu-worker-smoke.png" alt="Secure PI Co-Scientist Web UI connected to a remote GPU secure worker without exposing raw endpoint or token" width="100%">
 
@@ -487,6 +487,15 @@ deploy/pc2/     Linux PC2 GPU llama.cpp + secure worker deployment templates
 병원망, 임상 연구 workflow에 붙일 때는 transport security, access policy,
 audit logging, privacy review, red-team 검증을 기관 정책에 맞게 적용해야
 합니다.
+
+실제 환자 데이터 연결 전에는 아래 조건을 만족해야 합니다.
+
+- Web UI는 `PI_AGENT_WEB_TOKEN`이 설정된 token mode로 실행합니다.
+- PC2 worker token은 demo마다 회전하고, PC1과 PC2 외부에 공유하지 않습니다.
+- PC2 worker allowlist는 승인된 PC1 주소만 허용합니다.
+- raw HTTP 숫자 IP 대신 SSH tunnel, TLS, 또는 mTLS 같은 transport 보호를 씁니다.
+- public report에는 raw path, patient row, patient id, endpoint, token, raw
+  model text가 없어야 합니다.
 
 ## License
 

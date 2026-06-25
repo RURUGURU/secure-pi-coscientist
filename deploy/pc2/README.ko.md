@@ -90,6 +90,24 @@ nvidia-smi
 `llama.cpp`는 PC2 loopback에만 둡니다. PC1이 직접 `127.0.0.1:8080` 또는
 PC2의 `8080`으로 접근하는 구조가 아닙니다.
 
+재시작 복구 확인:
+
+```bash
+docker compose --env-file /etc/secure-pi-coscientist/pc2-worker.env \
+  -f deploy/pc2/docker-compose.gpu.yml restart llama-cpp-gpu
+curl -fsS http://127.0.0.1:8080/health
+```
+
+user systemd를 쓰는 경우에는 로그아웃/재부팅 뒤 복구를 위해 linger 상태를
+확인합니다.
+
+```bash
+loginctl show-user "$USER" -p Linger
+loginctl enable-linger "$USER"
+```
+
+`enable-linger` 권한이 없으면 관리자에게 요청합니다.
+
 ## 4. PC2 readiness 확인
 
 ```bash
@@ -250,6 +268,47 @@ docker compose --env-file /etc/secure-pi-coscientist/pc2-worker.env \
 docker compose --env-file /etc/secure-pi-coscientist/pc2-worker.env \
   -f /opt/secure-pi-coscientist/deploy/pc2/docker-compose.gpu.yml down
 ```
+
+## 10. worker token 회전
+
+demo 공유 전후에는 `PI_AGENT_WORKER_TOKEN`을 회전합니다. token 값은 shell
+history나 문서에 남기지 않습니다.
+
+```bash
+cd ~/secure-pi-coscientist
+cp .runtime/worker.env ".runtime/worker.env.bak.$(date +%Y%m%d%H%M%S)"
+
+NEW_TOKEN="$(python3 - <<'PY'
+import secrets
+print(secrets.token_urlsafe(32))
+PY
+)"
+
+NEW_TOKEN="$NEW_TOKEN" python3 - <<'PY'
+import os
+from pathlib import Path
+
+path = Path(".runtime/worker.env")
+new_token = os.environ["NEW_TOKEN"]
+lines = path.read_text().splitlines()
+out = []
+seen = False
+for line in lines:
+    if line.startswith("PI_AGENT_WORKER_TOKEN="):
+        out.append("PI_AGENT_WORKER_TOKEN=" + new_token)
+        seen = True
+    else:
+        out.append(line)
+if not seen:
+    out.append("PI_AGENT_WORKER_TOKEN=" + new_token)
+path.write_text("\n".join(out).rstrip() + "\n")
+PY
+
+chmod 600 .runtime/worker.env
+systemctl --user restart pi-agent-worker
+```
+
+PC1도 같은 새 token으로 `PI_AGENT_WORKER_TOKEN`을 갱신해야 합니다.
 
 ## 주의
 

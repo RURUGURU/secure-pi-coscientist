@@ -25,6 +25,15 @@ Live target verification:
 - PC2 readiness evidence passed with direct bind and LLM ready.
 - PC1 numeric-IP worker flow passed worker health, data analysis, report finalization,
   public artifact fetch, and LLM proposal.
+- Worker token rotation was tested; the rotated token passed the worker flow,
+  a wrong token returned `unauthorized`, and a non-allowlisted caller returned
+  `client_not_allowed`.
+- Web UI token mode was tested; `/api/health` reported `auth_required=true`,
+  tokenless goal creation returned `401`, and the token-authenticated UI flow
+  completed.
+- SSH tunnel mode was tested with a temporary PC2-loopback worker and a local
+  forwarded PC1 port; worker health, data analysis, report finalization,
+  public artifact fetch, and LLM proposal passed through the tunnel.
 - `pi_agent_go_no_go.py` returned `go_no_go_status=ready`.
 - Raw evidence files remain under `runs/` and are intentionally not committed.
 - Public UI screenshot is committed at

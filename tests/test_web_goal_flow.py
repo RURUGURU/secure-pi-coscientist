@@ -159,6 +159,10 @@ class WebGoalFlowTests(unittest.TestCase):
         host, port = server.server_address
         return server, thread, f"http://{host}:{port}"
 
+    def _frontend_source(self, *relative_paths: str) -> str:
+        root = Path(__file__).resolve().parents[1]
+        return "\n".join((root / path).read_text(encoding="utf-8") for path in relative_paths)
+
     def test_post_goals_creates_goal_and_public_event(self) -> None:
         goal = self._create_goal()
 
@@ -337,53 +341,61 @@ class WebGoalFlowTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         html = (root / "src" / "pi_agent" / "web" / "static" / "index.html").read_text(encoding="utf-8")
         app = (root / "frontend" / "src" / "App.jsx").read_text(encoding="utf-8")
+        ui_source = self._frontend_source(
+            "frontend/src/App.jsx",
+            "frontend/src/components/ApprovalQueue.jsx",
+            "frontend/src/components/GuidedFlow.jsx",
+            "frontend/src/components/ReportPanel.jsx",
+            "frontend/src/components/StatusPanels.jsx",
+            "frontend/src/lib/eventModel.js",
+        )
         static_assets = list((root / "src" / "pi_agent" / "web" / "static" / "assets").glob("index-*.js"))
 
         self.assertIn('id="root"', html)
         self.assertTrue(static_assets)
-        self.assertIn("Secure PI Co-Scientist", app)
-        self.assertIn("PI Chat Console", app)
-        self.assertIn("Agent Event Stream", app)
-        self.assertIn("Guided Flow", app)
-        self.assertIn("Operator Next Step", app)
-        self.assertIn("Approval Queue", app)
-        self.assertIn("Final Report", app)
-        self.assertIn("Capability Status", app)
-        self.assertIn("Start Goal Session", app)
-        self.assertIn("Auto Continue", app)
-        self.assertIn("nextOperatorAction", app)
-        self.assertIn("OperatorReadiness", app)
+        self.assertIn("Secure PI Co-Scientist", ui_source)
+        self.assertIn("PI Chat Console", ui_source)
+        self.assertIn("Agent Event Stream", ui_source)
+        self.assertIn("Guided Flow", ui_source)
+        self.assertIn("Operator Next Step", ui_source)
+        self.assertIn("Approval Queue", ui_source)
+        self.assertIn("Final Report", ui_source)
+        self.assertIn("Capability Status", ui_source)
+        self.assertIn("Start Goal Session", ui_source)
+        self.assertIn("Auto Continue", ui_source)
+        self.assertIn("nextOperatorAction", ui_source)
+        self.assertIn("OperatorReadiness", ui_source)
         self.assertIn("approveConsoleStep", app)
         self.assertIn("runApprovedConsoleStep", app)
         self.assertIn("finalizeConsoleReport", app)
-        self.assertIn("latestUnacknowledgedReview", app)
+        self.assertIn("latestUnacknowledgedReview", ui_source)
         self.assertIn("acknowledgeLatestReviewFromQueue", app)
-        self.assertIn("runApprovedStep", app)
-        self.assertIn("finalizeReport", app)
-        self.assertIn("canFinalizeGuidedReport", app)
+        self.assertIn("runApprovedStep", ui_source)
+        self.assertIn("finalizeReport", ui_source)
+        self.assertIn("canFinalizeGuidedReport", ui_source)
         self.assertIn("resumeGoal", app)
-        self.assertIn("acknowledgeDataReview", app)
-        self.assertNotIn("Trace Demo", app)
-        self.assertNotIn("Run Trace Demo", app)
-        self.assertNotIn("caseSelect", app)
-        self.assertNotIn("runDemo", app)
+        self.assertIn("acknowledgeDataReview", ui_source)
+        self.assertNotIn("Trace Demo", ui_source)
+        self.assertNotIn("Run Trace Demo", ui_source)
+        self.assertNotIn("caseSelect", ui_source)
+        self.assertNotIn("runDemo", ui_source)
 
     def test_goal_ui_allows_command_specific_args_for_data_analysis_addons(self) -> None:
-        root = Path(__file__).resolve().parents[1]
-        app = (root / "frontend" / "src" / "App.jsx").read_text(encoding="utf-8")
+        event_model = self._frontend_source("frontend/src/lib/eventModel.js")
+        ui_source = self._frontend_source("frontend/src/lib/eventModel.js", "frontend/src/components/StatusPanels.jsx")
 
-        self.assertIn("const guidedSteps = [", app)
-        self.assertIn('command: "analyze_data"', app)
-        self.assertIn('command_args: { manifest_id: "synthetic-demo" }', app)
-        self.assertIn('evidence_refs: ["operator-question"]', app)
-        self.assertIn('command: "analyze_metrics"', app)
-        self.assertIn('command_args: { metrics_id: "baseline-metrics" }', app)
-        self.assertIn('command: "analyze_errors"', app)
-        self.assertIn('command_args: { false_positive_count: 8, false_negative_count: 6 }', app)
-        self.assertIn('command: "propose_hypothesis"', app)
-        self.assertIn('Local GPU LLM proposal', app)
-        self.assertIn('raw model text not released', app)
-        self.assertNotIn('evidence_refs: ["data-inventory"]', app)
+        self.assertIn("export const guidedSteps = [", event_model)
+        self.assertIn('command: "analyze_data"', event_model)
+        self.assertIn('command_args: { manifest_id: "synthetic-demo" }', event_model)
+        self.assertIn('evidence_refs: ["operator-question"]', event_model)
+        self.assertIn('command: "analyze_metrics"', event_model)
+        self.assertIn('command_args: { metrics_id: "baseline-metrics" }', event_model)
+        self.assertIn('command: "analyze_errors"', event_model)
+        self.assertIn('command_args: { false_positive_count: 8, false_negative_count: 6 }', event_model)
+        self.assertIn('command: "propose_hypothesis"', event_model)
+        self.assertIn("Local GPU LLM proposal", ui_source)
+        self.assertIn("raw model text not released", ui_source)
+        self.assertNotIn('evidence_refs: ["data-inventory"]', event_model)
 
     def test_goal_ui_uses_session_storage_for_web_token(self) -> None:
         root = Path(__file__).resolve().parents[1]
@@ -398,18 +410,24 @@ class WebGoalFlowTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         app = (root / "frontend" / "src" / "App.jsx").read_text(encoding="utf-8")
         api_source = (root / "frontend" / "src" / "api.js").read_text(encoding="utf-8")
+        ui_source = self._frontend_source(
+            "frontend/src/App.jsx",
+            "frontend/src/components/AgentEvent.jsx",
+            "frontend/src/components/StatusPanels.jsx",
+            "frontend/src/lib/eventModel.js",
+        )
 
         self.assertIn("const [cursor, setCursor] = useState(0)", app)
         self.assertIn("const [events, setEvents] = useState([])", app)
         self.assertIn("const [recentGoals, setRecentGoals] = useState([])", app)
-        self.assertIn("function RecentGoalsPanel", app)
+        self.assertIn("function RecentGoalsPanel", ui_source)
         self.assertIn("loadGoalSession", app)
-        self.assertIn("appendUniqueEvents", app)
+        self.assertIn("appendUniqueEvents", ui_source)
         self.assertIn("setCursor(Math.max", app)
         self.assertIn("listGoals", api_source)
         self.assertIn("goals?limit=${limit}", api_source)
         self.assertIn("events?cursor=${cursor}", api_source)
-        self.assertIn("event?.public_payload || event?.payload || {}", app)
+        self.assertIn("event?.public_payload || event?.payload || {}", ui_source)
         self.assertIn("<TimelineStrip events={events} />", app)
 
     def test_web_server_serves_vite_static_assets(self) -> None:

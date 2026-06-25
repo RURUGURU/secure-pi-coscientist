@@ -24,7 +24,7 @@ Secure PI Co-Scientist의 공개 경계를 유지하는지 확인한 기록입�
 
 | Severity | Area | Finding | Status |
 | --- | --- | --- | --- |
-| Major | Frontend maintainability | `frontend/src/App.jsx`가 아직 state, workflow action, UI composition을 함께 가진 큰 파일입니다. | 이번 publish pass에서는 수용. 다음 refactor에서 모듈 분리 필요. |
+| Major | Frontend maintainability | `frontend/src/App.jsx`의 event model과 주요 UI panel을 `frontend/src/lib/`와 `frontend/src/components/`로 분리했습니다. | Pass, 이후에는 작은 component 단위로 유지보수. |
 | Major | Compatibility surface | `/api/run`, `/api/trace`는 CLI/legacy trace 확인을 위한 compatibility endpoint로 남아 있습니다. | 의도적으로 유지. `PI_AGENT_ENABLE_COMPAT_API` 없이는 비활성화. |
 | Major | Public release boundary | UI는 goal/event/report의 public payload만 읽고 raw worker URL, private registry path, raw model text를 요청하지 않습니다. | Pass |
 | Major | Secret exposure | worker token은 placeholder만 문서화되어 있고, publish 대상 문서/template/source에서 live token/IP/user credential은 발견되지 않았습니다. | Pass |
@@ -59,7 +59,8 @@ publish audit에서 아래 노출 유형을 검색했습니다.
 
 ## 잔여 리스크
 
-- React console은 다음 refactor에서 `eventModel`, `approvalQueue`,
-  `operatorShell`, `reportPanel`, `guidedFlow` 단위로 분리하는 것이 좋습니다.
+- React console은 `eventModel`, `ApprovalQueue`, `OperatorShell`,
+  `ReportPanel`, `GuidedFlow`로 1차 분리되었습니다. 다음 refactor는 API action
+  hook과 download/export 동작을 더 작은 단위로 나누는 것입니다.
 - Compatibility API 삭제는 문서화된 CLI/debug 동작과 regression test를 바꾸므로,
   별도 breaking cleanup으로 진행해야 합니다.

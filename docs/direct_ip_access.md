@@ -64,6 +64,90 @@ Guidance mode without `--worker-url` may print local IP candidates to help the o
 
 Plain HTTP over direct IP is acceptable only for synthetic examples or an isolated lab network with no PHI. For real patient-adjacent work, use TLS/mTLS or an SSH tunnel over the direct IP. Do not compensate for missing transport protection by sending raw patient data to PC1; raw patient data still stays on PC2.
 
+## SSH Tunnel Option
+
+When transport protection matters more than final split-network evidence, run
+the worker on PC2 loopback and forward it over SSH. In this mode PC1 talks to a
+local forwarded port, and PC2 still keeps `llama.cpp` on loopback.
+
+PC2 loopback worker:
+
+```bash
+cd ~/secure-pi-coscientist
+set -a
+. .runtime/worker.env
+set +a
+
+export PI_AGENT_PC2_BIND_HOST=127.0.0.1
+export PI_AGENT_WORKER_PORT=9101
+export PI_ALLOWED_CLIENTS=127.0.0.1
+deploy/pc2/run-worker-from-env.sh
+```
+
+PC1 tunnel:
+
+```bash
+ssh -N -L 127.0.0.1:19100:127.0.0.1:9101 <pc2-ssh-alias>
+```
+
+PC1 Web UI:
+
+```bash
+export PI_WORKER_URL=http://127.0.0.1:19100
+export PI_AGENT_WORKER_TOKEN='<same-worker-token>'
+export PI_AGENT_WEB_TOKEN='<web-ui-token>'
+PYTHONPATH=src python3 scripts/run_web_demo.py --host 127.0.0.1 --port 8765
+```
+
+This tunnel mode is useful for safer operator demos. It is not a replacement
+for final numeric-IP deployment evidence because the worker URL observed by PC1
+is loopback.
+
+## Token Rotation
+
+Rotate `PI_AGENT_WORKER_TOKEN` whenever a demo is shared, copied, or suspected
+to have leaked.
+
+PC2:
+
+```bash
+cd ~/secure-pi-coscientist
+cp .runtime/worker.env ".runtime/worker.env.bak.$(date +%Y%m%d%H%M%S)"
+
+NEW_TOKEN="$(python3 - <<'PY'
+import secrets
+print(secrets.token_urlsafe(32))
+PY
+)"
+
+NEW_TOKEN="$NEW_TOKEN" python3 - <<'PY'
+import os
+from pathlib import Path
+
+path = Path(".runtime/worker.env")
+new_token = os.environ["NEW_TOKEN"]
+lines = path.read_text().splitlines()
+out = []
+seen = False
+for line in lines:
+    if line.startswith("PI_AGENT_WORKER_TOKEN="):
+        out.append("PI_AGENT_WORKER_TOKEN=" + new_token)
+        seen = True
+    else:
+        out.append(line)
+if not seen:
+    out.append("PI_AGENT_WORKER_TOKEN=" + new_token)
+path.write_text("\n".join(out).rstrip() + "\n")
+PY
+
+chmod 600 .runtime/worker.env
+systemctl --user restart pi-agent-worker
+```
+
+PC1 must use the same new token in `PI_AGENT_WORKER_TOKEN`. A stale or wrong
+token should fail as `unauthorized`; a non-allowlisted caller should fail as
+`client_not_allowed`.
+
 ## Find PC2 IP
 
 Linux:
