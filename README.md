@@ -201,24 +201,26 @@ local_user_flow=started
 web_url=http://127.0.0.1:8765
 worker_url=http://127.0.0.1:<auto-port>
 dataset=synthetic-demo
-next_steps=Start Synthetic Demo -> Continue Guided Flow -> approve requested gates -> Report
+next_steps=Start Goal Session -> Approve proposal -> Run approved step -> Report
 ```
 
-브라우저에서 `web_url`을 열면 `Research Console`이 먼저 보입니다. 처음에는
-문장을 직접 칠 필요 없이 아래 순서로 진행합니다.
+브라우저에서 `web_url`을 열면 `PI Chat Console`이 먼저 보입니다. 처음에는
+포함된 synthetic 질문으로 아래 순서대로 누르면 됩니다.
 
 ```text
-Start Synthetic Demo
--> Continue Guided Flow를 반복
--> Approval Queue에 요청이 있으면 승인
--> Guided Flow의 Local GPU LLM proposal 확인
--> Report 확인
+Start Goal Session
+-> Approval Queue에서 Approve proposal
+-> Run approved step
+-> 다음 proposal이 필요하면 Send to PI
+-> review가 뜨면 Acknowledge Review
+-> Local GPU LLM proposal 확인
+-> Finalize Report
 ```
 
 이 한 명령은 한 컴퓨터 안에서 두 역할을 동시에 실행합니다.
 
 ```text
-Research Console / PI role
+PI Chat Console / PI role
 -> loopback secure worker
 -> synthetic manifest / aggregate metric / aggregate error 분석
 -> local LLM 준비 시 released public evidence 기반 hypothesis proposal
@@ -226,10 +228,11 @@ Research Console / PI role
 -> public report 생성
 ```
 
-`Start Synthetic Demo`는 기본 질문을 자동으로 보내고 goal 생성과 첫 step
-proposal까지 처리합니다. 이후 `Continue Guided Flow`를 누를 때마다 현재 상태에
-맞는 한 단계만 진행합니다. 실행 전 승인이 필요하면 `Approval Queue`에 승인 요청을
-띄우고, 특별한 `needs_review`가 있으면 review 승인을 먼저 요구합니다.
+`Start Goal Session`은 입력창의 질문을 goal objective로 만들고 첫 step
+proposal까지 처리합니다. 실행 전에는 `Approval Queue`에 proposal_hash와
+command/args가 표시되고, 사용자는 `Approve proposal`을 누른 뒤 `Run approved
+step`으로 PC2 secure worker에 보냅니다. 반복 조작을 줄이고 싶을 때만 `Auto
+Continue`가 현재 상태에 맞는 한 단계를 대신 진행합니다.
 
 Guided Flow는 다음 순서로 진행됩니다.
 
@@ -369,15 +372,15 @@ offload하는 것입니다.
 ```bash
 export PI_AGENT_WORKER_TOKEN='<random-session-token>'
 export PI_ALLOWED_CLIENTS='<pc1-private-ip>'
+export PI_DATASET_MANIFESTS='synthetic-demo=/absolute/path/on/pc2/manifest.csv'
+export PI_METRICS_FILES='baseline-metrics=/absolute/path/on/pc2/metrics.json'
+export PI_PUBLIC_ARTIFACTS='pub-report-abc123=/absolute/path/on/pc2/public_report.json'
 export LLAMA_CPP_BASE_URL=http://127.0.0.1:8080
 export LLAMA_CPP_MODEL=qwen3.5-4b
 
 PYTHONPATH=src python3 scripts/run_secure_worker.py \
   --host <pc2-private-ip> \
-  --port 9000 \
-  --dataset-manifest synthetic-demo=/absolute/path/on/pc2/manifest.csv \
-  --metrics-file baseline-metrics=/absolute/path/on/pc2/metrics.json \
-  --public-artifact pub-report-abc123=/absolute/path/on/pc2/public_report.json
+  --port 9000
 ```
 
 PC1은 worker URL과 token만 알고 Web UI를 실행합니다.
@@ -471,7 +474,7 @@ src/pi_agent/
   web/          Python API/static server and built React UI
   worker/       PC2 secure worker
 
-frontend/       React/Vite Research Console source
+frontend/       React/Vite PI Chat Console source
 scripts/        runbooks, preflights, contract checks, validators
 docs/           한국어/영어 문서, architecture, threat model, audit docs
 examples/       synthetic manifests, metrics, public artifacts

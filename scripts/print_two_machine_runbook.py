@@ -48,14 +48,14 @@ def _pc2_readiness_lines(platform_name: str, port: int, session_id: str) -> list
         _set_env(platform_name, "PI_AGENT_SESSION_ID", session_id),
         _set_env(platform_name, "PI_AGENT_WORKER_TOKEN", TOKEN_PLACEHOLDER),
         _set_env(platform_name, "PI_ALLOWED_CLIENTS", PC1_IP_PLACEHOLDER),
+        _set_env(platform_name, "PI_DATASET_MANIFESTS", f"synthetic-demo={MANIFEST_PLACEHOLDER}"),
+        _set_env(platform_name, "PI_METRICS_FILES", f"baseline-metrics={METRICS_PLACEHOLDER}"),
+        _set_env(platform_name, "PI_PUBLIC_ARTIFACTS", f"pub-report-abc123={PUBLIC_ARTIFACT_PLACEHOLDER}"),
         _set_env(platform_name, "LLAMA_CPP_BASE_URL", "http://127.0.0.1:8080"),
         _set_env(platform_name, "LLAMA_CPP_MODEL", "qwen3.5-4b"),
         (
             f"{py} scripts/check_pc2_readiness.py --host {_arg(PC2_IP_PLACEHOLDER)} --port {port} "
             f"--allow-client {_arg(PC1_IP_PLACEHOLDER)} "
-            f"--dataset-manifest {_arg(f'synthetic-demo={MANIFEST_PLACEHOLDER}')} "
-            f"--metrics-file {_arg(f'baseline-metrics={METRICS_PLACEHOLDER}')} "
-            f"--public-artifact {_arg(f'pub-report-abc123={PUBLIC_ARTIFACT_PLACEHOLDER}')} "
             f"--session-id {_session_ref(platform_name)} --require-llm "
             f"--evidence-out runs/direct_ip_check/pc2_readiness.json"
         ),
@@ -70,12 +70,16 @@ def _pc2_worker_lines(platform_name: str, port: int) -> list[str]:
     py = _python_command(platform_name)
     return [
         "step=2 pc2_worker",
+        _set_env(platform_name, "PI_AGENT_WORKER_TOKEN", TOKEN_PLACEHOLDER),
+        _set_env(platform_name, "PI_ALLOWED_CLIENTS", PC1_IP_PLACEHOLDER),
+        _set_env(platform_name, "PI_DATASET_MANIFESTS", f"synthetic-demo={MANIFEST_PLACEHOLDER}"),
+        _set_env(platform_name, "PI_METRICS_FILES", f"baseline-metrics={METRICS_PLACEHOLDER}"),
+        _set_env(platform_name, "PI_PUBLIC_ARTIFACTS", f"pub-report-abc123={PUBLIC_ARTIFACT_PLACEHOLDER}"),
+        _set_env(platform_name, "LLAMA_CPP_BASE_URL", "http://127.0.0.1:8080"),
+        _set_env(platform_name, "LLAMA_CPP_MODEL", "qwen3.5-4b"),
         (
             f"{py} scripts/run_secure_worker.py --host {_arg(PC2_IP_PLACEHOLDER)} --port {port} "
-            f"--allow-client {_arg(PC1_IP_PLACEHOLDER)} "
-            f"--dataset-manifest {_arg(f'synthetic-demo={MANIFEST_PLACEHOLDER}')} "
-            f"--metrics-file {_arg(f'baseline-metrics={METRICS_PLACEHOLDER}')} "
-            f"--public-artifact {_arg(f'pub-report-abc123={PUBLIC_ARTIFACT_PLACEHOLDER}')}"
+            f"--allow-client {_arg(PC1_IP_PLACEHOLDER)}"
         ),
     ]
 

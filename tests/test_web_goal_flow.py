@@ -14,7 +14,7 @@ from typing import Any
 
 from pi_agent.goals.store import GoalStore
 from pi_agent.llm.base import LLMRequest
-from pi_agent.web.server import make_handler
+from pi_agent.web.server import make_handler, validate_web_bind_security
 from pi_agent.worker.server import make_worker_handler
 
 
@@ -269,6 +269,25 @@ class WebGoalFlowTests(unittest.TestCase):
         self.assertNotIn("100.64.0.10", serialized)
         self.assertNotIn("worker-token", serialized)
 
+    def test_non_loopback_web_bind_requires_web_token(self) -> None:
+        old_token = os.environ.get("PI_AGENT_WEB_TOKEN")
+        os.environ.pop("PI_AGENT_WEB_TOKEN", None)
+        try:
+            with self.assertRaisesRegex(ValueError, "web_token_required_for_non_loopback_bind"):
+                validate_web_bind_security("0.0.0.0")
+            with self.assertRaisesRegex(ValueError, "web_token_required_for_non_loopback_bind"):
+                validate_web_bind_security("192.168.1.10")
+            validate_web_bind_security("127.0.0.1")
+
+            os.environ["PI_AGENT_WEB_TOKEN"] = "web-session-token"
+            validate_web_bind_security("0.0.0.0")
+            validate_web_bind_security("192.168.1.10")
+        finally:
+            if old_token is None:
+                os.environ.pop("PI_AGENT_WEB_TOKEN", None)
+            else:
+                os.environ["PI_AGENT_WEB_TOKEN"] = old_token
+
     def test_goal_creation_rejects_url_or_token_like_public_text(self) -> None:
         status, payload = self._request(
             "POST",
@@ -293,18 +312,19 @@ class WebGoalFlowTests(unittest.TestCase):
         self.assertIn('id="root"', html)
         self.assertTrue(static_assets)
         self.assertIn("Secure PI Co-Scientist", app)
-        self.assertIn("Research Console", app)
+        self.assertIn("PI Chat Console", app)
         self.assertIn("Agent Event Stream", app)
         self.assertIn("Guided Flow", app)
         self.assertIn("Operator Next Step", app)
         self.assertIn("Approval Queue", app)
         self.assertIn("Final Report", app)
         self.assertIn("Capability Status", app)
-        self.assertIn("Start Synthetic Demo", app)
-        self.assertIn("Continue Guided Flow", app)
+        self.assertIn("Start Goal Session", app)
+        self.assertIn("Auto Continue", app)
         self.assertIn("nextOperatorAction", app)
         self.assertIn("OperatorReadiness", app)
-        self.assertIn("approveAndRunConsoleStep", app)
+        self.assertIn("approveConsoleStep", app)
+        self.assertIn("runApprovedConsoleStep", app)
         self.assertIn("finalizeConsoleReport", app)
         self.assertIn("latestUnacknowledgedReview", app)
         self.assertIn("acknowledgeLatestReviewFromQueue", app)

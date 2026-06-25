@@ -26,23 +26,25 @@ local user flow입니다.
 PYTHONPATH=src python3 scripts/run_local_user_flow.py
 ```
 
-브라우저에서 출력된 `web_url`을 열면 `Research Console`이 먼저 보입니다.
-처음에는 문장을 직접 칠 필요 없이 아래 순서로 진행합니다.
+브라우저에서 출력된 `web_url`을 열면 `PI Chat Console`이 먼저 보입니다.
+처음에는 포함된 synthetic 질문으로 아래 순서대로 누르면 됩니다.
 
 ```text
-Start Synthetic Demo
--> Continue Guided Flow를 반복
--> Approval Queue에 요청이 있으면 승인
--> Guided Flow의 Local GPU LLM proposal 확인
--> Report 확인
+Start Goal Session
+-> Approval Queue에서 Approve proposal
+-> Run approved step
+-> 다음 proposal이 필요하면 Send to PI
+-> review가 뜨면 Acknowledge Review
+-> Local GPU LLM proposal 확인
+-> Finalize Report
 ```
 
 `Guided Flow`는 `Dataset preflight -> Metric analysis -> Error analysis ->
 Local GPU LLM proposal -> Public report` 순서를 보여줍니다. `Agent Event Stream`은
 PI, Human Gate, secure worker, local LLM, reporter의 public event를 대화처럼
 보여줍니다. `Approval Queue`는 실행 전 step 승인과 특별 review 승인을 분리해서
-보여줍니다. `Continue Guided Flow`는 현재 상태를 보고 다음 단계가 실행, review
-승인, local LLM 재시도, report finalize 중 무엇인지 자동으로 고릅니다.
+보여줍니다. `Auto Continue`는 반복 클릭을 줄이고 싶을 때 현재 상태에 맞는 한
+단계를 자동으로 고릅니다.
 
 `python3 -m unittest`와 `run_loopback_contract_check.py`는 사용자 첫 실행이
 아니라 개발/검증용 명령입니다.

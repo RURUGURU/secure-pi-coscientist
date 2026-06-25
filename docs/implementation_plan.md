@@ -86,13 +86,14 @@ Verification:
 
 ```bash
 PI_AGENT_WORKER_TOKEN='<random-session-token>' \
+PI_ALLOWED_CLIENTS='127.0.0.1' \
+PI_DATASET_MANIFESTS="synthetic-demo=$PWD/examples/synthetic_fundus_manifest.csv" \
+PI_METRICS_FILES="baseline-metrics=$PWD/examples/synthetic_metrics.json" \
+PI_PUBLIC_ARTIFACTS="pub-report-abc123=$PWD/examples/public_report_artifact.json" \
 PYTHONPATH=src python3 scripts/run_secure_worker.py \
   --host 127.0.0.1 \
   --port 9000 \
-  --allow-client 127.0.0.1 \
-  --dataset-manifest synthetic-demo="$PWD/examples/synthetic_fundus_manifest.csv" \
-  --metrics-file baseline-metrics="$PWD/examples/synthetic_metrics.json" \
-  --public-artifact pub-report-abc123="$PWD/examples/public_report_artifact.json"
+  --allow-client 127.0.0.1
 ```
 
 ## Phase 4: Optional Direct-IP Evidence

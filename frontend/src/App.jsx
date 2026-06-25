@@ -224,6 +224,16 @@ function formatJson(value) {
   return JSON.stringify(value || {}, null, 2);
 }
 
+function cleanOperatorMessage(value) {
+  return String(value || "").trim();
+}
+
+function goalTitleFromMessage(value) {
+  const clean = cleanOperatorMessage(value).replace(/\s+/g, " ");
+  if (!clean) return "Secure co-scientist session";
+  return clean.length > 34 ? `${clean.slice(0, 34)}...` : clean;
+}
+
 function StatusPill({ tone = "neutral", children }) {
   return <span className={`status-pill ${tone}`}>{children}</span>;
 }
@@ -266,7 +276,8 @@ function ApprovalQueue({
   proposal,
   busy,
   canFinalizeReport,
-  onApproveRun,
+  onApprove,
+  onRunApproved,
   onAcknowledgeReview,
   onFinalize,
   onResume,
@@ -274,8 +285,12 @@ function ApprovalQueue({
   const reviewEvent = latestUnacknowledgedReview(events);
   const reportReady = hasFinalReport(events);
   const approvalRequired = goal?.phase === "waiting_approval" ? latestEvent(events, "human_approval_required") : null;
+  const approvedReady =
+    proposal &&
+    goal?.approved_step_id === proposal.step_id &&
+    (goal?.phase === "running" || goal?.phase === "waiting_for_llm");
   const isBlocked = goal?.status === "blocked" || goal?.phase === "blocked";
-  if (!isBlocked && !reviewEvent && !approvalRequired && (!canFinalizeReport || reportReady)) {
+  if (!isBlocked && !reviewEvent && !approvalRequired && !approvedReady && (!canFinalizeReport || reportReady)) {
     return <div className="empty-state">승인 대기 항목이 없습니다.</div>;
   }
   return (
@@ -300,10 +315,29 @@ function ApprovalQueue({
             <strong>human approval required</strong>
           </div>
           <p>{proposal.summary || `${proposal.command} 실행 요청`}</p>
+          <div className="proposal-meta">
+            <span>command</span>
+            <code>{proposal.command}</code>
+            <span>args</span>
+            <code>{formatJson(proposal.command_args)}</code>
+          </div>
           <code>{proposal.proposal_hash}</code>
-          <button type="button" onClick={onApproveRun} disabled={busy}>
+          <button type="button" onClick={onApprove} disabled={busy}>
+            <CheckCircle2 size={16} />
+            Approve proposal
+          </button>
+        </div>
+      )}
+      {approvedReady && (
+        <div className="approval-card success">
+          <div className="approval-card-title">
+            <Play size={17} />
+            <strong>approved step ready</strong>
+          </div>
+          <p>승인된 proposal_hash와 같은 step만 PC2 secure worker에서 실행합니다.</p>
+          <button type="button" onClick={onRunApproved} disabled={busy}>
             <Play size={16} />
-            Approve & Run
+            Run approved step
           </button>
         </div>
       )}
@@ -435,7 +469,7 @@ function CapabilityStatus({ health, events }) {
   );
 }
 
-function nextOperatorAction(health, goal, events) {
+function nextOperatorAction(health, goal, events, proposal) {
   if (!health?.worker_configured) {
     if (health?.worker_url_configured && !health?.worker_auth_configured) {
       return "PC1 Web UI에 PI_AGENT_WORKER_TOKEN을 설정한 뒤 서버를 다시 시작합니다.";
@@ -445,16 +479,17 @@ function nextOperatorAction(health, goal, events) {
     }
     return "PC2에서 GPU llama.cpp와 secure worker를 띄운 뒤 PC1 Web UI를 worker env와 함께 시작합니다.";
   }
-  if (events.length === 0) return "Start Synthetic Demo를 눌러 첫 data preflight proposal을 만듭니다.";
-  if (goal?.phase === "waiting_approval") return "Approval Queue에서 proposal_hash를 확인하고 Approve & Run을 누릅니다.";
-  if (goal?.phase === "waiting_for_llm") return "PC2의 llama.cpp health를 확인한 뒤 Continue Guided Flow로 같은 step을 재시도합니다.";
+  if (events.length === 0) return "Start Goal Session을 눌러 첫 data preflight proposal을 만듭니다.";
+  if (goal?.phase === "waiting_approval") return "Approval Queue에서 proposal_hash를 확인하고 Approve proposal을 누릅니다.";
+  if (goal?.phase === "running" && proposal) return "승인된 step을 Run approved step으로 PC2 secure worker에 보냅니다.";
+  if (goal?.phase === "waiting_for_llm") return "PC2의 llama.cpp health를 확인한 뒤 Run approved step으로 같은 step을 재시도합니다.";
   if (latestUnacknowledgedReview(events)) return "Data preflight review 항목을 확인하고 Acknowledge Review를 누릅니다.";
   if (canFinalizeGuidedReport(events)) return "Final Report를 생성해 public-safe report를 확인합니다.";
-  if (!hasFinalReport(events)) return "Continue Guided Flow로 다음 secure worker step을 진행합니다.";
+  if (!hasFinalReport(events)) return "Send to PI로 다음 step을 제안받거나 Auto Continue로 guided flow를 진행합니다.";
   return "Public report가 준비되었습니다. 필요한 경우 새 session으로 다음 연구 질문을 시작합니다.";
 }
 
-function OperatorReadiness({ health, goal, events }) {
+function OperatorReadiness({ health, goal, events, proposal }) {
   const workerReady = Boolean(health?.worker_configured);
   const rows = [
     {
@@ -486,7 +521,7 @@ function OperatorReadiness({ health, goal, events }) {
     <div className="operator-readiness">
       <div className="operator-next-action">
         <strong>Next action</strong>
-        <p>{nextOperatorAction(health, goal, events)}</p>
+        <p>{nextOperatorAction(health, goal, events, proposal)}</p>
       </div>
       <div className="capability-list">
         {rows.map((row) => (
@@ -579,11 +614,12 @@ export function App() {
     }
   }
 
-  async function ensureGoal() {
+  async function ensureGoal(objectiveText = message) {
     if (goal?.goal_id) return goal;
+    const objective = cleanOperatorMessage(objectiveText) || guidedDemoPrompt;
     const payload = await api.createGoal(token, {
-      title: "안저영상 secure co-scientist run",
-      objective: "Synthetic manifest를 점검하고 public-safe report까지 생성합니다.",
+      title: goalTitleFromMessage(objective),
+      objective,
     });
     setGoal(payload.goal);
     setEvents([]);
@@ -592,9 +628,11 @@ export function App() {
     return payload.goal;
   }
 
-  async function proposeGuidedStep(currentGoal, step) {
+  async function proposeGuidedStep(currentGoal, step, summaryText = "") {
+    const operatorSummary = cleanOperatorMessage(summaryText);
+    const summary = operatorSummary ? `${operatorSummary}\n\nPI next step: ${step.message}` : step.message;
     const payload = await api.proposeStep(token, currentGoal.goal_id, {
-      message: step.message,
+      message: summary,
       command: step.command,
       command_args: step.command_args,
       evidence_refs: step.evidence_refs,
@@ -603,26 +641,21 @@ export function App() {
     await refreshEvents(currentGoal.goal_id, cursor);
   }
 
-  async function proposeFromMessage(currentGoal) {
-    const step = nextGuidedStep(events) || guidedSteps[0];
-    await proposeGuidedStep(currentGoal, step);
-  }
-
   function startSyntheticDemo() {
     runTask("start", async () => {
-      const currentGoal = await ensureGoal();
+      const currentGoal = await ensureGoal(message);
       const snapshot = await refreshEvents(currentGoal.goal_id, cursor);
       const currentEvents = snapshot.mergedEvents;
       const step = nextGuidedStep(currentEvents);
       if (step && !latestEvent(currentEvents, "human_approval_required")) {
-        await proposeGuidedStep(currentGoal, step);
+        await proposeGuidedStep(currentGoal, step, message);
       }
     });
   }
 
   function sendConsoleMessage() {
     runTask("send", async () => {
-      const currentGoal = await ensureGoal();
+      const currentGoal = await ensureGoal(message);
       const snapshot = await refreshEvents(currentGoal.goal_id, cursor);
       const step = nextGuidedStep(snapshot.mergedEvents);
       if (!step && canFinalizeGuidedReport(snapshot.mergedEvents)) {
@@ -633,18 +666,25 @@ export function App() {
         await refreshEvents(currentGoal.goal_id, cursor);
         return;
       }
-      await proposeGuidedStep(currentGoal, step || guidedSteps[0]);
+      await proposeGuidedStep(currentGoal, step || guidedSteps[0], message);
     });
   }
 
-  function approveAndRunConsoleStep() {
-    runTask("approve-run", async () => {
+  function approveConsoleStep() {
+    runTask("approve", async () => {
       if (!goal?.goal_id || !proposal) throw new Error("approval_required");
-      await api.approveProposal(token, goal.goal_id, {
+      const payload = await api.approveProposal(token, goal.goal_id, {
         step_id: proposal.step_id,
         proposal_hash: proposal.proposal_hash,
       });
+      if (payload.goal) setGoal(payload.goal);
       await refreshEvents(goal.goal_id, cursor);
+    });
+  }
+
+  function runApprovedConsoleStep() {
+    runTask("run-approved", async () => {
+      if (!goal?.goal_id || !proposal) throw new Error("approval_required");
       const runPayload = await api.runApprovedStep(token, goal.goal_id, {
         step_id: proposal.step_id,
         proposal_hash: proposal.proposal_hash,
@@ -750,7 +790,7 @@ export function App() {
           </div>
           <div>
             <h1>Secure PI Co-Scientist</h1>
-            <p>병원/연구실 내부망을 위한 local LLM 기반 secure co-scientist</p>
+            <p>연구 질문을 goal로 만들고, PC2 local LLM/data analysis를 승인 기반으로 실행합니다.</p>
           </div>
         </div>
         <div className="topbar-actions">
@@ -781,8 +821,8 @@ export function App() {
         <section className="panel chat-panel">
           <div className="panel-title-row">
             <div>
-              <h2>Research Console</h2>
-              <p>질문을 보내면 PI가 public contract에 맞는 step을 제안합니다.</p>
+              <h2>PI Chat Console</h2>
+              <p>연구 질문을 보내면 PI가 다음 실행 step을 제안하고 승인 대기 상태로 둡니다.</p>
             </div>
             <StatusPill tone={goal?.status === "completed" ? "success" : goal?.status === "blocked" ? "danger" : "neutral"}>
               {goal?.phase || "no goal"}
@@ -807,15 +847,15 @@ export function App() {
             <div className="composer-actions">
               <button type="button" className="primary" onClick={startSyntheticDemo} disabled={busy}>
                 <Sparkles size={17} />
-                Start Synthetic Demo
+                Start Goal Session
               </button>
               <button type="button" onClick={sendConsoleMessage} disabled={busy}>
                 <Send size={17} />
-                Send
+                Send to PI
               </button>
               <button type="button" onClick={continueGuidedFlow} disabled={busy}>
                 <RefreshCw size={17} />
-                Continue Guided Flow
+                Auto Continue
               </button>
             </div>
           </div>
@@ -833,7 +873,7 @@ export function App() {
             {events.length === 0 ? (
               <div className="empty-state">
                 <Bot size={24} />
-                <p>Start Synthetic Demo를 누르면 goal/event 흐름이 시작됩니다.</p>
+                <p>Start Goal Session을 누르면 goal/event 흐름이 시작됩니다.</p>
               </div>
             ) : (
               events.map((event) => <AgentEvent event={event} key={event.event_id} />)
@@ -862,7 +902,7 @@ export function App() {
               </div>
               <IconBadge icon={Server} tone={health?.worker_configured ? "success" : "warning"} />
             </div>
-            <OperatorReadiness health={health} goal={goal} events={events} />
+            <OperatorReadiness health={health} goal={goal} events={events} proposal={proposal} />
           </section>
 
           <section className="panel compact-panel">
@@ -879,7 +919,8 @@ export function App() {
               proposal={proposal}
               busy={busy}
               canFinalizeReport={canFinalizeGuidedReport(events)}
-              onApproveRun={approveAndRunConsoleStep}
+              onApprove={approveConsoleStep}
+              onRunApproved={runApprovedConsoleStep}
               onAcknowledgeReview={acknowledgeLatestReviewFromQueue}
               onFinalize={finalizeConsoleReport}
               onResume={resumeGoal}

@@ -22,9 +22,10 @@
 사용 흐름:
 
 ```text
-Start Synthetic Demo
--> Continue Guided Flow 반복
--> Approval Queue 승인
+Start Goal Session
+-> Approval Queue에서 Approve proposal
+-> Run approved step
+-> 다음 proposal은 Send to PI 또는 Auto Continue
 -> Dataset preflight / Metric analysis / Error analysis 확인
 -> Local GPU LLM proposal 확인
 -> Final Report 확인
@@ -160,4 +161,3 @@ analyze_subgroup_metrics
 PYTHONPATH=src python3 scripts/check_plan_consistency.py
 PYTHONPATH=src python3 -m unittest discover -s tests -v
 ```
-

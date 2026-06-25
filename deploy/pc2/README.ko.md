@@ -105,7 +105,33 @@ llama_cpp=ok
 pc2_readiness=ok
 ```
 
-## 5. secure worker systemd 등록
+## 5. sudo 없이 secure worker 빠른 검증
+
+systemd로 고정하기 전에, 같은 env-file로 `tmux`에서 먼저 검증할 수 있습니다.
+원격 서버에서 root 권한을 바로 쓰기 어렵거나, GPU/LLM/worker 연결을 빠르게
+확인할 때 이 경로를 먼저 사용합니다.
+
+```bash
+cd /opt/secure-pi-coscientist
+deploy/pc2/run-worker-tmux.sh /etc/secure-pi-coscientist/pc2-worker.env
+tmux ls
+
+set -a
+. /etc/secure-pi-coscientist/pc2-worker.env
+set +a
+curl -fsS "http://${PI_AGENT_PC2_BIND_HOST}:${PI_AGENT_WORKER_PORT}/api/health"
+```
+
+중지:
+
+```bash
+tmux kill-session -t pi-agent-worker
+```
+
+이 방식도 token과 private registry path를 command-line flag로 넘기지 않습니다.
+`ps`에는 Python worker의 host/port만 보이고, secret은 env-file에서만 읽습니다.
+
+## 6. secure worker systemd 등록
 
 ```bash
 sudo useradd --system --home /opt/secure-pi-coscientist --shell /usr/sbin/nologin pi-agent || true
@@ -123,7 +149,7 @@ worker health:
 curl -fsS "http://${PI_AGENT_PC2_BIND_HOST}:${PI_AGENT_WORKER_PORT}/api/health"
 ```
 
-## 6. PC1에서 붙기
+## 7. PC1에서 붙기
 
 PC1에서:
 
@@ -147,13 +173,15 @@ PYTHONPATH=src python3 scripts/run_web_demo.py --host 127.0.0.1 --port 8765
 브라우저에서 `http://127.0.0.1:8765`를 열고:
 
 ```text
-Start Synthetic Demo
--> Continue Guided Flow 반복
+Start Goal Session
+-> Approval Queue에서 Approve proposal
+-> Run approved step
+-> 다음 proposal은 Send to PI 또는 Auto Continue
 -> Local GPU LLM proposal 확인
 -> Final Report 확인
 ```
 
-## 7. 중지/재시작
+## 8. 중지/재시작
 
 ```bash
 sudo systemctl restart pi-agent-worker

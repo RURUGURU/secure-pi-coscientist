@@ -42,13 +42,13 @@ The worker may bind to a specific direct interface when it is protected by a tok
 ```bash
 export PI_AGENT_WORKER_TOKEN='<random-session-token>'
 export PI_ALLOWED_CLIENTS='<pc1-ip>'
+export PI_DATASET_MANIFESTS='synthetic-demo=/absolute/path/on/pc2/manifest.csv'
+export PI_METRICS_FILES='baseline-metrics=/absolute/path/on/pc2/metrics.json'
 export LLAMA_CPP_BASE_URL=http://127.0.0.1:8080
 export LLAMA_CPP_MODEL=qwen3.5-4b
 PYTHONPATH=src python3 scripts/run_secure_worker.py \
   --host <pc2-direct-ip> \
-  --port 9000 \
-  --dataset-manifest synthetic-demo=/absolute/path/on/pc2/manifest.csv \
-  --metrics-file baseline-metrics=/absolute/path/on/pc2/metrics.json
+  --port 9000
 ```
 
 The PC2 worker process supports `/api/health` and `/api/worker/step`. The PC1 web process can create a durable goal, propose one step, approve it, and run the approved step against the configured PC2 worker.
@@ -137,13 +137,13 @@ On PC2, validate the planned worker inputs before binding the port:
 ```bash
 export PI_AGENT_SESSION_ID="demo-$(date +%Y%m%d-%H%M%S)"
 export PI_AGENT_WORKER_TOKEN='<random-session-token>'
+export PI_DATASET_MANIFESTS='synthetic-demo=/absolute/path/on/pc2/manifest.csv'
+export PI_METRICS_FILES='baseline-metrics=/absolute/path/on/pc2/metrics.json'
+export PI_PUBLIC_ARTIFACTS='pub-report-abc123=/absolute/path/on/pc2/public_report.json'
 PYTHONPATH=src python3 scripts/check_pc2_readiness.py \
   --host <pc2-private-ip> \
   --port 9000 \
   --allow-client <pc1-ip> \
-  --dataset-manifest synthetic-demo=/absolute/path/on/pc2/manifest.csv \
-  --metrics-file baseline-metrics=/absolute/path/on/pc2/metrics.json \
-  --public-artifact pub-report-abc123=/absolute/path/on/pc2/public_report.json \
   --session-id "$PI_AGENT_SESSION_ID" \
   --require-llm \
   --evidence-out runs/direct_ip_check/<pc2>_readiness.json
@@ -424,12 +424,13 @@ The response is a `PublicReportCard`. If a supplied public card contains patient
 Public artifacts can be registered at worker startup:
 
 ```bash
+export PI_DATASET_MANIFESTS='synthetic-demo=/absolute/path/on/pc2/manifest.csv'
+export PI_METRICS_FILES='baseline-metrics=/absolute/path/on/pc2/metrics.json'
+export PI_PUBLIC_ARTIFACTS='pub-report-abc123=/absolute/path/on/pc2/public_report.json'
+
 PYTHONPATH=src python3 scripts/run_secure_worker.py \
   --host <pc2-private-ip> \
-  --port 9000 \
-  --dataset-manifest synthetic-demo=/absolute/path/on/pc2/manifest.csv \
-  --metrics-file baseline-metrics=/absolute/path/on/pc2/metrics.json \
-  --public-artifact pub-report-abc123=/absolute/path/on/pc2/public_report.json
+  --port 9000
 ```
 
 For patient-adjacent operations, do not expose sensitive path names through

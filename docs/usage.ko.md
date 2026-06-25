@@ -12,21 +12,25 @@
 PYTHONPATH=src python3 scripts/run_local_user_flow.py
 ```
 
-브라우저에서 터미널에 출력된 `web_url`을 열면 `Research Console`이 먼저
-보입니다. 처음에는 문장을 직접 칠 필요 없이 아래 순서로 진행합니다.
+브라우저에서 터미널에 출력된 `web_url`을 열면 `PI Chat Console`이 먼저
+보입니다. 처음에는 포함된 synthetic 질문으로 아래 순서대로 누르면 됩니다.
 
 ```text
-Start Synthetic Demo
--> Continue Guided Flow를 반복
--> Approval Queue에 요청이 있으면 승인
--> Guided Flow의 Local GPU LLM proposal 확인
--> Report 확인
+Start Goal Session
+-> Approval Queue에서 Approve proposal
+-> Run approved step
+-> 다음 proposal이 필요하면 Send to PI
+-> review가 뜨면 Acknowledge Review
+-> Local GPU LLM proposal 확인
+-> Finalize Report
 ```
 
 이 흐름에서 확인하는 것은 다음입니다.
 
-- `Start Synthetic Demo`가 기본 질문을 보내고 goal 생성과 첫 step proposal을 처리한다.
-- `Continue Guided Flow`가 현재 상태에 맞춰 실행, review 승인, local LLM 재시도, report finalize 중 다음 동작을 고른다.
+- `Start Goal Session`이 입력창의 질문을 goal objective로 만들고 첫 step proposal을 처리한다.
+- `Approval Queue`에서 proposal_hash, command, args를 보고 `Approve proposal`로 승인한다.
+- `Run approved step`이 승인된 proposal_hash와 같은 step만 PC2 secure worker에 보낸다.
+- `Auto Continue`가 필요하면 현재 상태에 맞춰 실행, review 승인, local LLM 재시도, report finalize 중 한 단계를 고른다.
 - `Guided Flow`에서 `Dataset preflight -> Metric analysis -> Error analysis -> Local GPU LLM proposal -> Public report` 진행 상태를 확인한다.
 - `Agent Event Stream`에서 PI, Human Gate, secure worker, local LLM, reporter의 public event 흐름을 확인한다.
 - `Approval Queue`에서 실행 전 step 승인과 특별 review 승인을 확인한다.
@@ -101,6 +105,11 @@ http://127.0.0.1:8765
 export PI_AGENT_WEB_TOKEN='<random-session-token>'
 PYTHONPATH=src python3 scripts/run_web_demo.py --host 127.0.0.1 --port 8765
 ```
+
+`--host`를 `0.0.0.0`, LAN IP, 또는 overlay/private IP처럼 loopback이 아닌
+주소로 바인딩하려면 `PI_AGENT_WEB_TOKEN`이 필수입니다. token 없이 non-loopback
+bind를 시도하면 서버는 시작하지 않고 `web_token_required_for_non_loopback_bind`
+로 종료합니다.
 
 브라우저 UI는 token을 현재 탭 session에만 저장합니다. 공유 브라우저 프로필,
 화면 녹화, 원격 지원 세션에서는 사용 후 탭을 닫고 token을 재사용하지 마세요.

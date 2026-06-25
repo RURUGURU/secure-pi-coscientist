@@ -15,6 +15,7 @@ class PC2DeploymentTemplateTests(unittest.TestCase):
             "docker-compose.gpu.yml",
             "pi-agent-worker.service",
             "run-worker-from-env.sh",
+            "run-worker-tmux.sh",
             "README.ko.md",
         }
 
@@ -52,6 +53,17 @@ class PC2DeploymentTemplateTests(unittest.TestCase):
         self.assertIn("scripts/run_secure_worker.py", wrapper)
         self.assertIn("--host", wrapper)
         self.assertIn("--port", wrapper)
+        self.assertNotIn("--dataset-manifest", wrapper)
+        self.assertNotIn("--metrics-file", wrapper)
+        self.assertNotIn("--public-artifact", wrapper)
+
+    def test_tmux_wrapper_uses_env_file_without_token_flags(self) -> None:
+        wrapper = (self.deploy_dir / "run-worker-tmux.sh").read_text(encoding="utf-8")
+
+        self.assertIn("tmux new-session", wrapper)
+        self.assertIn("run-worker-from-env.sh", wrapper)
+        self.assertIn("PI_AGENT_PC2_ENV_FILE", wrapper)
+        self.assertNotIn("--token", wrapper)
         self.assertNotIn("--dataset-manifest", wrapper)
         self.assertNotIn("--metrics-file", wrapper)
         self.assertNotIn("--public-artifact", wrapper)

@@ -94,20 +94,22 @@ together:
 PYTHONPATH=src python3 scripts/run_local_user_flow.py
 ```
 
-Open the printed `web_url`. The `Research Console` appears first. You do not
-need to type a first prompt for the guided demo:
+Open the printed `web_url`. The `PI Chat Console` appears first. You can use
+the included synthetic prompt for the first run:
 
 ```text
-Start Synthetic Demo
--> Continue Guided Flow
--> approve requested gates in Approval Queue
--> review Report
+Start Goal Session
+-> Approve proposal in Approval Queue
+-> Run approved step
+-> use Send to PI or Auto Continue for the next proposal
+-> review Final Report
 ```
 
 `Agent Conversation` renders PI, Human Gate, secure worker, local LLM, and
 reporter public events as a readable flow. `Approval Queue` separates normal
-step approval from special review acknowledgements. `Continue Guided Flow`
-selects the next safe action from the current goal state.
+step approval from special review acknowledgements. `Auto Continue` can select
+one next safe action from the current goal state when you want fewer manual
+clicks.
 
 This is the user-facing path. `python3 -m unittest` and
 `run_loopback_contract_check.py` are developer/verification commands.
@@ -201,15 +203,15 @@ Start the worker on PC2:
 ```bash
 export PI_AGENT_WORKER_TOKEN='<random-session-token>'
 export PI_ALLOWED_CLIENTS='<pc1-private-ip>'
+export PI_DATASET_MANIFESTS='synthetic-demo=/absolute/path/on/pc2/manifest.csv'
+export PI_METRICS_FILES='baseline-metrics=/absolute/path/on/pc2/metrics.json'
+export PI_PUBLIC_ARTIFACTS='pub-report-abc123=/absolute/path/on/pc2/public_report.json'
 export LLAMA_CPP_BASE_URL=http://127.0.0.1:8080
 export LLAMA_CPP_MODEL=qwen3.5-4b
 
 PYTHONPATH=src python3 scripts/run_secure_worker.py \
   --host <pc2-private-ip> \
-  --port 9000 \
-  --dataset-manifest synthetic-demo=/absolute/path/on/pc2/manifest.csv \
-  --metrics-file baseline-metrics=/absolute/path/on/pc2/metrics.json \
-  --public-artifact pub-report-abc123=/absolute/path/on/pc2/public_report.json
+  --port 9000
 ```
 
 Check the worker from PC1:

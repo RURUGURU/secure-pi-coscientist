@@ -110,6 +110,32 @@ def _worker_endpoint_kind(worker_url: str) -> str:
     return "non_global_ip"
 
 
+def _is_loopback_bind_host(host: str) -> bool:
+    clean = host.strip().lower()
+    if clean == "localhost":
+        return True
+    if clean in {"", "0.0.0.0", "::"}:
+        return False
+    try:
+        return ipaddress.ip_address(clean).is_loopback
+    except ValueError:
+        return False
+
+
+def validate_web_bind_security(host: str) -> None:
+    """Reject accidental open Web UI binds without an API token."""
+
+    if _is_loopback_bind_host(host):
+        return
+    if os.environ.get("PI_AGENT_WEB_TOKEN", "").strip():
+        return
+    # [SECURITY][Risk:High][Scope:pc1_web_api]
+    # Goal creation, proposal approval, and worker execution are protected by
+    # PI_AGENT_WEB_TOKEN only when that env var is set. A non-loopback bind
+    # without the token would expose the operator API to any reachable host.
+    raise ValueError("web_token_required_for_non_loopback_bind")
+
+
 def _runtime_health() -> dict[str, Any]:
     worker_url = os.environ.get("PI_WORKER_URL", "").strip()
     worker_token = os.environ.get("PI_AGENT_WORKER_TOKEN", "").strip()
@@ -1015,6 +1041,7 @@ def make_handler(output_root: str | Path):
 def run_server(host: str = "127.0.0.1", port: int = 8765, output_root: str | Path = "runs/coscientist_demo") -> None:
     """Run the local web demo server until interrupted."""
 
+    validate_web_bind_security(host)
     handler = make_handler(output_root)
     server = ThreadingHTTPServer((host, port), handler)
     print(f"PI Agent Co-Scientist web demo: http://{host}:{port}")
