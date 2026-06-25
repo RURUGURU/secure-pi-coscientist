@@ -19,6 +19,51 @@ import { useEffect, useMemo, useState } from "react";
 import { api, getStoredToken, setStoredToken } from "./api.js";
 
 const guidedDemoPrompt = "안저영상 synthetic manifest를 점검하고 공개 가능한 리포트까지 만들어줘.";
+const guidedSteps = [
+  {
+    command: "analyze_data",
+    label: "Dataset preflight",
+    summary: "synthetic manifest 공개 가능성 점검",
+    message: "Run dataset preflight before any hypothesis.",
+    command_args: { manifest_id: "synthetic-demo" },
+    evidence_refs: ["operator-question"],
+  },
+  {
+    command: "analyze_metrics",
+    label: "Metric analysis",
+    summary: "baseline aggregate metric 요약",
+    message: "Summarize released aggregate metrics.",
+    command_args: { metrics_id: "baseline-metrics" },
+    evidence_refs: ["dataset-preflight"],
+  },
+  {
+    command: "analyze_errors",
+    label: "Error analysis",
+    summary: "aggregate error count 요약",
+    message: "Summarize aggregate error counts.",
+    command_args: { false_positive_count: 8, false_negative_count: 6 },
+    evidence_refs: ["metric-analysis"],
+  },
+  {
+    command: "propose_hypothesis",
+    label: "Local GPU LLM proposal",
+    summary: "released public card 기반 hypothesis 생성",
+    message: "Generate one local GPU LLM proposal from released public cards.",
+    command_args: {
+      goal: "improve aggregate fundus model",
+      evidence_bundle: {
+        refs: [
+          {
+            id: "caller-authored",
+            type: "DataAnalysisCard",
+            summary: "Caller-authored evidence is ignored; PC1 rebuilds this from released public cards.",
+          },
+        ],
+      },
+    },
+    evidence_refs: ["dataset-preflight", "metric-analysis", "error-analysis"],
+  },
+];
 
 function eventPayload(event) {
   return event?.public_payload || event?.payload || {};
@@ -136,8 +181,38 @@ function hasFinalReport(events) {
   return Boolean(newestReport(events));
 }
 
-function hasWorkerCard(events) {
-  return events.some((event) => event.event_type === "step_result_card");
+function completedCommandSet(events) {
+  const completed = new Set();
+  for (const event of events) {
+    const payload = eventPayload(event);
+    const command = String(payload.command || "");
+    if (!command) continue;
+    if (event.event_type === "llm_public_event") {
+      completed.add(command);
+      continue;
+    }
+    if (event.event_type !== "step_result_card") continue;
+    const card = payload.public_card || {};
+    const status = String(card.status || payload.worker_status || "");
+    if (status !== "failed" && status !== "blocked") {
+      completed.add(command);
+    }
+  }
+  return completed;
+}
+
+function nextGuidedStep(events) {
+  const completed = completedCommandSet(events);
+  return guidedSteps.find((step) => !completed.has(step.command)) || null;
+}
+
+function isGuidedFlowComplete(events) {
+  const completed = completedCommandSet(events);
+  return guidedSteps.every((step) => completed.has(step.command));
+}
+
+function canFinalizeGuidedReport(events) {
+  return isGuidedFlowComplete(events) && !hasFinalReport(events);
 }
 
 function appendUniqueEvents(previous, next) {
@@ -185,13 +260,22 @@ function AgentEvent({ event }) {
   );
 }
 
-function ApprovalQueue({ goal, events, proposal, busy, onApproveRun, onAcknowledgeReview, onFinalize, onResume }) {
+function ApprovalQueue({
+  goal,
+  events,
+  proposal,
+  busy,
+  canFinalizeReport,
+  onApproveRun,
+  onAcknowledgeReview,
+  onFinalize,
+  onResume,
+}) {
   const reviewEvent = latestUnacknowledgedReview(events);
   const reportReady = hasFinalReport(events);
-  const workerReady = hasWorkerCard(events);
   const approvalRequired = goal?.phase === "waiting_approval" ? latestEvent(events, "human_approval_required") : null;
   const isBlocked = goal?.status === "blocked" || goal?.phase === "blocked";
-  if (!isBlocked && !reviewEvent && !approvalRequired && (!workerReady || reportReady)) {
+  if (!isBlocked && !reviewEvent && !approvalRequired && (!canFinalizeReport || reportReady)) {
     return <div className="empty-state">승인 대기 항목이 없습니다.</div>;
   }
   return (
@@ -236,7 +320,7 @@ function ApprovalQueue({ goal, events, proposal, busy, onApproveRun, onAcknowled
           </button>
         </div>
       )}
-      {workerReady && !reportReady && (
+      {canFinalizeReport && !reportReady && (
         <div className="approval-card success">
           <div className="approval-card-title">
             <FileText size={17} />
@@ -249,6 +333,46 @@ function ApprovalQueue({ goal, events, proposal, busy, onApproveRun, onAcknowled
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+function GuidedFlowPanel({ goal, events, proposal }) {
+  const completed = completedCommandSet(events);
+  const nextStep = nextGuidedStep(events);
+  const reportReady = hasFinalReport(events);
+  const readyForReport = isGuidedFlowComplete(events) && !reportReady;
+  return (
+    <div className="guided-flow">
+      {guidedSteps.map((step, index) => {
+        const done = completed.has(step.command);
+        const waitingApproval = goal?.phase === "waiting_approval" && proposal?.command === step.command;
+        const waitingLlm = goal?.phase === "waiting_for_llm" && proposal?.command === step.command;
+        const isNext = nextStep?.command === step.command;
+        const tone = done ? "success" : waitingApproval || waitingLlm ? "warning" : isNext ? "neutral" : "locked";
+        const status = done ? "done" : waitingApproval ? "approval" : waitingLlm ? "waiting llm" : isNext ? "next" : "locked";
+        const Icon = step.command === "propose_hypothesis" ? Sparkles : Activity;
+        return (
+          <div className={`guided-step ${tone}`} key={step.command}>
+            <IconBadge icon={done ? CheckCircle2 : Icon} tone={tone === "locked" ? "neutral" : tone} />
+            <div>
+              <strong>
+                {index + 1}. {step.label}
+              </strong>
+              <span>{step.summary}</span>
+            </div>
+            <code>{status}</code>
+          </div>
+        );
+      })}
+      <div className={`guided-step ${reportReady ? "success" : readyForReport ? "warning" : "locked"}`}>
+        <IconBadge icon={reportReady ? CheckCircle2 : FileText} tone={reportReady ? "success" : readyForReport ? "warning" : "neutral"} />
+        <div>
+          <strong>5. Public report</strong>
+          <span>released card와 LLM public event만 모아 생성</span>
+        </div>
+        <code>{reportReady ? "done" : readyForReport ? "ready" : "locked"}</code>
+      </div>
     </div>
   );
 }
@@ -286,10 +410,16 @@ function CapabilityStatus({ health, events }) {
   const finalReport = hasFinalReport(events);
   const workerCard = latestEvent(events, "step_result_card");
   const llmEvent = latestEvent(events, "llm_public_event") || latestEvent(events, "llm_unavailable");
+  const llmPayload = eventPayload(llmEvent);
+  const llmPublicEvent = llmPayload.public_event || {};
   const rows = [
     ["Web API", health?.status === "ok" ? "ready" : "offline", health?.auth_required ? "token required" : "local"],
     ["Secure Worker", workerCard ? eventPayload(workerCard).worker_status || "ok" : "waiting", "public card boundary"],
-    ["Local LLM", llmEvent ? eventPayload(llmEvent).worker_status || "public event" : "not called", "llama.cpp optional"],
+    [
+      "Local LLM",
+      llmEvent ? llmPayload.worker_status || "public event" : "not called",
+      llmPublicEvent.raw_model_text_released === false ? "raw model text not released" : "llama.cpp optional",
+    ],
     ["Reporter", finalReport ? "completed" : "waiting", "public report only"],
   ];
   return (
@@ -396,22 +526,30 @@ export function App() {
     return payload.goal;
   }
 
-  async function proposeFromMessage(currentGoal) {
+  async function proposeGuidedStep(currentGoal, step) {
     const payload = await api.proposeStep(token, currentGoal.goal_id, {
-      message,
-      command: "analyze_data",
-      command_args: { manifest_id: "synthetic-demo" },
-      evidence_refs: ["operator-question"],
+      message: step.message,
+      command: step.command,
+      command_args: step.command_args,
+      evidence_refs: step.evidence_refs,
     });
     if (payload.goal) setGoal(payload.goal);
     await refreshEvents(currentGoal.goal_id, cursor);
   }
 
+  async function proposeFromMessage(currentGoal) {
+    const step = nextGuidedStep(events) || guidedSteps[0];
+    await proposeGuidedStep(currentGoal, step);
+  }
+
   function startSyntheticDemo() {
     runTask("start", async () => {
       const currentGoal = await ensureGoal();
-      if (!latestEvent(events, "human_approval_required")) {
-        await proposeFromMessage(currentGoal);
+      const snapshot = await refreshEvents(currentGoal.goal_id, cursor);
+      const currentEvents = snapshot.mergedEvents;
+      const step = nextGuidedStep(currentEvents);
+      if (step && !latestEvent(currentEvents, "human_approval_required")) {
+        await proposeGuidedStep(currentGoal, step);
       }
     });
   }
@@ -419,7 +557,17 @@ export function App() {
   function sendConsoleMessage() {
     runTask("send", async () => {
       const currentGoal = await ensureGoal();
-      await proposeFromMessage(currentGoal);
+      const snapshot = await refreshEvents(currentGoal.goal_id, cursor);
+      const step = nextGuidedStep(snapshot.mergedEvents);
+      if (!step && canFinalizeGuidedReport(snapshot.mergedEvents)) {
+        const payload = await api.finalizeReport(token, currentGoal.goal_id, {
+          title: "Synthetic co-scientist public report",
+        });
+        if (payload.goal) setGoal(payload.goal);
+        await refreshEvents(currentGoal.goal_id, cursor);
+        return;
+      }
+      await proposeGuidedStep(currentGoal, step || guidedSteps[0]);
     });
   }
 
@@ -478,6 +626,7 @@ export function App() {
       const currentGoal = await ensureGoal();
       const snapshot = await refreshEvents(currentGoal.goal_id, cursor);
       const currentEvents = snapshot.mergedEvents;
+      const currentState = snapshot.goal || currentGoal;
       const currentProposal = latestProposal(currentEvents);
       if (latestUnacknowledgedReview(currentEvents)) {
         await api.acknowledgeDataReview(token, currentGoal.goal_id, {
@@ -486,7 +635,7 @@ export function App() {
         await refreshEvents(currentGoal.goal_id, cursor);
         return;
       }
-      if (currentGoal.phase === "waiting_approval" && currentProposal && latestEvent(currentEvents, "human_approval_required")) {
+      if (currentState.phase === "waiting_approval" && currentProposal && latestEvent(currentEvents, "human_approval_required")) {
         await api.approveProposal(token, currentGoal.goal_id, {
           step_id: currentProposal.step_id,
           proposal_hash: currentProposal.proposal_hash,
@@ -499,7 +648,16 @@ export function App() {
         await refreshEvents(currentGoal.goal_id, cursor);
         return;
       }
-      if (hasWorkerCard(currentEvents) && !hasFinalReport(currentEvents)) {
+      if (currentState.phase === "waiting_for_llm" && currentProposal) {
+        const runPayload = await api.runApprovedStep(token, currentGoal.goal_id, {
+          step_id: currentProposal.step_id,
+          proposal_hash: currentProposal.proposal_hash,
+        });
+        if (runPayload.goal) setGoal(runPayload.goal);
+        await refreshEvents(currentGoal.goal_id, cursor);
+        return;
+      }
+      if (canFinalizeGuidedReport(currentEvents)) {
         const payload = await api.finalizeReport(token, currentGoal.goal_id, {
           title: "Synthetic co-scientist public report",
         });
@@ -507,8 +665,9 @@ export function App() {
         await refreshEvents(currentGoal.goal_id, cursor);
         return;
       }
-      if (!latestEvent(currentEvents, "step_proposed")) {
-        await proposeFromMessage(currentGoal);
+      const step = nextGuidedStep(currentEvents);
+      if (step) {
+        await proposeGuidedStep(currentGoal, step);
       }
     });
   }
@@ -621,6 +780,17 @@ export function App() {
           <section className="panel compact-panel">
             <div className="panel-title-row">
               <div>
+                <h2>Guided Flow</h2>
+                <p>data analysis 후 local LLM proposal까지 순차 진행</p>
+              </div>
+              <IconBadge icon={Sparkles} tone={isGuidedFlowComplete(events) ? "success" : "neutral"} />
+            </div>
+            <GuidedFlowPanel goal={goal} events={events} proposal={proposal} />
+          </section>
+
+          <section className="panel compact-panel">
+            <div className="panel-title-row">
+              <div>
                 <h2>Approval Queue</h2>
                 <p>특별한 실행은 승인 후 진행됩니다.</p>
               </div>
@@ -631,6 +801,7 @@ export function App() {
               events={events}
               proposal={proposal}
               busy={busy}
+              canFinalizeReport={canFinalizeGuidedReport(events)}
               onApproveRun={approveAndRunConsoleStep}
               onAcknowledgeReview={acknowledgeLatestReviewFromQueue}
               onFinalize={finalizeConsoleReport}

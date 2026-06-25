@@ -29,15 +29,18 @@ PYTHONPATH=src python3 scripts/run_local_user_flow.py
 
 ```text
 Start Synthetic Demo
--> Continue Guided Flow
+-> Continue Guided Flow를 반복
 -> Approval Queue에 요청이 있으면 승인
+-> Guided Flow의 Local GPU LLM proposal 확인
 -> Report 확인
 ```
 
-`Agent Conversation`은 PI, Human Gate, secure worker, local LLM, reporter의
-public event를 대화처럼 보여줍니다. `Approval Queue`는 실행 전 step 승인과
-특별 review 승인을 분리해서 보여줍니다. `Continue Guided Flow`는 현재 상태를
-보고 다음 단계가 실행, review 승인, report finalize 중 무엇인지 자동으로 고릅니다.
+`Guided Flow`는 `Dataset preflight -> Metric analysis -> Error analysis ->
+Local GPU LLM proposal -> Public report` 순서를 보여줍니다. `Agent Event Stream`은
+PI, Human Gate, secure worker, local LLM, reporter의 public event를 대화처럼
+보여줍니다. `Approval Queue`는 실행 전 step 승인과 특별 review 승인을 분리해서
+보여줍니다. `Continue Guided Flow`는 현재 상태를 보고 다음 단계가 실행, review
+승인, local LLM 재시도, report finalize 중 무엇인지 자동으로 고릅니다.
 
 `python3 -m unittest`와 `run_loopback_contract_check.py`는 사용자 첫 실행이
 아니라 개발/검증용 명령입니다.

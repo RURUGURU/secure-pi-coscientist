@@ -267,6 +267,7 @@ class WebGoalFlowTests(unittest.TestCase):
         self.assertIn("Secure PI Co-Scientist", app)
         self.assertIn("Research Console", app)
         self.assertIn("Agent Event Stream", app)
+        self.assertIn("Guided Flow", app)
         self.assertIn("Approval Queue", app)
         self.assertIn("Final Report", app)
         self.assertIn("Capability Status", app)
@@ -278,6 +279,7 @@ class WebGoalFlowTests(unittest.TestCase):
         self.assertIn("acknowledgeLatestReviewFromQueue", app)
         self.assertIn("runApprovedStep", app)
         self.assertIn("finalizeReport", app)
+        self.assertIn("canFinalizeGuidedReport", app)
         self.assertIn("resumeGoal", app)
         self.assertIn("acknowledgeDataReview", app)
         self.assertNotIn("Trace Demo", app)
@@ -289,9 +291,17 @@ class WebGoalFlowTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         app = (root / "frontend" / "src" / "App.jsx").read_text(encoding="utf-8")
 
+        self.assertIn("const guidedSteps = [", app)
         self.assertIn('command: "analyze_data"', app)
         self.assertIn('command_args: { manifest_id: "synthetic-demo" }', app)
         self.assertIn('evidence_refs: ["operator-question"]', app)
+        self.assertIn('command: "analyze_metrics"', app)
+        self.assertIn('command_args: { metrics_id: "baseline-metrics" }', app)
+        self.assertIn('command: "analyze_errors"', app)
+        self.assertIn('command_args: { false_positive_count: 8, false_negative_count: 6 }', app)
+        self.assertIn('command: "propose_hypothesis"', app)
+        self.assertIn('Local GPU LLM proposal', app)
+        self.assertIn('raw model text not released', app)
         self.assertNotIn('evidence_refs: ["data-inventory"]', app)
 
     def test_goal_ui_uses_session_storage_for_web_token(self) -> None:

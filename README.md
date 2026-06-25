@@ -128,8 +128,10 @@ PI role은 `manifest_id`, `artifact_id`, `evidence_ref` 같은 안전한 ID만
 
 ## 실제 Web UI 캡처
 
-아래 화면은 PC1 Web UI에서 synthetic goal을 만들고, approval gate를 거쳐
-PC2 secure worker 결과와 public report를 확인하는 흐름입니다.
+아래 화면은 Web UI에서 synthetic goal을 만들고, approval gate를 거쳐
+data preflight, metric analysis, error analysis, local LLM proposal, public report를
+확인하는 흐름입니다. 마지막 화면에서는 raw LLM 출력이 아니라 release validator를
+통과한 public event만 표시됩니다.
 
 | 시작 화면 | Human approval |
 | --- | --- |
@@ -195,8 +197,9 @@ next_steps=Start Synthetic Demo -> Continue Guided Flow -> approve requested gat
 
 ```text
 Start Synthetic Demo
--> Continue Guided Flow
+-> Continue Guided Flow를 반복
 -> Approval Queue에 요청이 있으면 승인
+-> Guided Flow의 Local GPU LLM proposal 확인
 -> Report 확인
 ```
 
@@ -205,20 +208,31 @@ Start Synthetic Demo
 ```text
 Research Console / PI role
 -> loopback secure worker
--> synthetic manifest 분석
--> public DataAnalysisCard 반환
+-> synthetic manifest / aggregate metric / aggregate error 분석
+-> local LLM 준비 시 released public evidence 기반 hypothesis proposal
+-> public DataAnalysisCard / public LLM event 반환
 -> public report 생성
 ```
 
 `Start Synthetic Demo`는 기본 질문을 자동으로 보내고 goal 생성과 첫 step
-proposal까지 처리합니다. 이후 `Continue Guided Flow`는 현재 상태를 보고 다음
-동작을 고릅니다. 실행 전 승인이 필요하면 `Approval Queue`에 승인 요청을 띄우고,
-특별한 `needs_review`가 있으면 review 승인을 먼저 요구합니다. 승인할 것이 없고
-public evidence가 준비되어 있으면 report finalize까지 이어집니다.
+proposal까지 처리합니다. 이후 `Continue Guided Flow`를 누를 때마다 현재 상태에
+맞는 한 단계만 진행합니다. 실행 전 승인이 필요하면 `Approval Queue`에 승인 요청을
+띄우고, 특별한 `needs_review`가 있으면 review 승인을 먼저 요구합니다.
 
-`Agent Conversation`은 PI, Human Gate, secure worker, local LLM, reporter의
-public event 흐름을 대화처럼 보여줍니다. 세부 goal 필드와 command argument
-편집기는 화면 아래의 advanced 영역에 접혀 있습니다.
+Guided Flow는 다음 순서로 진행됩니다.
+
+```text
+Dataset preflight
+-> Metric analysis
+-> Error analysis
+-> Local GPU LLM proposal
+-> Public report
+```
+
+local `llama.cpp`가 아직 준비되지 않았으면 LLM 단계는 `waiting_for_llm`으로 남고,
+준비된 뒤 같은 승인 step을 다시 실행할 수 있습니다. `Agent Event Stream`은 PI,
+Human Gate, secure worker, local LLM, reporter의 public event 흐름을 대화처럼
+보여줍니다.
 
 스크립트가 실제로 끝까지 도는지 CLI로 확인하려면 self-check 모드를 사용합니다.
 

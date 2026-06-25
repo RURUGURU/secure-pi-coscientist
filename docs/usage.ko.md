@@ -17,20 +17,23 @@ PYTHONPATH=src python3 scripts/run_local_user_flow.py
 
 ```text
 Start Synthetic Demo
--> Continue Guided Flow
+-> Continue Guided Flow를 반복
 -> Approval Queue에 요청이 있으면 승인
+-> Guided Flow의 Local GPU LLM proposal 확인
 -> Report 확인
 ```
 
 이 흐름에서 확인하는 것은 다음입니다.
 
 - `Start Synthetic Demo`가 기본 질문을 보내고 goal 생성과 첫 step proposal을 처리한다.
-- `Continue Guided Flow`가 현재 상태에 맞춰 실행, review 승인, report finalize 중 다음 동작을 고른다.
-- `Agent Conversation`에서 PI, Human Gate, secure worker, local LLM, reporter의 public event 흐름을 확인한다.
+- `Continue Guided Flow`가 현재 상태에 맞춰 실행, review 승인, local LLM 재시도, report finalize 중 다음 동작을 고른다.
+- `Guided Flow`에서 `Dataset preflight -> Metric analysis -> Error analysis -> Local GPU LLM proposal -> Public report` 진행 상태를 확인한다.
+- `Agent Event Stream`에서 PI, Human Gate, secure worker, local LLM, reporter의 public event 흐름을 확인한다.
 - `Approval Queue`에서 실행 전 step 승인과 특별 review 승인을 확인한다.
 - PI role이 `analyze_data {"manifest_id":"synthetic-demo"}` step을 제안한다.
 - 사용자가 승인해야만 worker가 실행된다.
 - worker는 synthetic manifest를 로컬에서 읽고 public `DataAnalysisCard`만 반환한다.
+- local `llama.cpp`가 준비되어 있으면 released public evidence만 근거로 LLM proposal public event가 생성된다.
 - 최종 report에는 private row/path/patient-like identifier가 들어가지 않는다.
 
 끝까지 자동 확인하려면 self-check를 실행합니다.
