@@ -1,4 +1,7 @@
 import { chromium } from "playwright";
+import { mkdir } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const uiUrl = process.env.PI_AGENT_UI_URL || "http://127.0.0.1:8765";
 const token = process.env.PI_AGENT_WEB_TOKEN || "";
@@ -6,6 +9,15 @@ const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined;
 const headless = process.env.PI_AGENT_UI_HEADLESS !== "0";
 const timeoutMs = Number(process.env.PI_AGENT_UI_SMOKE_TIMEOUT_MS || 60_000);
 const screenshotPath = process.env.PI_AGENT_UI_SCREENSHOT_PATH || "";
+const scriptDir = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(scriptDir, "..", "..");
+
+function resolveRepoPath(value) {
+  if (!value) {
+    return "";
+  }
+  return path.isAbsolute(value) ? value : path.resolve(repoRoot, value);
+}
 
 function log(key, value) {
   console.log(`${key}=${value}`);
@@ -88,8 +100,10 @@ async function run() {
     log("final_report", "ok");
 
     if (screenshotPath) {
-      await page.screenshot({ path: screenshotPath, fullPage: true });
-      log("screenshot_out", screenshotPath);
+      const resolvedScreenshotPath = resolveRepoPath(screenshotPath);
+      await mkdir(path.dirname(resolvedScreenshotPath), { recursive: true });
+      await page.screenshot({ path: resolvedScreenshotPath, fullPage: true });
+      log("screenshot_out", resolvedScreenshotPath);
     }
 
     if (!seen.has("proposal_approved")) {

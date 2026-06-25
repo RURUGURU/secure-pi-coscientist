@@ -14,9 +14,21 @@ Verified in the source checkout:
 
 Not source-verified by committed evidence:
 
-- actual PC1/PC2 direct numeric-IP check with a target PC1 and PC2,
-- actual PC2-local `llama.cpp` happy path,
-- final deployment go/no-go evidence for a target network.
+- raw target-environment evidence JSON files,
+- live endpoint, token, host account, or private registry paths.
+
+Live target verification:
+
+- On 2026-06-26, a MacBook PI/Web UI role was connected to a Linux GPU secure
+  worker role through a direct numeric private-overlay IP.
+- PC2-local `llama.cpp` health and `/v1/models` checks passed.
+- PC2 readiness evidence passed with direct bind and LLM ready.
+- PC1 numeric-IP worker flow passed worker health, data analysis, report finalization,
+  public artifact fetch, and LLM proposal.
+- `pi_agent_go_no_go.py` returned `go_no_go_status=ready`.
+- Raw evidence files remain under `runs/` and are intentionally not committed.
+- Public UI screenshot is committed at
+  `docs/assets/screenshots/secure-pi-remote-gpu-worker-smoke.png`.
 
 Data scope:
 
@@ -102,7 +114,7 @@ red_team_coverage=loaded
 - Clinical performance: Not applicable.
 - Generated evidence in git: should be excluded by `.gitignore`.
 - Local model weights in git: should be excluded by `.gitignore`.
-- Split-PC direct-IP evidence: Not run in a clean source checkout; rerun per target network.
+- Split-PC direct-IP evidence: Pass on the 2026-06-26 target run; rerun per target network.
 
 ## Residual Risk
 

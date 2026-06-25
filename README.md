@@ -141,6 +141,10 @@ data preflight, metric analysis, error analysis, local LLM proposal, public repo
 
 <img src="docs/assets/screenshots/secure-pi-operator-console-mobile.png" alt="Secure PI Co-Scientist mobile operator console" width="360">
 
+원격 GPU secure worker 연결 smoke 화면:
+
+<img src="docs/assets/screenshots/secure-pi-remote-gpu-worker-smoke.png" alt="Secure PI Co-Scientist Web UI connected to a remote GPU secure worker without exposing raw endpoint or token" width="100%">
+
 디자인 콘셉트는 [operator-console-concept.png](docs/assets/design/operator-console-concept.png)에 보관했습니다.
 
 `Operator Next Step` 패널은 현재 연결 상태와 goal phase를 보고 다음에 해야 할
