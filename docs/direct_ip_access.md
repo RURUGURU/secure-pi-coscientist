@@ -41,6 +41,11 @@ PYTHONPATH=src python3 scripts/run_secure_worker.py \
 
 The PC2 worker process supports `/api/health` and `/api/worker/step`. The PC1 web process can create a durable goal, propose one step, approve it, and run the approved step against the configured PC2 worker.
 
+For PC1 Web UI sessions that call a local LLM through PC2, set
+`PI_WORKER_TIMEOUT_SECONDS=60` before starting `scripts/run_web_demo.py`.
+The default is 10 seconds, which can be too short for the first llama.cpp
+request on small or cold systems.
+
 `--worker-url` and `PI_WORKER_URL` are base URLs only. Use `http://<pc2-direct-ip>:9000`, not `/api/health`, `/api/worker/step`, query strings, fragments, DNS names, public IPs, or URL userinfo. This keeps worker tokens out of URLs and keeps direct-IP evidence public-safe enough for operator review.
 
 Guidance mode without `--worker-url` may print local IP candidates to help the operator pick an address. Once `--worker-url` is supplied for a health check or contract check, `check_direct_ip.py` does not echo the raw worker URL, host, port, local candidate list, raw `/api/health` response body, or raw worker-step failure payloads; evidence stores only the token-HMAC `worker_identity`.

@@ -326,9 +326,13 @@ PC1은 worker URL과 token만 알고 Web UI를 실행합니다.
 export PI_WORKER_URL='http://<pc2-private-ip>:9000'
 export PI_AGENT_WORKER_TOKEN='<same-random-session-token>'
 export PI_AGENT_WEB_TOKEN='<web-session-token>'
+export PI_WORKER_TIMEOUT_SECONDS=60
 
 PYTHONPATH=src python3 scripts/run_web_demo.py --host 127.0.0.1 --port 8765
 ```
+
+`PI_WORKER_TIMEOUT_SECONDS`는 PC1 Web UI가 PC2 worker 응답을 기다리는 시간입니다.
+local LLM 첫 호출이 10초를 넘는 환경에서는 60초 정도로 두는 것이 안전합니다.
 
 자세한 절차는 [장비 분리 가이드](docs/two_machine_setup.ko.md)와
 [direct IP runbook](docs/direct_ip_access.md)에 있습니다.

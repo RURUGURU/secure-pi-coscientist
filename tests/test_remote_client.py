@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import threading
 import time
 import unittest
@@ -95,6 +96,46 @@ class RemoteClientTests(unittest.TestCase):
         client = RemoteWorkerClient("http://100.64.0.10:9000", token="secret-token")
 
         self.assertEqual("http://100.64.0.10:9000", client.base_url)
+
+    def test_timeout_can_be_configured_from_environment(self) -> None:
+        old_timeout = os.environ.get("PI_WORKER_TIMEOUT_SECONDS")
+        os.environ["PI_WORKER_TIMEOUT_SECONDS"] = "60"
+        try:
+            client = RemoteWorkerClient(self.client.base_url, token="secret-token")
+
+            self.assertEqual(60.0, client.timeout_seconds)
+        finally:
+            if old_timeout is None:
+                os.environ.pop("PI_WORKER_TIMEOUT_SECONDS", None)
+            else:
+                os.environ["PI_WORKER_TIMEOUT_SECONDS"] = old_timeout
+
+    def test_explicit_timeout_overrides_environment(self) -> None:
+        old_timeout = os.environ.get("PI_WORKER_TIMEOUT_SECONDS")
+        os.environ["PI_WORKER_TIMEOUT_SECONDS"] = "60"
+        try:
+            client = RemoteWorkerClient(self.client.base_url, token="secret-token", timeout_seconds=2.0)
+
+            self.assertEqual(2.0, client.timeout_seconds)
+        finally:
+            if old_timeout is None:
+                os.environ.pop("PI_WORKER_TIMEOUT_SECONDS", None)
+            else:
+                os.environ["PI_WORKER_TIMEOUT_SECONDS"] = old_timeout
+
+    def test_invalid_environment_timeout_fails_clearly(self) -> None:
+        old_timeout = os.environ.get("PI_WORKER_TIMEOUT_SECONDS")
+        os.environ["PI_WORKER_TIMEOUT_SECONDS"] = "not-a-number"
+        try:
+            with self.assertRaises(ValueError) as caught:
+                RemoteWorkerClient(self.client.base_url, token="secret-token")
+
+            self.assertIn("PI_WORKER_TIMEOUT_SECONDS", str(caught.exception))
+        finally:
+            if old_timeout is None:
+                os.environ.pop("PI_WORKER_TIMEOUT_SECONDS", None)
+            else:
+                os.environ["PI_WORKER_TIMEOUT_SECONDS"] = old_timeout
 
     def test_worker_url_with_path_query_or_fragment_is_rejected_before_request(self) -> None:
         for base_url in (

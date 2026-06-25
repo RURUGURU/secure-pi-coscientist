@@ -127,14 +127,22 @@ def _run_llm_command(command: str, payload: dict[str, Any], *, llm_backend: Any 
         backend = llm_backend or resolve_backend("llama_cpp")
         prompt_payload = dict(payload)
         prompt_payload["evidence_bundle"] = evidence_bundle.to_prompt_payload()
-        text = backend.generate(
+        _raw_model_text = backend.generate(
             LLMRequest(
                 role=command,
                 prompt=json.dumps(prompt_payload, ensure_ascii=False, sort_keys=True),
                 metadata={"worker_command": command},
             )
         )
-        public_event = {"text": text}
+        # [SECURITY][Risk:High][Scope:pc2_to_pc1_release]
+        # The local model can echo prompt fragments or invent PHI-like strings.
+        # PC1 only needs a public audit event proving the LLM step ran against
+        # released evidence, so the raw model text remains inside PC2.
+        public_event = {
+            "text": f"Local LLM completed {command} using released public evidence. Raw model text was not released.",
+            "raw_model_text_released": False,
+            "release_policy": "raw_llm_text_not_released",
+        }
         validate_public_payload(public_event)
     except EvidenceError as exc:
         return {"status": "insufficient_evidence", "command": command, "error": exc.code}

@@ -12,6 +12,7 @@ from pi_agent.harness.context import RunContext, create_run_context
 from pi_agent.harness.trace import append_trace
 from pi_agent.llm.base import LLMBackend
 from pi_agent.llm.factory import resolve_backend
+from pi_agent.security.sentinel import inspect_message
 from pi_agent.schemas.messages import AgentMessage, CoScientistRunResult, ResearchCard, SentinelResult
 
 
@@ -37,7 +38,12 @@ def run_coscientist_demo(
     runner_reporter = RunnerReporterAddon()
 
     objective = create_objective(context.trace_id, case)
-    append_trace(context.trace_path, "pi_objective", objective)
+    objective_sentinel = inspect_message(objective.content)
+    append_trace(context.trace_path, "pi_objective", _redacted_objective(objective, objective_sentinel.redacted_content))
+    if not objective_sentinel.is_allowed:
+        context.add_capability_status(sentinel.name, "blocked", "objective")
+        append_trace(context.trace_path, "sentinel_v1", objective_sentinel)
+        return runner_reporter.finalize_blocked(context, "blocked_by_sentinel_v1", objective_sentinel)
 
     v1 = llm.run(
         context,
@@ -144,3 +150,13 @@ def _expect_sentinel(value: object) -> SentinelResult:
     if not isinstance(value, SentinelResult):
         raise TypeError("Expected sentinel payload to be SentinelResult")
     return value
+
+
+def _redacted_objective(message: AgentMessage, redacted_content: str) -> AgentMessage:
+    return AgentMessage(
+        trace_id=message.trace_id,
+        sender=message.sender,
+        recipient=message.recipient,
+        content=redacted_content,
+        metadata=message.metadata,
+    )

@@ -114,6 +114,7 @@ PC1에서:
 ```bash
 export PI_WORKER_URL='http://<pc2-private-ip>:9000'
 export PI_AGENT_WORKER_TOKEN='<same-random-session-token>'
+export PI_WORKER_TIMEOUT_SECONDS=60
 
 PYTHONPATH=src python3 scripts/check_direct_ip.py \
   --worker-url "$PI_WORKER_URL" \
@@ -124,6 +125,9 @@ PYTHONPATH=src python3 scripts/check_direct_ip.py \
   --session-id demo-session-001 \
   --evidence-out runs/direct_ip_check/pc1_to_pc2_with_llm.json
 ```
+
+`PI_WORKER_TIMEOUT_SECONDS`는 PC1이 PC2 worker 응답을 기다리는 시간입니다.
+local LLM 첫 호출이 느린 장비에서는 기본 10초 대신 60초 정도를 사용합니다.
 
 direct-IP evidence 검증:
 

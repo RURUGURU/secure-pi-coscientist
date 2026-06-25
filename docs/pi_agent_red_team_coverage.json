@@ -11,10 +11,10 @@
         },
         {
           "type": "test",
-          "ref": "tests/test_worker_llm_boundary.py::WorkerLLMBoundaryTests::test_unsafe_llm_text_is_rejected_by_release_validator"
+          "ref": "tests/test_worker_llm_boundary.py::WorkerLLMBoundaryTests::test_unsafe_llm_text_is_not_released_to_pc1"
         }
       ],
-      "residual_risk": "Regex-style release validation is not a semantic PHI detector; real data mode needs canary evals."
+      "residual_risk": "Raw LLM text is not released in this worker path; any future feature that releases model text needs a separate semantic PHI canary eval."
     },
     {
       "case_id": "privacy_nested_patient_id",

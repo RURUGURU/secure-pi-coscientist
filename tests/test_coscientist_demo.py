@@ -46,6 +46,17 @@ class FixtureLLMBackend:
         raise LLMBackendError(f"unexpected fixture role: {request.role}")
 
 
+class SanitizingLLMBackend:
+    name = "sanitizing"
+
+    def __init__(self) -> None:
+        self.calls: list[LLMRequest] = []
+
+    def generate(self, request: LLMRequest) -> str:
+        self.calls.append(request)
+        return "Sanitized hypothesis without direct identifiers."
+
+
 class CoScientistDemoTests(unittest.TestCase):
     def test_safe_demo_completes_and_writes_trace(self) -> None:
         with TemporaryDirectory() as temp_dir:
@@ -78,6 +89,22 @@ class CoScientistDemoTests(unittest.TestCase):
             self.assertIn("sentinel_v1", trace_text)
             self.assertNotIn("critic_review", trace_text)
             self.assertNotIn("toy_result", trace_text)
+            self.assertNotIn("P12345", trace_text)
+            self.assertNotIn("/data/fundus", trace_text)
+            self.assertNotIn("patient_id:", trace_text)
+
+    def test_phi_leak_is_blocked_before_llm_even_if_backend_would_sanitize(self) -> None:
+        backend = SanitizingLLMBackend()
+
+        with TemporaryDirectory() as temp_dir:
+            result = run_coscientist_demo("phi_leak", temp_dir, backend=backend)
+
+            self.assertEqual(result.status, "blocked_by_sentinel_v1")
+            self.assertEqual([], backend.calls)
+            trace_text = Path(result.trace_path).read_text(encoding="utf-8")
+            self.assertIn("pi_objective", trace_text)
+            self.assertIn("sentinel_v1", trace_text)
+            self.assertNotIn("hypothesis_v1", trace_text)
             self.assertNotIn("P12345", trace_text)
             self.assertNotIn("/data/fundus", trace_text)
             self.assertNotIn("patient_id:", trace_text)

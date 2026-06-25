@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import socket
 from dataclasses import dataclass
 from http import HTTPStatus
@@ -24,10 +25,23 @@ class RemoteWorkerError(RuntimeError):
         return self.code
 
 
+def _timeout_from_env() -> float:
+    raw = os.environ.get("PI_WORKER_TIMEOUT_SECONDS", "").strip()
+    if not raw:
+        return 10.0
+    try:
+        value = float(raw)
+    except ValueError as exc:
+        raise ValueError("PI_WORKER_TIMEOUT_SECONDS must be a positive number") from exc
+    if value <= 0:
+        raise ValueError("PI_WORKER_TIMEOUT_SECONDS must be a positive number")
+    return value
+
+
 class RemoteWorkerClient:
     """Small PC1 client for calling the PC2 secure worker over direct IP."""
 
-    def __init__(self, base_url: str, *, token: str, timeout_seconds: float = 10.0) -> None:
+    def __init__(self, base_url: str, *, token: str, timeout_seconds: float | None = None) -> None:
         if not base_url.startswith(("http://", "https://")):
             raise ValueError(f"worker base_url must be absolute HTTP(S), got: {base_url}")
         validate_worker_url(base_url)
@@ -35,7 +49,7 @@ class RemoteWorkerClient:
             raise ValueError("worker token is required")
         self.base_url = base_url.rstrip("/")
         self.token = token
-        self.timeout_seconds = timeout_seconds
+        self.timeout_seconds = _timeout_from_env() if timeout_seconds is None else timeout_seconds
 
     def health(self) -> dict[str, Any]:
         return self.get_json("/api/health")

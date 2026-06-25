@@ -217,6 +217,7 @@ Check the worker from PC1:
 ```bash
 export PI_WORKER_URL='http://<pc2-private-ip>:9000'
 export PI_AGENT_WORKER_TOKEN='<same-random-session-token>'
+export PI_WORKER_TIMEOUT_SECONDS=60
 
 PYTHONPATH=src python3 scripts/check_direct_ip.py \
   --worker-url "$PI_WORKER_URL" \
@@ -226,6 +227,9 @@ PYTHONPATH=src python3 scripts/check_direct_ip.py \
   --artifact-id pub-report-abc123 \
   --session-id demo-session-001
 ```
+
+Set `PI_WORKER_TIMEOUT_SECONDS` on PC1 when local LLM calls can take longer
+than the default 10 seconds.
 
 Final go/no-go:
 

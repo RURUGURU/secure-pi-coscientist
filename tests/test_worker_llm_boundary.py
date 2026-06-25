@@ -206,7 +206,10 @@ class WorkerLLMBoundaryTests(unittest.TestCase):
 
             self.assertEqual(200, status)
             self.assertEqual("ok", payload["status"])
-            self.assertEqual("Propose one public-safe aggregate analysis step.", payload["public_event"]["text"])
+            self.assertIn("Local LLM completed propose_hypothesis", payload["public_event"]["text"])
+            self.assertIs(False, payload["public_event"]["raw_model_text_released"])
+            self.assertEqual("raw_llm_text_not_released", payload["public_event"]["release_policy"])
+            self.assertNotIn("Propose one public-safe aggregate analysis step.", str(payload))
             self.assertEqual(1, len(backend.requests))
             prompt_payload = json.loads(backend.requests[0].prompt)
             evidence_bundle = prompt_payload["evidence_bundle"]
@@ -253,7 +256,7 @@ class WorkerLLMBoundaryTests(unittest.TestCase):
         finally:
             self._stop_server(server, thread)
 
-    def test_unsafe_llm_text_is_rejected_by_release_validator(self) -> None:
+    def test_unsafe_llm_text_is_not_released_to_pc1(self) -> None:
         backend = FixtureLLMBackend("Inspect patient_id: P12345 at /data/fundus/P12345.png")
         token, server, thread = self._start_server(backend=backend)
         try:
@@ -278,8 +281,10 @@ class WorkerLLMBoundaryTests(unittest.TestCase):
             )
 
             self.assertEqual(200, status)
-            self.assertEqual("failed", payload["status"])
-            self.assertEqual("public_payload_rejected", payload["error"])
+            self.assertEqual("ok", payload["status"])
+            self.assertIs(False, payload["public_event"]["raw_model_text_released"])
+            self.assertEqual("raw_llm_text_not_released", payload["public_event"]["release_policy"])
+            self.assertEqual(1, len(backend.requests))
             self.assertNotIn("P12345", str(payload))
             self.assertNotIn("/data/fundus", str(payload))
         finally:
