@@ -56,15 +56,28 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
 PYTHONPATH=src python3 scripts/check_plan_consistency.py
 ```
 
-Review:
+Review live secret / host leakage first:
 
 ```bash
-rg -n "PI_AGENT_WORKER_TOKEN=.*[^<]|LLAMA_CPP_BASE_URL=http://[^1l<]|/Users/|/home/|patient_id:|MRN:|Authorization: Bearer [^<]" README.md docs src scripts tests examples
+rg --pcre2 -n \
+  "100\\.90\\.151\\.127|leejg124|PI_AGENT_WORKER_TOKEN=[^<\\$'\\\"]|LLAMA_CPP_BASE_URL=http://(?!127\\.0\\.0\\.1|localhost|<)|Authorization: Bearer [A-Za-z0-9._-]{8,}|/Users/jun|/home/ljg" \
+  README.md docs src scripts deploy examples frontend/src frontend/e2e \
+  --glob '!docs/github_publish_checklist.md' \
+  --glob '!docs/implementation_plan.md' \
+  --glob '!docs/pi_agent_red_team_cases.json' \
+  --glob '!docs/pi_agent_red_team_coverage.json'
+```
+
+Then review privacy canary strings separately:
+
+```bash
+rg -n "patient_id:|MRN:|/data/fundus|/private/synthetic" README.md docs src scripts tests examples
 ```
 
 Expected:
 
-- fake unsafe strings may exist in tests,
+- fake unsafe strings may exist in tests and red-team docs,
+- `patient_id` column names may exist in synthetic/public manifest fixtures,
 - public docs should use placeholders,
 - generated files under `runs/` should be absent except `runs/.gitignore`,
 - no model weights or datasets should be present.

@@ -1,0 +1,17 @@
+[Unit]
+Description=Secure PI Co-Scientist PC2 Worker (user)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=%h/secure-pi-coscientist/.runtime/worker.env
+WorkingDirectory=%h/secure-pi-coscientist
+ExecStart=/usr/bin/env bash %h/secure-pi-coscientist/deploy/pc2/run-worker-from-env.sh
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=default.target

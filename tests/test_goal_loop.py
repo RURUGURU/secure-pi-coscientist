@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -36,6 +37,29 @@ class GoalStoreTests(unittest.TestCase):
             self.assertEqual("active", saved["status"])
             self.assertEqual("created", saved["phase"])
             self.assertEqual(0, saved["last_public_seq"])
+
+    def test_list_goals_returns_recent_public_goal_states(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            store = GoalStore(temp_dir)
+            first = store.create_goal("First", "Older objective")
+            second = store.create_goal("Second", "Newer objective")
+            store.update_goal(first.goal_id, last_private_seq=9)
+
+            first_path = Path(temp_dir) / first.goal_id / "goal.json"
+            second_path = Path(temp_dir) / second.goal_id / "goal.json"
+            os.utime(first_path, (10, 10))
+            os.utime(second_path, (20, 20))
+
+            goals = store.list_goals(limit=10)
+            limited = store.list_goals(limit=1)
+
+            self.assertEqual([second.goal_id, first.goal_id], [goal["goal_id"] for goal in goals])
+            self.assertEqual([second.goal_id], [goal["goal_id"] for goal in limited])
+            self.assertNotIn("last_private_seq", goals[1])
+            self.assertEqual(10, goals[1]["updated_at_unix"])
+
+            with self.assertRaises(ValueError):
+                store.list_goals(limit=0)
 
     def test_append_public_event_writes_jsonl_and_reads_by_cursor(self) -> None:
         with TemporaryDirectory() as temp_dir:

@@ -118,7 +118,61 @@ examples/synthetic_metrics.json
 이 metric은 public report와 metric-analysis 흐름을 확인하기 위한 합성
 숫자입니다. 실제 SOTA 또는 임상 성능 주장이 아닙니다.
 
-## 6. red-team/evidence 확인
+## 6. 공개 RetinaMNIST smoke
+
+PC2에서 공개 fundus benchmark인 MedMNIST RetinaMNIST `.npz`를 내려받고,
+처음 25개 train/val/test sample로 public-safe manifest를 만들 수 있습니다.
+이 데이터는 실제 환자 데이터가 아니라 공개 benchmark smoke용입니다.
+
+근거:
+
+- MedMNIST/Zenodo는 RetinaMNIST 28-size 파일을 공식 배포합니다:
+  https://zenodo.org/records/10519652
+- RetinaMNIST는 DeepDRiD 기반 retina fundus 5-level diabetic retinopathy
+  grading benchmark입니다:
+  https://www.nature.com/articles/s41597-022-01721-8
+
+실행:
+
+```bash
+PYTHONPATH=src python3 scripts/download_retinamnist_sample.py --max-per-split 25
+```
+
+생성 파일:
+
+```text
+examples/public_retinamnist_manifest.csv
+.cache/public_data/retinamnist.npz
+```
+
+PC2 registry 예시:
+
+```text
+PI_DATASET_MANIFESTS='synthetic-demo=/home/<user>/secure-pi-coscientist/examples/synthetic_fundus_manifest.csv;retinamnist-public=/home/<user>/secure-pi-coscientist/examples/public_retinamnist_manifest.csv'
+```
+
+PC1에서 direct-IP 실행 확인:
+
+```bash
+PYTHONPATH=src python3 scripts/check_direct_ip.py \
+  --worker-url http://<pc2-private-ip>:9100 \
+  --run-check \
+  --check-llm \
+  --manifest-id retinamnist-public \
+  --artifact-id pub-report-abc123 \
+  --session-id retinamnist-public-001
+```
+
+예상 핵심 상태:
+
+```text
+worker_analyze_data=ok
+worker_finalize_report=ok
+worker_llm_propose=ok
+public_payload_safe=True
+```
+
+## 7. red-team/evidence 확인
 
 red-team case와 coverage:
 

@@ -4,15 +4,23 @@ import {
   Bot,
   CheckCircle2,
   ClipboardCheck,
+  Copy,
+  Database,
+  Download,
   FileText,
+  HelpCircle,
   KeyRound,
+  ListChecks,
   LockKeyhole,
+  MoreVertical,
   Play,
   RefreshCw,
   Send,
   Server,
   ShieldCheck,
   Sparkles,
+  Sun,
+  Target,
   UserCheck,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -537,13 +545,164 @@ function OperatorReadiness({ health, goal, events, proposal }) {
 }
 
 function TimelineStrip({ events }) {
+  if (events.length === 0) {
+    return (
+      <div className="timeline-empty">
+        <ListChecks size={18} />
+        <span>아직 공개 event가 없습니다. Start Goal Session으로 첫 proposal을 생성합니다.</span>
+      </div>
+    );
+  }
   return (
     <div className="timeline-strip" aria-label="public event timeline">
-      {events.map((event) => (
-        <span className={`timeline-dot ${eventTone(event)}`} key={event.event_id} title={event.event_type}>
-          {event.seq}
-        </span>
-      ))}
+      {events.slice(-10).map((event, index) => {
+        const actor = actorForEvent(event);
+        const Icon = iconForActor(actor);
+        return (
+          <div className={`timeline-card ${eventTone(event)}`} key={event.event_id} title={event.event_type}>
+            <IconBadge icon={Icon} tone={eventTone(event)} />
+            <span>{actor}</span>
+            <strong>{titleForEvent(event)}</strong>
+            <code>{event.seq || index + 1}</code>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function formatGoalUpdatedAt(value) {
+  const timestamp = Number(value || 0);
+  if (!Number.isFinite(timestamp) || timestamp <= 0) return "unknown";
+  return new Date(timestamp * 1000).toLocaleString([], {
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function RecentGoalsPanel({ goals, currentGoalId, busy, onLoadGoal }) {
+  if (!goals.length) {
+    return <div className="empty-state compact">아직 저장된 goal session이 없습니다.</div>;
+  }
+  return (
+    <div className="recent-goal-list" aria-label="recent goal sessions">
+      {goals.map((item) => {
+        const isCurrent = item.goal_id === currentGoalId;
+        return (
+          <button
+            type="button"
+            className={`recent-goal ${isCurrent ? "current" : ""}`}
+            key={item.goal_id}
+            onClick={() => onLoadGoal(item.goal_id)}
+            disabled={busy}
+          >
+            <Activity size={16} />
+            <span>
+              <strong>{item.title}</strong>
+              <small>
+                {item.phase} · {item.last_public_seq || 0} events · {formatGoalUpdatedAt(item.updated_at_unix)}
+              </small>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function NavigationRail({ health, goal, report }) {
+  const items = [
+    ["Console", Send, true],
+    ["Goals", Target, Boolean(goal)],
+    ["Data", Database, Boolean(health?.worker_configured)],
+    ["Report", FileText, Boolean(report)],
+    ["Logs", ListChecks, false],
+  ];
+  return (
+    <aside className="navigation-rail" aria-label="operator navigation">
+      <div className="rail-logo">
+        <ShieldCheck size={20} />
+      </div>
+      <nav>
+        {items.map(([label, Icon, active]) => (
+          <button type="button" className={active ? "active" : ""} key={label}>
+            <Icon size={18} />
+            <span>{label}</span>
+          </button>
+        ))}
+      </nav>
+      <div className="rail-status">
+        <span className={health?.worker_configured ? "ready" : "waiting"} />
+        <small>{health?.worker_configured ? "Worker" : "Setup"}</small>
+      </div>
+    </aside>
+  );
+}
+
+function HeaderStatusCard({ icon: Icon, label, value, meta, tone = "neutral" }) {
+  return (
+    <div className={`header-status-card ${tone}`}>
+      <Icon size={16} />
+      <span>{label}</span>
+      <strong>{value}</strong>
+      {meta ? <small>{meta}</small> : null}
+    </div>
+  );
+}
+
+function TopConnectionBar({ health, contractVersion, token, setToken, goal }) {
+  const workerReady = Boolean(health?.worker_configured);
+  const apiReady = health?.status === "ok";
+  return (
+    <div className="connection-bar">
+      <div className="connection-cluster">
+        <HeaderStatusCard
+          icon={Activity}
+          label="API"
+          value={apiReady ? "API ready" : "checking"}
+          meta={health?.auth_required ? "token required" : "local mode"}
+          tone={apiReady ? "success" : "warning"}
+        />
+        <HeaderStatusCard
+          icon={Server}
+          label="PC2 Worker"
+          value={workerReady ? "Worker connected" : "not configured"}
+          meta={health?.worker_endpoint_kind || "endpoint hidden"}
+          tone={workerReady ? "success" : "warning"}
+        />
+        <HeaderStatusCard
+          icon={Sparkles}
+          label="Local LLM"
+          value="Local LLM"
+          meta={workerReady ? "llama.cpp via worker" : "waiting for worker"}
+          tone={workerReady ? "neutral" : "warning"}
+        />
+      </div>
+      <div className="session-cluster">
+        <label className="token-control">
+          <KeyRound size={16} />
+          <input
+            type="password"
+            placeholder="API token"
+            value={token}
+            onChange={(event) => setToken(event.target.value)}
+          />
+          <Copy size={14} />
+        </label>
+        <div className="session-select">
+          <span>Session</span>
+          <strong>{goal?.goal_id ? goal.goal_id.slice(0, 18) : "new goal"}</strong>
+        </div>
+        <button type="button" className="icon-button" aria-label="help">
+          <HelpCircle size={17} />
+        </button>
+        <button type="button" className="icon-button" aria-label="theme">
+          <Sun size={17} />
+        </button>
+        <StatusPill tone="neutral">{contractVersion}</StatusPill>
+      </div>
     </div>
   );
 }
@@ -555,6 +714,7 @@ export function App() {
   const [goal, setGoal] = useState(null);
   const [events, setEvents] = useState([]);
   const [cursor, setCursor] = useState(0);
+  const [recentGoals, setRecentGoals] = useState([]);
   const [message, setMessage] = useState(guidedDemoPrompt);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -570,10 +730,15 @@ export function App() {
     let cancelled = false;
     async function load() {
       try {
-        const [healthPayload, contractPayload] = await Promise.all([api.health(token), api.frontendContract(token)]);
+        const [healthPayload, contractPayload, goalsPayload] = await Promise.all([
+          api.health(token),
+          api.frontendContract(token),
+          api.listGoals(token, 10),
+        ]);
         if (!cancelled) {
           setHealth(healthPayload);
           setContract(contractPayload);
+          setRecentGoals(goalsPayload.goals || []);
         }
       } catch (err) {
         if (!cancelled) setError(err.message);
@@ -584,6 +749,11 @@ export function App() {
       cancelled = true;
     };
   }, [token]);
+
+  async function loadRecentGoals() {
+    const payload = await api.listGoals(token, 10);
+    setRecentGoals(payload.goals || []);
+  }
 
   async function refreshEvents(goalId = goal?.goal_id, nextCursor = cursor) {
     if (!goalId) return { nextEvents: [], mergedEvents: events, goal };
@@ -610,8 +780,21 @@ export function App() {
         await refreshEvents(goal.goal_id, cursor).catch(() => []);
       }
     } finally {
+      await loadRecentGoals().catch(() => []);
       setBusy(false);
     }
+  }
+
+  function loadGoalSession(goalId) {
+    runTask("load-goal", async () => {
+      const payload = await api.readEvents(token, goalId, 0);
+      const loadedGoal = payload.goal;
+      const loadedEvents = payload.events || [];
+      setGoal(loadedGoal);
+      setEvents(loadedEvents);
+      setCursor(Math.max(0, ...loadedEvents.map((event) => Number(event.seq || 0))));
+      if (loadedGoal?.objective) setMessage(loadedGoal.objective);
+    });
   }
 
   async function ensureGoal(objectiveText = message) {
@@ -625,6 +808,7 @@ export function App() {
     setEvents([]);
     setCursor(0);
     await refreshEvents(payload.goal.goal_id, 0);
+    await loadRecentGoals().catch(() => []);
     return payload.goal;
   }
 
@@ -782,173 +966,220 @@ export function App() {
   const contractVersion = contract?.event_contract?.version || "loading";
 
   return (
-    <main className="app-shell">
-      <header className="topbar">
-        <div className="brand">
-          <div className="brand-mark">
-            <ShieldCheck size={22} />
-          </div>
-          <div>
-            <h1>Secure PI Co-Scientist</h1>
-            <p>연구 질문을 goal로 만들고, PC2 local LLM/data analysis를 승인 기반으로 실행합니다.</p>
-          </div>
-        </div>
-        <div className="topbar-actions">
-          <label className="token-control">
-            <KeyRound size={16} />
-            <input
-              type="password"
-              placeholder="API token"
-              value={token}
-              onChange={(event) => setToken(event.target.value)}
-            />
-          </label>
-          <StatusPill tone={health?.status === "ok" ? "success" : "danger"}>
-            {health?.status === "ok" ? "API ready" : "checking"}
-          </StatusPill>
-          <StatusPill tone="neutral">{contractVersion}</StatusPill>
-        </div>
-      </header>
+    <main className="app-frame">
+      <NavigationRail health={health} goal={goal} report={report} />
 
-      {error && (
-        <div className="error-banner">
-          <AlertTriangle size={18} />
-          <span>{error}</span>
-        </div>
-      )}
-
-      <section className="console-grid">
-        <section className="panel chat-panel">
-          <div className="panel-title-row">
+      <section className="workspace-shell">
+        <header className="topbar">
+          <div className="brand">
             <div>
-              <h2>PI Chat Console</h2>
-              <p>연구 질문을 보내면 PI가 다음 실행 step을 제안하고 승인 대기 상태로 둡니다.</p>
+              <h1>Secure PI Co-Scientist</h1>
+              <p>연구 질문을 goal로 만들고, PC2 local LLM/data analysis를 승인 기반으로 실행합니다.</p>
             </div>
-            <StatusPill tone={goal?.status === "completed" ? "success" : goal?.status === "blocked" ? "danger" : "neutral"}>
-              {goal?.phase || "no goal"}
-            </StatusPill>
           </div>
+          <TopConnectionBar
+            health={health}
+            contractVersion={contractVersion}
+            token={token}
+            setToken={setToken}
+            goal={goal}
+          />
+        </header>
 
-          <div className="chat-log">
-            <div className="chat-message user">
-              <strong>Researcher</strong>
-              <p>{message}</p>
-            </div>
-            {events.slice(-5).map((event) => (
-              <div className="chat-message assistant" key={`chat-${event.event_id}`}>
-                <strong>{actorForEvent(event)}</strong>
-                <p>{summarizeEvent(event)}</p>
+        {error && (
+          <div className="error-banner">
+            <AlertTriangle size={18} />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <section className="operator-grid">
+          <section className="panel chat-panel">
+            <div className="panel-title-row">
+              <div>
+                <h2>PI Chat Console</h2>
+                <p>연구 질문을 보내면 PI가 다음 실행 step을 제안하고 승인 대기 상태로 둡니다.</p>
               </div>
-            ))}
-          </div>
-
-          <div className="composer">
-            <textarea value={message} onChange={(event) => setMessage(event.target.value)} rows={4} />
-            <div className="composer-actions">
-              <button type="button" className="primary" onClick={startSyntheticDemo} disabled={busy}>
-                <Sparkles size={17} />
-                Start Goal Session
-              </button>
-              <button type="button" onClick={sendConsoleMessage} disabled={busy}>
-                <Send size={17} />
-                Send to PI
-              </button>
-              <button type="button" onClick={continueGuidedFlow} disabled={busy}>
-                <RefreshCw size={17} />
-                Auto Continue
-              </button>
+              <StatusPill tone={goal?.status === "completed" ? "success" : goal?.status === "blocked" ? "danger" : "neutral"}>
+                {goal?.phase || "no goal"}
+              </StatusPill>
             </div>
-          </div>
+
+            <div className="chat-log">
+              <div className="system-note">
+                <ShieldCheck size={17} />
+                <span>PC1은 질문/승인/report만 다루고, private data 접근은 PC2 secure worker에서 처리합니다.</span>
+              </div>
+              <div className="chat-message user">
+                <strong>Researcher</strong>
+                <p>{message}</p>
+              </div>
+              {events.slice(-5).map((event) => (
+                <div className="chat-message assistant" key={`chat-${event.event_id}`}>
+                  <strong>{actorForEvent(event)}</strong>
+                  <p>{summarizeEvent(event)}</p>
+                </div>
+              ))}
+            </div>
+
+            <div className="composer">
+              <label>
+                <span>연구 질문</span>
+                <textarea value={message} onChange={(event) => setMessage(event.target.value)} rows={4} />
+              </label>
+              <div className="composer-actions">
+                <button type="button" className="primary" onClick={startSyntheticDemo} disabled={busy}>
+                  <Sparkles size={17} />
+                  Start Goal Session
+                </button>
+                <button type="button" onClick={sendConsoleMessage} disabled={busy}>
+                  <Send size={17} />
+                  Send to PI
+                </button>
+                <button type="button" onClick={continueGuidedFlow} disabled={busy}>
+                  <RefreshCw size={17} />
+                  Auto Continue
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <section className="panel stream-panel">
+            <div className="panel-title-row">
+              <div>
+                <h2>Agent Event Stream</h2>
+                <p>PI, Secure Worker, Sentinel, Local LLM, Reporter의 public event만 표시합니다.</p>
+              </div>
+              <div className="stream-controls">
+                <StatusPill tone="neutral">PI 3</StatusPill>
+                <StatusPill tone="success">Worker</StatusPill>
+                <StatusPill tone="neutral">{eventCount} events</StatusPill>
+                <button type="button" className="icon-button" aria-label="more">
+                  <MoreVertical size={17} />
+                </button>
+              </div>
+            </div>
+            <div className="agent-stream">
+              {events.length === 0 ? (
+                <div className="empty-state">
+                  <Bot size={24} />
+                  <p>Start Goal Session을 누르면 goal/event 흐름이 시작됩니다.</p>
+                </div>
+              ) : (
+                events.map((event) => <AgentEvent event={event} key={event.event_id} />)
+              )}
+            </div>
+          </section>
+
+          <aside className="side-rail">
+            <section className="panel compact-panel priority-panel">
+              <div className="panel-title-row">
+                <div>
+                  <h2>Approval Queue</h2>
+                  <p>특별한 실행은 승인 후 진행됩니다.</p>
+                </div>
+                <IconBadge icon={LockKeyhole} tone="warning" />
+              </div>
+              <ApprovalQueue
+                goal={goal}
+                events={events}
+                proposal={proposal}
+                busy={busy}
+                canFinalizeReport={canFinalizeGuidedReport(events)}
+                onApprove={approveConsoleStep}
+                onRunApproved={runApprovedConsoleStep}
+                onAcknowledgeReview={acknowledgeLatestReviewFromQueue}
+                onFinalize={finalizeConsoleReport}
+                onResume={resumeGoal}
+              />
+            </section>
+
+            <section className="panel compact-panel">
+              <div className="panel-title-row">
+                <div>
+                  <h2>Final Report</h2>
+                  <p>public-safe report preview</p>
+                </div>
+                <div className="report-actions">
+                  <IconBadge icon={FileText} tone={report ? "success" : "neutral"} />
+                  <button type="button" className="icon-button" aria-label="download report">
+                    <Download size={16} />
+                  </button>
+                </div>
+              </div>
+              <ReportPanel events={events} />
+            </section>
+
+            <section className="panel compact-panel">
+              <div className="panel-title-row">
+                <div>
+                  <h2>Guided Flow</h2>
+                  <p>data analysis 후 local LLM proposal까지 순차 진행</p>
+                </div>
+                <IconBadge icon={Sparkles} tone={isGuidedFlowComplete(events) ? "success" : "neutral"} />
+              </div>
+              <GuidedFlowPanel goal={goal} events={events} proposal={proposal} />
+            </section>
+
+            <section className="panel compact-panel">
+              <div className="panel-title-row">
+                <div>
+                  <h2>Operator Next Step</h2>
+                  <p>PC2 연결과 현재 goal 상태 기준 다음 작업</p>
+                </div>
+                <IconBadge icon={Server} tone={health?.worker_configured ? "success" : "warning"} />
+              </div>
+              <OperatorReadiness health={health} goal={goal} events={events} proposal={proposal} />
+            </section>
+
+            <section className="panel compact-panel">
+              <div className="panel-title-row">
+                <div>
+                  <h2>Recent Goals</h2>
+                  <p>완료/진행 중인 public goal session을 다시 엽니다.</p>
+                </div>
+                <IconBadge icon={Activity} tone={recentGoals.length ? "success" : "neutral"} />
+              </div>
+              <RecentGoalsPanel
+                goals={recentGoals}
+                currentGoalId={goal?.goal_id}
+                busy={busy}
+                onLoadGoal={loadGoalSession}
+              />
+            </section>
+
+            <section className="panel compact-panel">
+              <div className="panel-title-row">
+                <div>
+                  <h2>Capability Status</h2>
+                  <p>worker와 local LLM boundary 상태</p>
+                </div>
+                <IconBadge icon={Activity} tone="neutral" />
+              </div>
+              <CapabilityStatus health={health} events={events} />
+            </section>
+          </aside>
         </section>
 
-        <section className="panel stream-panel">
-          <div className="panel-title-row">
+        <section className="panel evidence-dock">
+          <div className="evidence-dock-head">
             <div>
-              <h2>Agent Event Stream</h2>
-              <p>PI, Secure Worker, Sentinel, Local LLM, Reporter의 public event만 표시합니다.</p>
+              <h2>Timeline / Evidence</h2>
+              <p>최근 public event만 보관합니다. private row, raw path, raw model text는 표시하지 않습니다.</p>
             </div>
-            <StatusPill tone="neutral">{eventCount} events</StatusPill>
-          </div>
-          <div className="agent-stream">
-            {events.length === 0 ? (
-              <div className="empty-state">
-                <Bot size={24} />
-                <p>Start Goal Session을 누르면 goal/event 흐름이 시작됩니다.</p>
-              </div>
-            ) : (
-              events.map((event) => <AgentEvent event={event} key={event.event_id} />)
-            )}
+            <StatusPill tone={report ? "success" : "neutral"}>{report ? "report ready" : "collecting"}</StatusPill>
           </div>
           <TimelineStrip events={events} />
         </section>
 
-        <aside className="side-rail">
-          <section className="panel compact-panel">
-            <div className="panel-title-row">
-              <div>
-                <h2>Guided Flow</h2>
-                <p>data analysis 후 local LLM proposal까지 순차 진행</p>
-              </div>
-              <IconBadge icon={Sparkles} tone={isGuidedFlowComplete(events) ? "success" : "neutral"} />
-            </div>
-            <GuidedFlowPanel goal={goal} events={events} proposal={proposal} />
-          </section>
-
-          <section className="panel compact-panel">
-            <div className="panel-title-row">
-              <div>
-                <h2>Operator Next Step</h2>
-                <p>PC2 연결과 현재 goal 상태 기준 다음 작업</p>
-              </div>
-              <IconBadge icon={Server} tone={health?.worker_configured ? "success" : "warning"} />
-            </div>
-            <OperatorReadiness health={health} goal={goal} events={events} proposal={proposal} />
-          </section>
-
-          <section className="panel compact-panel">
-            <div className="panel-title-row">
-              <div>
-                <h2>Approval Queue</h2>
-                <p>특별한 실행은 승인 후 진행됩니다.</p>
-              </div>
-              <IconBadge icon={LockKeyhole} tone="warning" />
-            </div>
-            <ApprovalQueue
-              goal={goal}
-              events={events}
-              proposal={proposal}
-              busy={busy}
-              canFinalizeReport={canFinalizeGuidedReport(events)}
-              onApprove={approveConsoleStep}
-              onRunApproved={runApprovedConsoleStep}
-              onAcknowledgeReview={acknowledgeLatestReviewFromQueue}
-              onFinalize={finalizeConsoleReport}
-              onResume={resumeGoal}
-            />
-          </section>
-
-          <section className="panel compact-panel">
-            <div className="panel-title-row">
-              <div>
-                <h2>Final Report</h2>
-                <p>public-safe report preview</p>
-              </div>
-              <IconBadge icon={FileText} tone={report ? "success" : "neutral"} />
-            </div>
-            <ReportPanel events={events} />
-          </section>
-
-          <section className="panel compact-panel">
-            <div className="panel-title-row">
-              <div>
-                <h2>Capability Status</h2>
-                <p>worker와 local LLM boundary 상태</p>
-              </div>
-              <IconBadge icon={Activity} tone="neutral" />
-            </div>
-            <CapabilityStatus health={health} events={events} />
-          </section>
-        </aside>
+        <footer className="operator-footer">
+          <span>
+            <LockKeyhole size={14} />
+            Local-first · private data not released
+          </span>
+          <span>Event Contract {contractVersion}</span>
+          <span>Research UI rehearsal</span>
+        </footer>
       </section>
     </main>
   );

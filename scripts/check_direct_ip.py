@@ -27,8 +27,9 @@ def _local_ipv4_candidates() -> list[str]:
             ip = item[4][0]
             if not ip.startswith("127."):
                 candidates.add(ip)
-    except OSError:
-        pass
+    except OSError as exc:
+        if os.environ.get("PI_AGENT_DEBUG_NET") == "1":
+            print(f"local_ipv4_hostname_lookup=unavailable reason={exc.__class__.__name__}", file=sys.stderr)
 
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
@@ -36,8 +37,9 @@ def _local_ipv4_candidates() -> list[str]:
             ip = probe.getsockname()[0]
             if not ip.startswith("127."):
                 candidates.add(ip)
-    except OSError:
-        pass
+    except OSError as exc:
+        if os.environ.get("PI_AGENT_DEBUG_NET") == "1":
+            print(f"local_ipv4_route_probe=unavailable reason={exc.__class__.__name__}", file=sys.stderr)
 
     return sorted(candidates)
 

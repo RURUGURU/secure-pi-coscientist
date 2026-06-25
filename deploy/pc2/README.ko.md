@@ -56,7 +56,21 @@ PI_PUBLIC_ARTIFACTS=pub-report-abc123=/path/on/pc2/public_report.json
 여러 mapping은 세미콜론으로 구분합니다.
 
 ```text
-PI_DATASET_MANIFESTS=synthetic-demo=/data/a.csv;holdout-demo=/data/b.csv
+PI_DATASET_MANIFESTS='synthetic-demo=/data/a.csv;holdout-demo=/data/b.csv'
+```
+
+세미콜론이 들어간 값은 따옴표로 감싸야 합니다. 그래야 `systemd
+EnvironmentFile`과 `set -a; . .runtime/worker.env` 방식의 readiness script가
+같은 env-file을 읽을 수 있습니다.
+
+공개 RetinaMNIST smoke manifest를 추가하려면:
+
+```bash
+cd ~/secure-pi-coscientist
+PYTHONPATH=src python3 scripts/download_retinamnist_sample.py --max-per-split 25
+
+# 예시: 기존 synthetic-demo mapping 뒤에 추가
+PI_DATASET_MANIFESTS='synthetic-demo=/home/<user>/secure-pi-coscientist/examples/synthetic_fundus_manifest.csv;retinamnist-public=/home/<user>/secure-pi-coscientist/examples/public_retinamnist_manifest.csv'
 ```
 
 ## 3. llama.cpp GPU server 실행
@@ -131,7 +145,51 @@ tmux kill-session -t pi-agent-worker
 이 방식도 token과 private registry path를 command-line flag로 넘기지 않습니다.
 `ps`에는 Python worker의 host/port만 보이고, secret은 env-file에서만 읽습니다.
 
-## 6. secure worker systemd 등록
+## 6. sudo 없이 secure worker를 user systemd로 고정
+
+root 권한이 없거나, 발표/테스트용 Linux 서버에서 현재 사용자 계정으로 worker를
+계속 띄우려면 user systemd unit을 씁니다.
+
+```bash
+cd ~/secure-pi-coscientist
+
+# .runtime/worker.env는 deploy/pc2/.env.example을 복사해서 만든 private env-file입니다.
+# token과 registry path가 들어가므로 Git에 커밋하지 않습니다.
+mkdir -p .runtime ~/.config/systemd/user
+cp deploy/pc2/pi-agent-worker.user.service ~/.config/systemd/user/pi-agent-worker.service
+
+systemctl --user daemon-reload
+systemctl --user enable --now pi-agent-worker
+systemctl --user status pi-agent-worker --no-pager
+```
+
+중지/재시작:
+
+```bash
+systemctl --user restart pi-agent-worker
+systemctl --user stop pi-agent-worker
+```
+
+worker health:
+
+```bash
+set -a
+. ~/secure-pi-coscientist/.runtime/worker.env
+set +a
+curl -fsS "http://${PI_AGENT_PC2_BIND_HOST}:${PI_AGENT_WORKER_PORT}/api/health"
+```
+
+주의할 점:
+
+- `loginctl show-user "$USER" -p Linger`가 `no`이면 로그아웃/재부팅 뒤 user
+  service가 자동으로 살아나지 않을 수 있습니다.
+- 장시간 운영하려면 관리자에게 아래 명령을 요청합니다.
+
+```bash
+sudo loginctl enable-linger "$USER"
+```
+
+## 7. root 권한이 있는 서버에서 secure worker systemd 등록
 
 ```bash
 sudo useradd --system --home /opt/secure-pi-coscientist --shell /usr/sbin/nologin pi-agent || true
@@ -149,7 +207,7 @@ worker health:
 curl -fsS "http://${PI_AGENT_PC2_BIND_HOST}:${PI_AGENT_WORKER_PORT}/api/health"
 ```
 
-## 7. PC1에서 붙기
+## 8. PC1에서 붙기
 
 PC1에서:
 
@@ -181,7 +239,7 @@ Start Goal Session
 -> Final Report 확인
 ```
 
-## 8. 중지/재시작
+## 9. 중지/재시작
 
 ```bash
 sudo systemctl restart pi-agent-worker

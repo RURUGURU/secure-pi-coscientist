@@ -14,6 +14,7 @@ class PC2DeploymentTemplateTests(unittest.TestCase):
             ".env.example",
             "docker-compose.gpu.yml",
             "pi-agent-worker.service",
+            "pi-agent-worker.user.service",
             "run-worker-from-env.sh",
             "run-worker-tmux.sh",
             "README.ko.md",
@@ -40,6 +41,18 @@ class PC2DeploymentTemplateTests(unittest.TestCase):
         self.assertIn("EnvironmentFile=/etc/secure-pi-coscientist/pc2-worker.env", service)
         self.assertIn("run-worker-from-env.sh", service)
         self.assertIn("Restart=on-failure", service)
+        self.assertNotIn("--dataset-manifest", service)
+        self.assertNotIn("--metrics-file", service)
+        self.assertNotIn("--public-artifact", service)
+
+    def test_worker_user_service_uses_home_env_file_and_wrapper(self) -> None:
+        service = (self.deploy_dir / "pi-agent-worker.user.service").read_text(encoding="utf-8")
+
+        self.assertIn("EnvironmentFile=%h/secure-pi-coscientist/.runtime/worker.env", service)
+        self.assertIn("%h/secure-pi-coscientist/deploy/pc2/run-worker-from-env.sh", service)
+        self.assertIn("Restart=on-failure", service)
+        self.assertNotIn("User=pi-agent", service)
+        self.assertNotIn("--token", service)
         self.assertNotIn("--dataset-manifest", service)
         self.assertNotIn("--metrics-file", service)
         self.assertNotIn("--public-artifact", service)

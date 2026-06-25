@@ -87,6 +87,32 @@ class GoalStore:
             raise ValueError(f"invalid_goal_state:{goal_id}")
         return GoalState(**payload)
 
+    def list_goals(self, *, limit: int = 20) -> list[dict[str, Any]]:
+        """Return recent public goal states for UI resume.
+
+        Raises:
+            ValueError: If limit is outside the bounded UI/API range.
+        """
+        if limit < 1 or limit > 100:
+            raise ValueError("invalid_goal_limit")
+        rows: list[dict[str, Any]] = []
+        for goal_dir in self.root.iterdir():
+            if not goal_dir.is_dir() or not GOAL_ID_RE.fullmatch(goal_dir.name):
+                continue
+            goal_path = goal_dir / "goal.json"
+            if not goal_path.exists():
+                continue
+            try:
+                goal = self.load_goal(goal_dir.name)
+            except (TypeError, ValueError, json.JSONDecodeError):
+                continue
+            public_goal = goal.to_public_dict()
+            public_goal["updated_at_unix"] = goal_path.stat().st_mtime
+            validate_public_payload(public_goal)
+            rows.append(public_goal)
+        rows.sort(key=lambda item: float(item.get("updated_at_unix", 0)), reverse=True)
+        return rows[:limit]
+
     def update_goal(self, goal_id: str, **updates: Any) -> GoalState:
         allowed = {
             "status",

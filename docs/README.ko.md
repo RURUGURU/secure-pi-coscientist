@@ -29,6 +29,12 @@ PYTHONPATH=src python3 scripts/run_local_user_flow.py
 브라우저에서 출력된 `web_url`을 열면 `PI Chat Console`이 먼저 보입니다.
 처음에는 포함된 synthetic 질문으로 아래 순서대로 누르면 됩니다.
 
+최신 전체 화면 캡처:
+[secure-pi-operator-console-redesign.png](assets/screenshots/secure-pi-operator-console-redesign.png)
+
+모바일 화면 캡처:
+[secure-pi-operator-console-mobile.png](assets/screenshots/secure-pi-operator-console-mobile.png)
+
 ```text
 Start Goal Session
 -> Approval Queue에서 Approve proposal
@@ -114,6 +120,7 @@ PYTHONPATH=src python3 scripts/check_plan_consistency.py
 - [pi_agent_goal_state_machine.md](pi_agent_goal_state_machine.md): goal 상태 전이
 - [pi_agent_data_analysis_loop.md](pi_agent_data_analysis_loop.md): data-analysis loop
 - [pi_agent_threat_model.md](pi_agent_threat_model.md): threat model
+- [maintenance_audit.md](maintenance_audit.md): publish 전 legacy cleanup과 maintenance audit
 - [pi_agent_acceptance_audit.md](pi_agent_acceptance_audit.md): acceptance audit
 - [github_publish_checklist.md](github_publish_checklist.md): private GitHub checklist
 

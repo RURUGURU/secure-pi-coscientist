@@ -153,7 +153,13 @@ Verification:
 
 ```bash
 PYTHONPATH=src python3 scripts/check_plan_consistency.py
-rg -n "PI_AGENT_WORKER_TOKEN=.*[^<]|/Users/|/home/|patient_id:|MRN:" README.md docs src scripts tests examples
+rg --pcre2 -n \
+  "PI_AGENT_WORKER_TOKEN=[^<\\$'\\\"]|LLAMA_CPP_BASE_URL=http://(?!127\\.0\\.0\\.1|localhost|<)|Authorization: Bearer [A-Za-z0-9._-]{8,}|/Users/jun|/home/ljg" \
+  README.md docs src scripts deploy examples frontend/src frontend/e2e \
+  --glob '!docs/github_publish_checklist.md' \
+  --glob '!docs/implementation_plan.md' \
+  --glob '!docs/pi_agent_red_team_cases.json' \
+  --glob '!docs/pi_agent_red_team_coverage.json'
 ```
 
 The `rg` command is a review aid. Test fixtures may intentionally include fake

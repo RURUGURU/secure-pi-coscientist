@@ -133,25 +133,19 @@ data preflight, metric analysis, error analysis, local LLM proposal, public repo
 확인하는 흐름입니다. 마지막 화면에서는 raw LLM 출력이 아니라 release validator를
 통과한 public event만 표시됩니다.
 
-| 시작 화면 | Human approval |
-| --- | --- |
-| <img src="docs/assets/screenshots/secure-pi-gpu-01-start.png" alt="Secure PI Co-Scientist start screen" width="100%"> | <img src="docs/assets/screenshots/secure-pi-gpu-02-approval.png" alt="Secure PI Co-Scientist approval screen" width="100%"> |
+최신 operator console 화면:
 
-| Secure worker result | Final public report |
-| --- | --- |
-| <img src="docs/assets/screenshots/secure-pi-gpu-03-worker-result.png" alt="Secure worker result screen" width="100%"> | <img src="docs/assets/screenshots/secure-pi-gpu-04-final-report.png" alt="Final public report screen" width="100%"> |
+<img src="docs/assets/screenshots/secure-pi-operator-console-redesign.png" alt="Secure PI Co-Scientist redesigned operator console with chat, event stream, approval queue, and public report" width="100%">
+
+모바일 operator console:
+
+<img src="docs/assets/screenshots/secure-pi-operator-console-mobile.png" alt="Secure PI Co-Scientist mobile operator console" width="360">
+
+디자인 콘셉트는 [operator-console-concept.png](docs/assets/design/operator-console-concept.png)에 보관했습니다.
 
 `Operator Next Step` 패널은 현재 연결 상태와 goal phase를 보고 다음에 해야 할
 작업을 직접 보여줍니다. PC2 worker URL이나 token은 화면에 표시하지 않고,
 `loopback`, `private_overlay_ipv4`, `remote_worker` 같은 분류만 표시합니다.
-
-| Approval 대기 | local LLM 대기 |
-| --- | --- |
-| <img src="docs/assets/screenshots/secure-pi-operator-01-approval.png" alt="Operator next step approval screen" width="100%"> | <img src="docs/assets/screenshots/secure-pi-operator-02-waiting-llm.png" alt="Operator next step waiting for local LLM screen" width="100%"> |
-
-모바일 폭에서도 같은 흐름이 한 열로 접힙니다.
-
-<img src="docs/assets/screenshots/secure-pi-operator-03-mobile.png" alt="Secure PI Co-Scientist mobile operator flow" width="360">
 
 ## 사용 시나리오
 
@@ -458,6 +452,7 @@ TLS/mTLS, 접근 정책, 감사 로그는 기관 환경에 맞게 PC2 capability
 | [docs/coscientist_comparison.ko.md](docs/coscientist_comparison.ko.md) | 논문형 co-scientist와 이 프로젝트의 차이 |
 | [docs/pi_agent_capability_authoring.md](docs/pi_agent_capability_authoring.md) | PI Agent capability 작성법 |
 | [docs/pi_agent_frontend_contract.md](docs/pi_agent_frontend_contract.md) | React Web UI와 향후 AG-UI 연결 contract |
+| [docs/maintenance_audit.md](docs/maintenance_audit.md) | publish 전 legacy cleanup과 maintenance audit |
 
 architecture, threat model, audit, red-team 문서는 [docs/](docs/)에 함께
 정리되어 있습니다.

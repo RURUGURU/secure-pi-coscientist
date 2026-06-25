@@ -168,7 +168,36 @@ class WebGoalFlowTests(unittest.TestCase):
 
         status, events_payload = self._request("GET", f"/api/goals/{goal['goal_id']}/events?cursor=0")
         self.assertEqual(200, status)
+        self.assertEqual(goal["goal_id"], events_payload["goal"]["goal_id"])
+        self.assertNotIn("last_private_seq", events_payload["goal"])
         self.assertEqual(["goal_created"], [event["event_type"] for event in events_payload["events"]])
+
+    def test_get_goals_lists_recent_public_goal_states(self) -> None:
+        first = self._create_goal()
+        second_status, second_payload = self._request(
+            "POST",
+            "/api/goals",
+            {"title": "Second session", "objective": "Resume from a recent session."},
+        )
+        self.assertEqual(201, second_status)
+        second = second_payload["goal"]
+
+        status, payload = self._request("GET", "/api/goals?limit=10")
+        self.assertEqual(200, status)
+        goal_ids = [goal["goal_id"] for goal in payload["goals"]]
+
+        self.assertIn(first["goal_id"], goal_ids)
+        self.assertIn(second["goal_id"], goal_ids)
+        self.assertNotIn("last_private_seq", payload["goals"][0])
+        self.assertIn("updated_at_unix", payload["goals"][0])
+
+        limited_status, limited_payload = self._request("GET", "/api/goals?limit=1")
+        self.assertEqual(200, limited_status)
+        self.assertEqual(1, len(limited_payload["goals"]))
+
+        bad_status, bad_payload = self._request("GET", "/api/goals?limit=0")
+        self.assertEqual(400, bad_status)
+        self.assertEqual("bad_request", bad_payload["error"])
 
     def test_goal_state_keeps_private_sequence_out_of_public_payload(self) -> None:
         store = GoalStore(Path(self.temp_dir.name) / "state-check")
@@ -223,6 +252,7 @@ class WebGoalFlowTests(unittest.TestCase):
 
         self.assertEqual(200, status)
         self.assertEqual("pi_agent_frontend_contract.v1", payload["contract"])
+        self.assertIn("GET /api/goals?limit={n}", payload["stable_frontend_api_paths"])
         self.assertIn("POST /api/goals", payload["stable_frontend_api_paths"])
         self.assertIn("GET /api/goals/{goal_id}/events?cursor={seq}", payload["stable_frontend_api_paths"])
         self.assertIn("POST /api/goals/{goal_id}/approve-proposal", payload["stable_frontend_api_paths"])
@@ -371,8 +401,13 @@ class WebGoalFlowTests(unittest.TestCase):
 
         self.assertIn("const [cursor, setCursor] = useState(0)", app)
         self.assertIn("const [events, setEvents] = useState([])", app)
+        self.assertIn("const [recentGoals, setRecentGoals] = useState([])", app)
+        self.assertIn("function RecentGoalsPanel", app)
+        self.assertIn("loadGoalSession", app)
         self.assertIn("appendUniqueEvents", app)
         self.assertIn("setCursor(Math.max", app)
+        self.assertIn("listGoals", api_source)
+        self.assertIn("goals?limit=${limit}", api_source)
         self.assertIn("events?cursor=${cursor}", api_source)
         self.assertIn("event?.public_payload || event?.payload || {}", app)
         self.assertIn("<TimelineStrip events={events} />", app)

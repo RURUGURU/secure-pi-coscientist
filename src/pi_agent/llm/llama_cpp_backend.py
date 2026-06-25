@@ -75,8 +75,18 @@ class LlamaCppBackend:
         try:
             if ip_address(host).is_loopback:
                 return
-        except ValueError:
-            pass
+        except ValueError as exc:
+            # [SECURITY][Risk:High][Scope:llm_egress]
+            # Hostnames other than localhost are rejected in this demo so the
+            # worker cannot silently send public evidence bundles to a remote
+            # LLM endpoint through DNS.
+            raise LLMBackendError(
+                "non_loopback_llama_cpp_blocked: LLAMA_CPP_BASE_URL must be loopback for this demo"
+            ) from exc
+        # [SECURITY][Risk:High][Scope:llm_egress]
+        # Direct numeric IPs are allowed only when they are loopback. This keeps
+        # the default llama.cpp path local to PC2 and prevents accidental
+        # exfiltration to another host.
         raise LLMBackendError("non_loopback_llama_cpp_blocked: LLAMA_CPP_BASE_URL must be loopback for this demo")
 
     def _get_json(self, path: str) -> dict[str, Any]:

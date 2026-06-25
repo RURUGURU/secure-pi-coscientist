@@ -29,6 +29,7 @@ runs/**
 !runs/.gitignore
 
 # Local model/data artifacts
+.cache/
 models/
 model/
 weights/

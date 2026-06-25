@@ -41,6 +41,7 @@ export async function requestJson(path, { method = "GET", token = "", body = nul
 export const api = {
   health: (token) => requestJson("/api/health", { token }),
   frontendContract: (token) => requestJson("/api/frontend-contract", { token }),
+  listGoals: (token, limit = 10) => requestJson(`/api/goals?limit=${limit}`, { token }),
   createGoal: (token, body) => requestJson("/api/goals", { method: "POST", token, body }),
   readEvents: (token, goalId, cursor) => requestJson(`/api/goals/${goalId}/events?cursor=${cursor}`, { token }),
   proposeStep: (token, goalId, body) =>

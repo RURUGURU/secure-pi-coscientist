@@ -411,6 +411,18 @@ def make_handler(output_root: str | Path):
             if parsed.path == "/api/frontend-contract":
                 self._send_json(frontend_contract())
                 return
+            if parsed.path == "/api/goals":
+                if not self._is_authorized():
+                    self._send_json({"error": "unauthorized"}, HTTPStatus.UNAUTHORIZED)
+                    return
+                try:
+                    limit = int(parse_qs(parsed.query).get("limit", ["20"])[0])
+                    goals = goal_store.list_goals(limit=limit)
+                except (ValueError, TypeError):
+                    self._send_json({"error": "bad_request"}, HTTPStatus.BAD_REQUEST)
+                    return
+                self._send_json({"goals": goals})
+                return
             if parsed.path.startswith("/api/goals/") and parsed.path.endswith("/events"):
                 if not self._is_authorized():
                     self._send_json({"error": "unauthorized"}, HTTPStatus.UNAUTHORIZED)
@@ -422,10 +434,11 @@ def make_handler(output_root: str | Path):
                 try:
                     cursor = int(parse_qs(parsed.query).get("cursor", ["0"])[0])
                     events = goal_store.read_events(goal_id, cursor=cursor)
+                    goal = goal_store.load_goal(goal_id)
                 except (ValueError, TypeError):
                     self._send_json({"error": "invalid_goal_id"}, HTTPStatus.BAD_REQUEST)
                     return
-                self._send_json({"goal_id": goal_id, "events": events})
+                self._send_json({"goal_id": goal_id, "goal": goal.to_public_dict(), "events": events})
                 return
             if parsed.path.startswith("/api/trace/"):
                 if not _compat_api_enabled():
