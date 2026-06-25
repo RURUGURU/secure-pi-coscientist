@@ -333,6 +333,11 @@ python3 scripts/check_plan_consistency.py
 
 PC2는 local LLM과 private registry를 가진 secure worker입니다.
 
+반복 데모나 서버 재부팅 후에도 같은 상태를 유지해야 하면
+[PC2 GPU worker 배포 템플릿](deploy/pc2/README.ko.md)을 먼저 사용합니다.
+이 템플릿은 GPU `llama.cpp`를 Docker Compose로, secure worker를 systemd로
+고정합니다.
+
 PC2에서 local LLM을 GPU로 띄우려면 `llama.cpp` CUDA 빌드나 CUDA server
 컨테이너를 사용합니다. Docker NVIDIA runtime이 있는 서버에서는 아래처럼
 loopback에만 바인딩합니다.
@@ -459,6 +464,7 @@ scripts/        runbooks, preflights, contract checks, validators
 docs/           한국어/영어 문서, architecture, threat model, audit docs
 examples/       synthetic manifests, metrics, public artifacts
 tests/          stdlib unittest suite
+deploy/pc2/     Linux PC2 GPU llama.cpp + secure worker deployment templates
 ```
 
 ## 안전 고지

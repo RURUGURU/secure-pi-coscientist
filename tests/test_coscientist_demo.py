@@ -1675,6 +1675,17 @@ class LocalUserFlowScriptTests(unittest.TestCase):
 
 
 class SecureWorkerStartupPreflightTests(unittest.TestCase):
+    def _load_worker_script(self):
+        import importlib.util
+
+        root = Path(__file__).resolve().parents[1]
+        spec = importlib.util.spec_from_file_location("run_secure_worker", root / "scripts" / "run_secure_worker.py")
+        self.assertIsNotNone(spec)
+        self.assertIsNotNone(spec.loader)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
     def _run_worker_script(self, args: list[str], env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
         command_env = dict(os.environ)
         command_env.update(env or {})
@@ -1718,6 +1729,30 @@ class SecureWorkerStartupPreflightTests(unittest.TestCase):
         self.assertEqual(2, result.returncode)
         self.assertIn("error=registered_path_not_found", result.stdout)
         self.assertNotIn("/path/that/does/not/exist.csv", result.stdout)
+
+    def test_worker_registry_env_supports_semicolon_separated_mappings(self) -> None:
+        worker_script = self._load_worker_script()
+        with TemporaryDirectory() as temp_dir:
+            manifest_a = Path(temp_dir) / "manifest_a.csv"
+            manifest_b = Path(temp_dir) / "manifest_b.csv"
+            old_value = os.environ.get("PI_DATASET_MANIFESTS")
+            os.environ["PI_DATASET_MANIFESTS"] = f"synthetic-demo={manifest_a};holdout-demo={manifest_b}"
+            try:
+                values = worker_script._mapping_values_from_args_or_env(None, env_name="PI_DATASET_MANIFESTS")
+                registry = worker_script._parse_mapping(values, option_name="PI_DATASET_MANIFESTS")
+            finally:
+                if old_value is None:
+                    os.environ.pop("PI_DATASET_MANIFESTS", None)
+                else:
+                    os.environ["PI_DATASET_MANIFESTS"] = old_value
+
+        self.assertEqual(
+            {
+                "synthetic-demo": str(manifest_a),
+                "holdout-demo": str(manifest_b),
+            },
+            registry,
+        )
 
     def test_worker_startup_rejects_path_like_public_artifact_id(self) -> None:
         with TemporaryDirectory() as temp_dir:
@@ -1829,6 +1864,37 @@ class PC2ReadinessScriptTests(unittest.TestCase):
         self.assertIn("metrics_files=ok", result.stdout)
         self.assertIn("public_artifacts=ok", result.stdout)
         self.assertIn("llama_cpp=skipped", result.stdout)
+        self.assertNotIn("worker-token", result.stdout)
+        self.assertNotIn(temp_dir, result.stdout)
+        self.assertNotIn("/data/fundus", result.stdout)
+
+    def test_pc2_readiness_accepts_registry_env_without_cli_path_args(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            manifest = Path(temp_dir) / "manifest.csv"
+            manifest.write_text(
+                "patient_id,image_path,image_hash,split,label\n"
+                "P10001,/data/fundus/a.png,h1,train,0\n",
+                encoding="utf-8",
+            )
+            metrics = Path(temp_dir) / "metrics.json"
+            metrics.write_text(json.dumps({"auc": 0.7}), encoding="utf-8")
+            artifact = Path(temp_dir) / "artifact.json"
+            artifact.write_text(json.dumps({"status": "ok", "summary": "Aggregate public artifact."}), encoding="utf-8")
+
+            result = self._run_readiness_script(
+                ["--host", "127.0.0.1", "--token", "worker-token"],
+                env={
+                    "PI_DATASET_MANIFESTS": f"synthetic-demo={manifest}",
+                    "PI_METRICS_FILES": f"baseline-metrics={metrics}",
+                    "PI_PUBLIC_ARTIFACTS": f"pub-report-abc123={artifact}",
+                },
+            )
+
+        self.assertEqual(0, result.returncode, msg=result.stdout + result.stderr)
+        self.assertIn("pc2_readiness=ok", result.stdout)
+        self.assertIn("dataset_manifests=ok", result.stdout)
+        self.assertIn("metrics_files=ok", result.stdout)
+        self.assertIn("public_artifacts=ok", result.stdout)
         self.assertNotIn("worker-token", result.stdout)
         self.assertNotIn(temp_dir, result.stdout)
         self.assertNotIn("/data/fundus", result.stdout)

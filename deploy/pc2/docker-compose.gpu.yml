@@ -1,0 +1,35 @@
+services:
+  llama-cpp-gpu:
+    image: ${LLAMA_CPP_IMAGE}
+    container_name: pi-agent-llama-gpu
+    network_mode: host
+    gpus: all
+    restart: unless-stopped
+    volumes:
+      - type: bind
+        source: ${HF_CACHE_DIR}
+        target: /root/.cache/huggingface
+    command:
+      - -hf
+      - ${LLAMA_CPP_HF_REPO}
+      - --host
+      - "127.0.0.1"
+      - --port
+      - "${LLAMA_CPP_PORT}"
+      - -c
+      - "${LLAMA_CPP_CTX}"
+      - -ngl
+      - "${LLAMA_CPP_NGL}"
+      - --reasoning
+      - "off"
+      - --reasoning-budget
+      - "0"
+      - -n
+      - "${LLAMA_CPP_MAX_TOKENS}"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:${LLAMA_CPP_PORT}/health"]
+      interval: 20s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+

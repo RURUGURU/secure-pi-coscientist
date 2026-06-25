@@ -1,0 +1,82 @@
+from __future__ import annotations
+
+from pathlib import Path
+import unittest
+
+
+class PC2DeploymentTemplateTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.root = Path(__file__).resolve().parents[1]
+        self.deploy_dir = self.root / "deploy" / "pc2"
+
+    def test_pc2_deployment_templates_exist(self) -> None:
+        expected = {
+            ".env.example",
+            "docker-compose.gpu.yml",
+            "pi-agent-worker.service",
+            "run-worker-from-env.sh",
+            "README.ko.md",
+        }
+
+        self.assertEqual(expected, {path.name for path in self.deploy_dir.iterdir() if path.is_file()})
+
+    def test_llama_compose_is_gpu_and_loopback_only(self) -> None:
+        compose = (self.deploy_dir / "docker-compose.gpu.yml").read_text(encoding="utf-8")
+        env_example = (self.deploy_dir / ".env.example").read_text(encoding="utf-8")
+
+        self.assertIn("LLAMA_CPP_IMAGE=ghcr.io/ggml-org/llama.cpp:server-cuda", env_example)
+        self.assertIn("image: ${LLAMA_CPP_IMAGE}", compose)
+        self.assertIn("gpus: all", compose)
+        self.assertIn("network_mode: host", compose)
+        self.assertIn('"127.0.0.1"', compose)
+        self.assertIn("pi-agent-llama-gpu", compose)
+        self.assertNotIn("0.0.0.0", compose)
+        self.assertNotIn("PI_AGENT_WORKER_TOKEN", compose)
+
+    def test_worker_service_uses_env_file_and_wrapper(self) -> None:
+        service = (self.deploy_dir / "pi-agent-worker.service").read_text(encoding="utf-8")
+
+        self.assertIn("EnvironmentFile=/etc/secure-pi-coscientist/pc2-worker.env", service)
+        self.assertIn("run-worker-from-env.sh", service)
+        self.assertIn("Restart=on-failure", service)
+        self.assertNotIn("--dataset-manifest", service)
+        self.assertNotIn("--metrics-file", service)
+        self.assertNotIn("--public-artifact", service)
+
+    def test_worker_wrapper_keeps_registry_paths_out_of_process_argv(self) -> None:
+        wrapper = (self.deploy_dir / "run-worker-from-env.sh").read_text(encoding="utf-8")
+
+        self.assertIn("export PI_DATASET_MANIFESTS", wrapper)
+        self.assertIn("export PI_METRICS_FILES", wrapper)
+        self.assertIn("export PI_PUBLIC_ARTIFACTS", wrapper)
+        self.assertIn("scripts/run_secure_worker.py", wrapper)
+        self.assertIn("--host", wrapper)
+        self.assertIn("--port", wrapper)
+        self.assertNotIn("--dataset-manifest", wrapper)
+        self.assertNotIn("--metrics-file", wrapper)
+        self.assertNotIn("--public-artifact", wrapper)
+
+    def test_env_example_uses_placeholders_not_live_secrets_or_ips(self) -> None:
+        env_example = (self.deploy_dir / ".env.example").read_text(encoding="utf-8")
+
+        self.assertIn("PI_AGENT_WORKER_TOKEN=<replace-with-random-session-token>", env_example)
+        self.assertIn("PI_AGENT_PC2_BIND_HOST=<pc2-private-ip>", env_example)
+        self.assertIn("PI_ALLOWED_CLIENTS=<pc1-private-ip>", env_example)
+        self.assertIn("PI_DATASET_MANIFESTS=", env_example)
+        self.assertIn("PI_METRICS_FILES=", env_example)
+        self.assertIn("PI_PUBLIC_ARTIFACTS=", env_example)
+        self.assertNotIn("100.90.151.127", env_example)
+        self.assertNotIn("leejg124", env_example)
+
+    def test_docs_link_to_pc2_deployment_template(self) -> None:
+        readme = (self.root / "README.md").read_text(encoding="utf-8")
+        korean_hub = (self.root / "docs" / "README.ko.md").read_text(encoding="utf-8")
+        two_machine = (self.root / "docs" / "two_machine_setup.ko.md").read_text(encoding="utf-8")
+
+        self.assertIn("deploy/pc2/README.ko.md", readme)
+        self.assertIn("../deploy/pc2/README.ko.md", korean_hub)
+        self.assertIn("../deploy/pc2/README.ko.md", two_machine)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -13,6 +13,9 @@ from pi_agent.worker.server import run_worker_server
 
 REGISTRY_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
 LOOPBACK_CLIENTS = {"127.0.0.1", "::1", "localhost"}
+DATASET_MANIFESTS_ENV = "PI_DATASET_MANIFESTS"
+METRICS_FILES_ENV = "PI_METRICS_FILES"
+PUBLIC_ARTIFACTS_ENV = "PI_PUBLIC_ARTIFACTS"
 
 
 def _parse_mapping(values: list[str] | None, *, option_name: str) -> dict[str, str]:
@@ -29,6 +32,15 @@ def _parse_mapping(values: list[str] | None, *, option_name: str) -> dict[str, s
             raise ValueError("invalid_registry_id")
         mappings[key] = path
     return mappings
+
+
+def _mapping_values_from_args_or_env(values: list[str] | None, *, env_name: str) -> list[str]:
+    if values:
+        return values
+    raw = os.environ.get(env_name, "")
+    if not raw.strip():
+        return []
+    return [part.strip() for part in re.split(r"[;\n]+", raw) if part.strip()]
 
 
 def _is_loopback_host(host: str) -> bool:
@@ -87,19 +99,19 @@ def main() -> int:
         "--dataset-manifest",
         action="append",
         default=None,
-        help="PC2-local dataset manifest mapping as ID=PATH. PC1 calls use manifest_id only.",
+        help=f"PC2-local dataset manifest mapping as ID=PATH. Defaults to {DATASET_MANIFESTS_ENV}.",
     )
     parser.add_argument(
         "--metrics-file",
         action="append",
         default=None,
-        help="PC2-local metrics file mapping as ID=PATH. PC1 calls use metrics_id only.",
+        help=f"PC2-local metrics file mapping as ID=PATH. Defaults to {METRICS_FILES_ENV}.",
     )
     parser.add_argument(
         "--public-artifact",
         action="append",
         default=None,
-        help="Public artifact mapping as opaque ID=PATH. Contents must pass the public release validator.",
+        help=f"Public artifact mapping as opaque ID=PATH. Defaults to {PUBLIC_ARTIFACTS_ENV}.",
     )
     args = parser.parse_args()
 
@@ -124,9 +136,18 @@ def main() -> int:
         return 2
 
     try:
-        dataset_manifests = _parse_mapping(args.dataset_manifest, option_name="--dataset-manifest")
-        metrics_files = _parse_mapping(args.metrics_file, option_name="--metrics-file")
-        public_artifacts = _parse_mapping(args.public_artifact, option_name="--public-artifact")
+        dataset_manifests = _parse_mapping(
+            _mapping_values_from_args_or_env(args.dataset_manifest, env_name=DATASET_MANIFESTS_ENV),
+            option_name="--dataset-manifest",
+        )
+        metrics_files = _parse_mapping(
+            _mapping_values_from_args_or_env(args.metrics_file, env_name=METRICS_FILES_ENV),
+            option_name="--metrics-file",
+        )
+        public_artifacts = _parse_mapping(
+            _mapping_values_from_args_or_env(args.public_artifact, env_name=PUBLIC_ARTIFACTS_ENV),
+            option_name="--public-artifact",
+        )
         _validate_registered_paths(dataset_manifests, metrics_files, public_artifacts)
         _validate_public_artifacts(public_artifacts)
     except ValueError as exc:

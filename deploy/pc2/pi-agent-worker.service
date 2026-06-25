@@ -1,0 +1,22 @@
+[Unit]
+Description=Secure PI Co-Scientist PC2 Worker
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=simple
+User=pi-agent
+Group=pi-agent
+EnvironmentFile=/etc/secure-pi-coscientist/pc2-worker.env
+WorkingDirectory=/opt/secure-pi-coscientist
+ExecStart=/usr/bin/env bash /opt/secure-pi-coscientist/deploy/pc2/run-worker-from-env.sh
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=read-only
+
+[Install]
+WantedBy=multi-user.target
+

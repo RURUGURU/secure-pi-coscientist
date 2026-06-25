@@ -14,6 +14,8 @@
 | 4 | [two_machine_setup.ko.md](two_machine_setup.ko.md) | 선택적 PC1/PC2 direct-IP 연결 |
 | 5 | [coscientist_comparison.ko.md](coscientist_comparison.ko.md) | 논문형 co-scientist와 이 시스템의 차이 |
 | 6 | [verification_report.md](verification_report.md) | 검증 범위와 필요한 evidence |
+| 7 | [../deploy/pc2/README.ko.md](../deploy/pc2/README.ko.md) | 리눅스 PC2 GPU llama.cpp + worker 운영 템플릿 |
+| 8 | [roadmap.ko.md](roadmap.ko.md) | 남은 작업과 단계별 완료 기준 |
 
 ## 처음 실행
 
@@ -101,7 +103,9 @@ PYTHONPATH=src python3 scripts/check_plan_consistency.py
 
 - [architecture.md](architecture.md): 전체 구조
 - [implementation_plan.md](implementation_plan.md): 구현 단계와 범위
+- [roadmap.ko.md](roadmap.ko.md): 남은 작업과 단계별 완료 기준
 - [direct_ip_access.md](direct_ip_access.md): 상세 direct-IP runbook
+- [../deploy/pc2/README.ko.md](../deploy/pc2/README.ko.md): PC2 GPU/server 운영 템플릿
 - [coscientist_comparison.ko.md](coscientist_comparison.ko.md): 외부 co-scientist 대비 범위
 - [pi_agent_capability_authoring.md](pi_agent_capability_authoring.md): PI Agent capability 작성법
 - [pi_agent_frontend_contract.md](pi_agent_frontend_contract.md): React Web UI와 향후 AG-UI 연결 contract

@@ -12,9 +12,13 @@ from pi_agent.llm.base import LLMBackendError
 from pi_agent.llm.llama_cpp_backend import LlamaCppBackend
 
 from run_secure_worker import (
+    DATASET_MANIFESTS_ENV,
+    METRICS_FILES_ENV,
+    PUBLIC_ARTIFACTS_ENV,
     _has_non_loopback_client,
     _is_broad_bind,
     _is_loopback_host,
+    _mapping_values_from_args_or_env,
     _parse_mapping,
     _validate_public_artifacts,
     _validate_registered_paths,
@@ -62,9 +66,9 @@ def main() -> int:
     parser.add_argument("--token", default=os.environ.get("PI_AGENT_WORKER_TOKEN"))
     parser.add_argument("--allow-client", action="append", default=None)
     parser.add_argument("--allow-broad-bind", action="store_true")
-    parser.add_argument("--dataset-manifest", action="append", default=None)
-    parser.add_argument("--metrics-file", action="append", default=None)
-    parser.add_argument("--public-artifact", action="append", default=None)
+    parser.add_argument("--dataset-manifest", action="append", default=None, help=f"Defaults to {DATASET_MANIFESTS_ENV}.")
+    parser.add_argument("--metrics-file", action="append", default=None, help=f"Defaults to {METRICS_FILES_ENV}.")
+    parser.add_argument("--public-artifact", action="append", default=None, help=f"Defaults to {PUBLIC_ARTIFACTS_ENV}.")
     parser.add_argument("--check-llm", action="store_true", help="Check local llama.cpp readiness without failing if unavailable.")
     parser.add_argument("--require-llm", action="store_true", help="Fail unless local llama.cpp is reachable.")
     parser.add_argument("--llama-base-url", default=os.environ.get("LLAMA_CPP_BASE_URL", "http://127.0.0.1:8080"))
@@ -152,9 +156,18 @@ def main() -> int:
         return 2
 
     try:
-        dataset_manifests = _parse_mapping(args.dataset_manifest, option_name="--dataset-manifest")
-        metrics_files = _parse_mapping(args.metrics_file, option_name="--metrics-file")
-        public_artifacts = _parse_mapping(args.public_artifact, option_name="--public-artifact")
+        dataset_manifests = _parse_mapping(
+            _mapping_values_from_args_or_env(args.dataset_manifest, env_name=DATASET_MANIFESTS_ENV),
+            option_name="--dataset-manifest",
+        )
+        metrics_files = _parse_mapping(
+            _mapping_values_from_args_or_env(args.metrics_file, env_name=METRICS_FILES_ENV),
+            option_name="--metrics-file",
+        )
+        public_artifacts = _parse_mapping(
+            _mapping_values_from_args_or_env(args.public_artifact, env_name=PUBLIC_ARTIFACTS_ENV),
+            option_name="--public-artifact",
+        )
         _validate_registered_paths(dataset_manifests, metrics_files, public_artifacts)
         _validate_public_artifacts(public_artifacts)
     except ValueError as exc:

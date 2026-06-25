@@ -66,6 +66,11 @@ curl -fsS http://127.0.0.1:8080/health
 nvidia-smi
 ```
 
+반복 데모나 서버 재부팅 후 자동 복구가 필요하면 수동 `docker run` 대신
+[PC2 GPU worker 배포 템플릿](../deploy/pc2/README.ko.md)을 사용합니다. 그
+템플릿은 GPU `llama.cpp`는 Docker Compose로, secure worker는 systemd로 띄우며
+private registry path를 worker argv가 아니라 env-file에서 읽게 합니다.
+
 ## 3. PC2 readiness evidence 생성
 
 PC2에서:
