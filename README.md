@@ -136,19 +136,20 @@ subgroup metrics, model-card summary, local LLM proposal, public report를
 
 최신 operator console 화면:
 
-<img src="docs/assets/screenshots/secure-pi-operator-console-redesign.png" alt="Secure PI Co-Scientist redesigned operator console with chat, event stream, approval queue, and public report" width="100%">
+<img src="docs/assets/screenshots/secure-pi-console-overview-short.png" alt="Secure PI Co-Scientist operator console first viewport with chat, event stream, approval queue, and guided flow" width="100%">
 
 모바일 operator console:
 
-<img src="docs/assets/screenshots/secure-pi-operator-console-mobile.png" alt="Secure PI Co-Scientist mobile operator console" width="360">
+<img src="docs/assets/screenshots/secure-pi-console-mobile-short.png" alt="Secure PI Co-Scientist mobile operator console first viewport" width="360">
 
-원격 GPU secure worker 연결 + Web UI token mode 화면:
+PC2 readiness panel:
 
-<img src="docs/assets/screenshots/secure-pi-remote-gpu-worker-smoke.png" alt="Secure PI Co-Scientist Web UI connected to a remote GPU secure worker without exposing raw endpoint or token" width="100%">
+<img src="docs/assets/screenshots/secure-pi-pc2-readiness-short.png" alt="Secure PI Co-Scientist PC2 readiness panel with worker, registry, llama.cpp, and GPU status" width="420">
 
-PC1 UI와 PC2 worker registry가 다를 때의 one-click check 화면:
+상세 검증용 긴 캡처는 별도 파일로 보관합니다.
 
-<img src="docs/assets/screenshots/secure-pi-worker-registry-mismatch.png" alt="Secure PI Co-Scientist Web UI showing a PC2 worker command registry mismatch without exposing raw endpoint or token" width="100%">
+- [원격 GPU secure worker 연결 화면](docs/assets/screenshots/secure-pi-remote-gpu-worker-smoke.png)
+- [PC1/PC2 worker registry mismatch 화면](docs/assets/screenshots/secure-pi-worker-registry-mismatch.png)
 
 `Final Report` 패널은 public source card 수, report section 수, 공개 metric 요약,
 caveat 수를 먼저 보여줍니다. 이 값들은 worker가 release validator를 통과해

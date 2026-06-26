@@ -29,11 +29,14 @@ PYTHONPATH=src python3 scripts/run_local_user_flow.py
 브라우저에서 출력된 `web_url`을 열면 `PI Chat Console`이 먼저 보입니다.
 처음에는 포함된 공개 RetinaMNIST 질문으로 `Demo Mode`를 실행합니다.
 
-최신 전체 화면 캡처:
-[secure-pi-operator-console-redesign.png](assets/screenshots/secure-pi-operator-console-redesign.png)
+최신 첫 화면 캡처:
+[secure-pi-console-overview-short.png](assets/screenshots/secure-pi-console-overview-short.png)
 
-모바일 화면 캡처:
-[secure-pi-operator-console-mobile.png](assets/screenshots/secure-pi-operator-console-mobile.png)
+모바일 첫 화면 캡처:
+[secure-pi-console-mobile-short.png](assets/screenshots/secure-pi-console-mobile-short.png)
+
+PC2 readiness 패널:
+[secure-pi-pc2-readiness-short.png](assets/screenshots/secure-pi-pc2-readiness-short.png)
 
 ```text
 Run Guided Demo
