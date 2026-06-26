@@ -130,6 +130,20 @@ def _go_no_go_lines(platform_name: str) -> list[str]:
     ]
 
 
+def _post_reboot_smoke_lines(platform_name: str, port: int, session_id: str) -> list[str]:
+    py = _python_command(platform_name)
+    worker_url = f"http://{PC2_IP_PLACEHOLDER}:{port}"
+    return [
+        "step=6 optional_post_reboot_smoke",
+        _set_env(platform_name, "PI_AGENT_WORKER_TOKEN", TOKEN_PLACEHOLDER),
+        (
+            f"{py} scripts/run_post_reboot_worker_smoke.py --worker-url {_arg(worker_url)} "
+            f"--session-id {_arg(session_id + '-post-reboot')} "
+            "--evidence-out runs/direct_ip_check/pc1_post_reboot_smoke.json"
+        ),
+    ]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Print a public-safe split-PC PI Agent direct-IP runbook.")
     parser.add_argument("--pc1-platform", default="Linux", help="PC1 platform name: Linux, macOS, or Windows.")
@@ -153,6 +167,7 @@ def main() -> int:
     _print_lines(_pc1_check_lines(args.pc1_platform, args.port, args.session_id))
     _print_lines(_pc1_web_lines(args.pc1_platform, args.port))
     _print_lines(_go_no_go_lines(args.pc1_platform))
+    _print_lines(_post_reboot_smoke_lines(args.pc1_platform, args.port, args.session_id))
     return 0
 
 

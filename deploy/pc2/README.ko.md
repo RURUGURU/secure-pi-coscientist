@@ -377,6 +377,9 @@ PYTHONPATH=src python3 scripts/run_post_reboot_worker_smoke.py \
   --session-id post-reboot-smoke
 ```
 
+PC1에 `PI_AGENT_WORKER_TOKEN`이 이미 설정되어 있으면 env-file 없이
+`--worker-url http://<pc2-private-ip>:9000`로도 실행할 수 있습니다.
+
 정상 핵심 출력:
 
 ```text

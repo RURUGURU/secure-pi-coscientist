@@ -211,6 +211,9 @@ PYTHONPATH=src python3 scripts/print_two_machine_runbook.py \
 ```
 
 The generated runbook uses placeholders for the worker token, PC1 private IP, PC2 private IP, and PC2-local paths. It does not read or echo `PI_AGENT_WORKER_TOKEN`, `PI_WORKER_URL`, local IPs, or registered paths from the environment, and the generated commands read the worker token from `PI_AGENT_WORKER_TOKEN` instead of putting it in `--token` command-line arguments.
+It also prints an optional post-reboot smoke command that can be run after a
+maintenance window to confirm remote UI preflight, direct worker data-analysis,
+report finalization, and PC2-local LLM proposal recovery.
 
 On PC2, print local IPv4 candidates:
 

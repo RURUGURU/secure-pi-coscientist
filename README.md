@@ -354,6 +354,9 @@ PYTHONPATH=src python3 scripts/run_post_reboot_worker_smoke.py \
   --session-id post-reboot-smoke
 ```
 
+PC1에 `PI_AGENT_WORKER_TOKEN`이 이미 설정되어 있으면 env-file 없이
+`--worker-url http://<pc2-private-ip>:9000`로도 실행할 수 있습니다.
+
 정상 출력에는 `remote_ui_demo_check=ok`, `worker_finalize_report=ok`,
 `worker_llm_propose=ok`, `post_reboot_worker_smoke=ok`가 포함됩니다. local LLM이
 아직 올라오지 않은 상태라면 `worker_llm_propose=waiting_for_llm`으로 보이며,

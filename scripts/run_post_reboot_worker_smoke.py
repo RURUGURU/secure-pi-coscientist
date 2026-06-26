@@ -25,9 +25,13 @@ def main() -> int:
     )
     parser.add_argument(
         "--worker-env-file",
-        required=True,
-        help="PC2 worker.env copied to PC1. The path and token are never printed.",
+        default=os.environ.get("PI_AGENT_PC2_ENV_FILE", ""),
+        help="Optional PC2 worker.env copied to PC1. The path and token are never printed.",
     )
+    parser.add_argument("--worker-url", default="", help="PC2 worker base URL, for example http://100.x.y.z:9000.")
+    parser.add_argument("--worker-host", default="", help="PC2 worker numeric IP. Used when --worker-url is omitted.")
+    parser.add_argument("--worker-port", type=int, default=0, help="PC2 worker port. Used with --worker-host.")
+    parser.add_argument("--worker-token", default="", help="PC2 worker token. Prefer env file or PI_AGENT_WORKER_TOKEN.")
     parser.add_argument("--session-id", default="post-reboot-smoke", help="Public session id for evidence files.")
     parser.add_argument("--manifest-id", default="retinamnist-public")
     parser.add_argument("--metrics-id", default="baseline-metrics")
@@ -45,15 +49,18 @@ def main() -> int:
         _print("error=invalid_session_id")
         return 2
 
-    env_path = Path(args.worker_env_file).expanduser()
-    if not env_path.exists():
-        _print("post_reboot_worker_smoke=failed")
-        _print("error=worker_env_file_not_found")
-        return 2
+    env_values: dict[str, str] = {}
+    env_path: Path | None = None
+    if args.worker_env_file:
+        env_path = Path(args.worker_env_file).expanduser()
+        if not env_path.exists():
+            _print("post_reboot_worker_smoke=failed")
+            _print("error=worker_env_file_not_found")
+            return 2
+        env_values = _parse_env_file(env_path)
 
-    env_values = _parse_env_file(env_path)
-    worker_url = _resolve_worker_url(argparse.Namespace(worker_url="", worker_host="", worker_port=0), env_values)
-    worker_token = _resolve_worker_token(argparse.Namespace(worker_token=""), env_values)
+    worker_url = _resolve_worker_url(args, env_values)
+    worker_token = _resolve_worker_token(args, env_values)
     if not worker_url:
         _print("post_reboot_worker_smoke=failed")
         _print("error=missing_worker_url")
@@ -70,14 +77,17 @@ def main() -> int:
 
     _print("post_reboot_worker_smoke=started")
     _print("step=remote_ui_preflight")
+    ui_command = [
+        sys.executable,
+        "scripts/run_remote_ui_demo.py",
+        "--check-only",
+    ]
+    if env_path is not None:
+        ui_command.extend(["--worker-env-file", str(env_path)])
+    else:
+        ui_command.extend(["--worker-url", worker_url])
     ui_code = _run_step(
-        [
-            sys.executable,
-            "scripts/run_remote_ui_demo.py",
-            "--worker-env-file",
-            str(env_path),
-            "--check-only",
-        ],
+        ui_command,
         env,
     )
     if ui_code != 0:

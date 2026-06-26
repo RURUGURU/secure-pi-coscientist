@@ -398,12 +398,14 @@ class DirectIpCheckScriptTests(unittest.TestCase):
         self.assertIn("step=3 pc1_direct_ip_check", result.stdout)
         self.assertIn("step=4 pc1_web_goal_loop", result.stdout)
         self.assertIn("step=5 final_go_no_go", result.stdout)
+        self.assertIn("step=6 optional_post_reboot_smoke", result.stdout)
         self.assertIn('export PI_AGENT_SESSION_ID="demo-session-001"', result.stdout)
         self.assertIn("$env:PI_AGENT_SESSION_ID = \"demo-session-001\"", result.stdout)
         self.assertIn("python3 scripts/check_pc2_readiness.py", result.stdout)
         self.assertIn("py -3 scripts/check_direct_ip.py", result.stdout)
         self.assertIn("scripts/run_remote_ui_demo.py", result.stdout)
         self.assertIn("py -3 scripts/pi_agent_go_no_go.py", result.stdout)
+        self.assertIn("py -3 scripts/run_post_reboot_worker_smoke.py", result.stdout)
         self.assertIn('--worker-url "http://<pc2-private-ip>:9000"', result.stdout)
         self.assertIn('--allow-client "<pc1-private-ip>"', result.stdout)
         self.assertIn('export PI_AGENT_WORKER_TOKEN="<random-session-token>"', result.stdout)
@@ -669,6 +671,83 @@ class DirectIpCheckScriptTests(unittest.TestCase):
         self.assertNotIn("worker.env", result.stdout)
         self.assertNotIn(temp_dir, result.stdout)
         self.assertNotIn(f"http://{host}:{port}", result.stdout)
+        self.assertNotIn("/data/fundus", result.stdout)
+
+    def test_post_reboot_worker_smoke_accepts_worker_url_and_env_token_without_leak(self) -> None:
+        token = "post-reboot-env-token"
+        with TemporaryDirectory() as temp_dir:
+            temp_path = Path(temp_dir)
+            manifest = temp_path / "manifest.csv"
+            manifest.write_text(
+                "patient_id,image_path,image_hash,split,label\n"
+                "P10001,/data/fundus/a.png,h1,train,0\n"
+                "P10002,/data/fundus/b.png,h2,train,1\n"
+                "P10003,/data/fundus/c.png,h3,val,0\n"
+                "P10004,/data/fundus/d.png,h4,val,1\n"
+                "P10005,/data/fundus/e.png,h5,test,0\n"
+                "P10006,/data/fundus/f.png,h6,test,1\n",
+                encoding="utf-8",
+            )
+            metrics = temp_path / "metrics.json"
+            metrics.write_text(
+                json.dumps({"auc": 0.731, "accuracy": 0.7, "sensitivity": 0.68, "specificity": 0.72}),
+                encoding="utf-8",
+            )
+            artifact = temp_path / "public_report.json"
+            artifact.write_text(
+                json.dumps({"status": "ok", "summary": "Aggregate public artifact."}),
+                encoding="utf-8",
+            )
+            server = ThreadingHTTPServer(
+                ("127.0.0.1", 0),
+                make_worker_handler(
+                    token=token,
+                    allowed_clients={"127.0.0.1"},
+                    dataset_manifests={"retinamnist-public": manifest},
+                    metrics_files={"baseline-metrics": metrics},
+                    public_artifacts={"pub-report-abc123": artifact},
+                ),
+            )
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            host, port = server.server_address
+            evidence = temp_path / "post_reboot_direct.json"
+            env = dict(os.environ)
+            env["PI_AGENT_WORKER_TOKEN"] = token
+            try:
+                result = subprocess.run(
+                    [
+                        sys.executable,
+                        "scripts/run_post_reboot_worker_smoke.py",
+                        "--worker-url",
+                        f"http://{host}:{port}",
+                        "--session-id",
+                        "post-reboot-url-test",
+                        "--evidence-out",
+                        str(evidence),
+                    ],
+                    cwd=Path(__file__).resolve().parents[1],
+                    env=env,
+                    text=True,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    check=False,
+                    timeout=20,
+                )
+            finally:
+                server.shutdown()
+                server.server_close()
+                thread.join(timeout=5)
+
+            self.assertTrue(evidence.exists())
+
+        self.assertEqual(0, result.returncode, msg=result.stdout + result.stderr)
+        self.assertIn("remote_ui_demo_check=ok", result.stdout)
+        self.assertIn("worker_finalize_report=ok", result.stdout)
+        self.assertIn("post_reboot_worker_smoke=ok", result.stdout)
+        self.assertNotIn(token, result.stdout)
+        self.assertNotIn(f"http://{host}:{port}", result.stdout)
+        self.assertNotIn(temp_dir, result.stdout)
         self.assertNotIn("/data/fundus", result.stdout)
 
     def test_check_direct_ip_does_not_echo_health_response_body(self) -> None:
