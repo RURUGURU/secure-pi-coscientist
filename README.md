@@ -129,7 +129,8 @@ PI role은 `manifest_id`, `artifact_id`, `evidence_ref` 같은 안전한 ID만
 ## 실제 Web UI 캡처
 
 아래 화면은 Web UI에서 공개 RetinaMNIST smoke goal을 만들고, approval gate를 거쳐
-data preflight, class balance, metric analysis, error analysis, model-card summary, local LLM proposal, public report를
+data preflight, class balance, metric analysis, error analysis, subgroup metrics,
+model-card summary, local LLM proposal, public report를
 확인하는 흐름입니다. 마지막 화면에서는 raw LLM 출력이 아니라 release validator를
 통과한 public event만 표시됩니다.
 
@@ -145,15 +146,22 @@ data preflight, class balance, metric analysis, error analysis, model-card summa
 
 <img src="docs/assets/screenshots/secure-pi-remote-gpu-worker-smoke.png" alt="Secure PI Co-Scientist Web UI connected to a remote GPU secure worker without exposing raw endpoint or token" width="100%">
 
+PC1 UI와 PC2 worker registry가 다를 때의 one-click check 화면:
+
+<img src="docs/assets/screenshots/secure-pi-worker-registry-mismatch.png" alt="Secure PI Co-Scientist Web UI showing a PC2 worker command registry mismatch without exposing raw endpoint or token" width="100%">
+
 `Final Report` 패널은 public source card 수, report section 수, 공개 metric 요약,
 caveat 수를 먼저 보여줍니다. 이 값들은 worker가 release validator를 통과해
-반환한 public report section에서만 계산됩니다.
+반환한 public report section에서만 계산됩니다. 보고서는 JSON, Markdown, HTML,
+browser print/PDF 형태로 내보낼 수 있습니다.
 
 디자인 콘셉트는 [operator-console-concept.png](docs/assets/design/operator-console-concept.png)에 보관했습니다.
 
 `Operator Next Step` 패널은 현재 연결 상태와 goal phase를 보고 다음에 해야 할
 작업을 직접 보여줍니다. PC2 worker URL이나 token은 화면에 표시하지 않고,
 `loopback`, `private_overlay_ipv4`, `remote_worker` 같은 분류만 표시합니다.
+`Check PC2` 버튼은 worker health, registry count, llama.cpp/GPU hint를 raw
+endpoint 없이 확인합니다.
 
 ## 사용 시나리오
 
@@ -248,6 +256,7 @@ Dataset preflight
 -> Class balance
 -> Metric analysis
 -> Error analysis
+-> Subgroup metrics
 -> Model-card summary
 -> Local GPU LLM proposal
 -> Public report

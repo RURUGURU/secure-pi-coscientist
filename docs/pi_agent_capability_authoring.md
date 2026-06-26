@@ -60,6 +60,7 @@ Classify every capability before implementing it.
 | Dataset preflight | No | Yes | No | `DataAnalysisCard` |
 | Metric analysis | No | Yes | No | `DataAnalysisCard` |
 | Error analysis | No | Yes | No | `DataAnalysisCard` |
+| Subgroup metric analysis | No | Yes | No | `DataAnalysisCard` |
 | Hypothesis proposal | Yes | Public evidence only | No | `PublicEventEnvelope` |
 | Plan review | Yes | Public evidence only | No | `PublicEventEnvelope` |
 | Experiment runner | No | Yes | Yes | public step result |
@@ -157,6 +158,46 @@ class ExampleAnalysisCapability:
 
 For PC1/PC2 worker capabilities, wrap the result through the public-release
 validator before returning it through HTTP.
+
+## Implemented Small Example: `analyze_subgroup_metrics`
+
+The smallest concrete pattern is the current subgroup metric capability.
+
+Files touched:
+
+```text
+src/pi_agent/addons/subgroup_metrics.py
+src/pi_agent/worker/commands.py
+src/pi_agent/worker/server.py
+frontend/src/lib/eventModel.js
+tests/test_data_analysis_addons.py
+tests/test_secure_worker.py
+```
+
+Input from PC1:
+
+```json
+{"metrics_id": "baseline-metrics"}
+```
+
+Private resolution on PC2:
+
+```text
+metrics_id -> PI_METRICS_FILES registry -> private metrics JSON path
+```
+
+Public output:
+
+```text
+DataAnalysisCard(subgroup_metric_analysis)
+```
+
+Important safety behavior:
+
+- PC1 never sends `metrics_path`.
+- subgroup rows are aggregate only.
+- `n < 5` subgroup cells are suppressed before release.
+- report finalization receives only the released public card.
 
 ## Required Tests
 

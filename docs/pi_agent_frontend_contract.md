@@ -31,6 +31,7 @@ card를 검토하고, 마지막 report를 확인한다.
 | Path | UI 역할 |
 | --- | --- |
 | `GET /api/health` | backend 상태와 raw 값 없는 worker readiness 확인 |
+| `GET /api/worker/check` | PC2 worker health, registry count, local LLM/GPU hint 확인 |
 | `GET /api/frontend-contract` | UI가 의존할 public contract 확인 |
 | `POST /api/goals` | 새 연구 goal 생성 |
 | `GET /api/goals/{goal_id}/events?cursor={seq}` | append-only event 읽기 |

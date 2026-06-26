@@ -21,6 +21,43 @@ from pi_agent.worker.server import make_worker_handler
 class FakeWorkerHandler(BaseHTTPRequestHandler):
     last_headers: dict[str, str] = {}
     last_body: dict[str, Any] = {}
+    default_health_payload: dict[str, Any] = {
+        "status": "ok",
+        "worker_version": "PIAgentSecureWorker/0.1",
+        "auth_required": True,
+        "allowed_clients_configured": True,
+        "command_count": 12,
+        "commands": [
+            "analyze_data",
+            "check_split_leakage",
+            "analyze_metrics",
+            "analyze_errors",
+            "analyze_class_balance",
+            "analyze_subgroup_metrics",
+            "draft_model_card",
+            "propose_hypothesis",
+            "review_plan",
+            "evolve_plan",
+            "run_approved_step",
+            "finalize_report",
+        ],
+        "registry": {
+            "dataset_manifest_count": 2,
+            "metrics_file_count": 1,
+            "public_artifact_count": 1,
+        },
+        "llm": {
+            "backend": "llama_cpp",
+            "status": "configured",
+            "base_url_kind": "loopback",
+            "model_configured": True,
+        },
+        "gpu": {
+            "status": "configured",
+            "summary": "GPU runtime environment variables are present",
+        },
+    }
+    health_payload: dict[str, Any] = dict(default_health_payload)
     payload: dict[str, Any] = {
         "status": "ok",
         "command": "analyze_data",
@@ -40,6 +77,18 @@ class FakeWorkerHandler(BaseHTTPRequestHandler):
 
     def log_message(self, fmt: str, *args: Any) -> None:
         return
+
+    def do_GET(self) -> None:
+        if self.path != "/api/health":
+            self.send_response(HTTPStatus.NOT_FOUND)
+            self.end_headers()
+            return
+        data = json.dumps(type(self).health_payload, ensure_ascii=False, sort_keys=True).encode("utf-8")
+        self.send_response(HTTPStatus.OK)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
 
     def do_POST(self) -> None:
         type(self).last_headers = {key: value for key, value in self.headers.items()}
@@ -153,6 +202,7 @@ class WebGoalFlowTests(unittest.TestCase):
     def _start_fake_worker(self) -> tuple[ThreadingHTTPServer, threading.Thread, str]:
         FakeWorkerHandler.last_headers = {}
         FakeWorkerHandler.last_body = {}
+        FakeWorkerHandler.health_payload = json.loads(json.dumps(FakeWorkerHandler.default_health_payload))
         server = ThreadingHTTPServer(("127.0.0.1", 0), FakeWorkerHandler)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
@@ -257,6 +307,7 @@ class WebGoalFlowTests(unittest.TestCase):
         self.assertEqual(200, status)
         self.assertEqual("pi_agent_frontend_contract.v1", payload["contract"])
         self.assertIn("GET /api/goals?limit={n}", payload["stable_frontend_api_paths"])
+        self.assertIn("GET /api/worker/check", payload["stable_frontend_api_paths"])
         self.assertIn("POST /api/goals", payload["stable_frontend_api_paths"])
         self.assertIn("GET /api/goals/{goal_id}/events?cursor={seq}", payload["stable_frontend_api_paths"])
         self.assertIn("POST /api/goals/{goal_id}/approve-proposal", payload["stable_frontend_api_paths"])
@@ -303,6 +354,104 @@ class WebGoalFlowTests(unittest.TestCase):
         self.assertNotIn("100.64.0.10", serialized)
         self.assertNotIn("worker-token", serialized)
 
+    def test_worker_check_proxies_public_health_without_raw_endpoint(self) -> None:
+        worker, worker_thread, worker_url = self._start_fake_worker()
+        old_worker_url = os.environ.get("PI_WORKER_URL")
+        old_worker_token = os.environ.get("PI_AGENT_WORKER_TOKEN")
+        os.environ["PI_WORKER_URL"] = worker_url
+        os.environ["PI_AGENT_WORKER_TOKEN"] = "worker-token"
+        try:
+            status, payload = self._request("GET", "/api/worker/check")
+
+            self.assertEqual(200, status)
+            self.assertEqual("ok", payload["status"])
+            self.assertTrue(payload["worker"]["reachable"])
+            self.assertEqual("loopback", payload["worker"]["endpoint_kind"])
+            self.assertEqual(12, payload["worker"]["command_count"])
+            self.assertEqual(12, payload["worker"]["expected_command_count"])
+            self.assertEqual("compatible", payload["worker"]["registry_status"])
+            self.assertEqual([], payload["worker"]["missing_commands"])
+            self.assertEqual([], payload["worker"]["extra_commands"])
+            self.assertIn("analyze_subgroup_metrics", payload["worker"]["commands"])
+            self.assertEqual(2, payload["worker"]["registry"]["dataset_manifest_count"])
+            self.assertEqual("configured", payload["worker"]["llm"]["status"])
+            self.assertEqual("configured", payload["worker"]["gpu"]["status"])
+            self.assertNotIn(worker_url, str(payload))
+            self.assertNotIn("worker-token", str(payload))
+        finally:
+            worker.shutdown()
+            worker.server_close()
+            worker_thread.join(timeout=5)
+            if old_worker_url is None:
+                os.environ.pop("PI_WORKER_URL", None)
+            else:
+                os.environ["PI_WORKER_URL"] = old_worker_url
+            if old_worker_token is None:
+                os.environ.pop("PI_AGENT_WORKER_TOKEN", None)
+            else:
+                os.environ["PI_AGENT_WORKER_TOKEN"] = old_worker_token
+
+    def test_worker_check_reports_command_registry_mismatch(self) -> None:
+        FakeWorkerHandler.health_payload = {
+            **json.loads(json.dumps(FakeWorkerHandler.default_health_payload)),
+            "command_count": 11,
+            "commands": [
+                "analyze_data",
+                "check_split_leakage",
+                "analyze_metrics",
+                "analyze_errors",
+                "analyze_class_balance",
+                "draft_model_card",
+                "propose_hypothesis",
+                "review_plan",
+                "evolve_plan",
+                "run_approved_step",
+                "finalize_report",
+            ],
+        }
+        worker, worker_thread, worker_url = self._start_fake_worker()
+        FakeWorkerHandler.health_payload = {
+            **json.loads(json.dumps(FakeWorkerHandler.default_health_payload)),
+            "command_count": 11,
+            "commands": [
+                "analyze_data",
+                "check_split_leakage",
+                "analyze_metrics",
+                "analyze_errors",
+                "analyze_class_balance",
+                "draft_model_card",
+                "propose_hypothesis",
+                "review_plan",
+                "evolve_plan",
+                "run_approved_step",
+                "finalize_report",
+            ],
+        }
+        old_worker_url = os.environ.get("PI_WORKER_URL")
+        old_worker_token = os.environ.get("PI_AGENT_WORKER_TOKEN")
+        os.environ["PI_WORKER_URL"] = worker_url
+        os.environ["PI_AGENT_WORKER_TOKEN"] = "worker-token"
+        try:
+            status, payload = self._request("GET", "/api/worker/check")
+
+            self.assertEqual(200, status)
+            self.assertEqual("mismatch", payload["worker"]["registry_status"])
+            self.assertEqual(12, payload["worker"]["expected_command_count"])
+            self.assertEqual(["analyze_subgroup_metrics"], payload["worker"]["missing_commands"])
+            self.assertEqual([], payload["worker"]["extra_commands"])
+        finally:
+            worker.shutdown()
+            worker.server_close()
+            worker_thread.join(timeout=5)
+            if old_worker_url is None:
+                os.environ.pop("PI_WORKER_URL", None)
+            else:
+                os.environ["PI_WORKER_URL"] = old_worker_url
+            if old_worker_token is None:
+                os.environ.pop("PI_AGENT_WORKER_TOKEN", None)
+            else:
+                os.environ["PI_AGENT_WORKER_TOKEN"] = old_worker_token
+
     def test_non_loopback_web_bind_requires_web_token(self) -> None:
         old_token = os.environ.get("PI_AGENT_WEB_TOKEN")
         os.environ.pop("PI_AGENT_WEB_TOKEN", None)
@@ -344,6 +493,7 @@ class WebGoalFlowTests(unittest.TestCase):
         ui_source = self._frontend_source(
             "frontend/src/App.jsx",
             "frontend/src/components/ApprovalQueue.jsx",
+            "frontend/src/components/ChatConsole.jsx",
             "frontend/src/components/GuidedFlow.jsx",
             "frontend/src/components/ReportPanel.jsx",
             "frontend/src/components/StatusPanels.jsx",
@@ -368,10 +518,18 @@ class WebGoalFlowTests(unittest.TestCase):
         self.assertIn("Run Guided Demo", ui_source)
         self.assertIn("Reset Demo", ui_source)
         self.assertIn("Download Evidence Summary", ui_source)
+        self.assertIn("Run Progress", ui_source)
+        self.assertIn("Check PC2", ui_source)
+        self.assertIn("Print / PDF", ui_source)
+        self.assertIn("Markdown", ui_source)
+        self.assertIn("HTML", ui_source)
         self.assertIn("Public Metric Summary", ui_source)
         self.assertIn("Public report summary", ui_source)
         self.assertIn("reportMetricRows", ui_source)
         self.assertIn("reportOverview", ui_source)
+        self.assertIn("buildReportMarkdown", ui_source)
+        self.assertIn("buildReportHtml", ui_source)
+        self.assertIn("friendlyErrorMessage", ui_source)
         self.assertIn("nextOperatorAction", ui_source)
         self.assertIn("OperatorReadiness", ui_source)
         self.assertIn("approveConsoleStep", app)
@@ -418,6 +576,8 @@ class WebGoalFlowTests(unittest.TestCase):
         self.assertIn('command_args: { metrics_id: "baseline-metrics" }', event_model)
         self.assertIn('command: "analyze_errors"', event_model)
         self.assertIn('command_args: { false_positive_count: 8, false_negative_count: 6 }', event_model)
+        self.assertIn('command: "analyze_subgroup_metrics"', event_model)
+        self.assertIn('command_args: { metrics_id: "baseline-metrics" }', event_model)
         self.assertIn('command: "draft_model_card"', event_model)
         self.assertIn('command_args: { manifest_id: "retinamnist-public", metrics_id: "baseline-metrics" }', event_model)
         self.assertIn('command: "propose_hypothesis"', event_model)

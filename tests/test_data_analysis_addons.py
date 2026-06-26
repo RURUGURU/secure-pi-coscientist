@@ -13,6 +13,7 @@ from pi_agent.addons.metric_analysis import MetricAnalysisAddon
 from pi_agent.addons.model_card_summary import ModelCardSummaryAddon
 from pi_agent.addons.report_finalizer import ReportFinalizerAddon
 from pi_agent.addons.split_leakage import SplitLeakageAddon
+from pi_agent.addons.subgroup_metrics import SubgroupMetricAddon
 from pi_agent.contracts.release import PublicReleaseError
 
 
@@ -202,6 +203,43 @@ class DataAnalysisAddonTests(unittest.TestCase):
             self.assertIn("invalid metric value: sensitivity", public["caveats"])
             self.assertNotIn("not measured", str(public))
             self.assertNotIn("NaN", str(public))
+
+    def test_subgroup_metrics_reports_public_metric_gaps(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            metrics_path = Path(temp_dir) / "metrics.json"
+            metrics_path.write_text(
+                '{"subgroups":[{"group":"camera_a","n":20,"auc":0.74,"accuracy":0.82},'
+                '{"group":"camera_b","n":18,"auc":0.70,"accuracy":0.78}]}',
+                encoding="utf-8",
+            )
+
+            public = SubgroupMetricAddon().run(
+                {"metrics_path": str(metrics_path), "metrics_id": "baseline-metrics"}
+            ).to_public_dict()
+
+            self.assertEqual("ok", public["status"])
+            self.assertEqual("subgroup_metric_analysis", public["analysis_type"])
+            self.assertEqual("metrics:baseline-metrics", public["analysis_scope"])
+            self.assertEqual(0.04, public["metrics"]["auc_max_gap"])
+            self.assertIn({"subgroup": "camera_a", "n": 20, "auc": 0.74, "accuracy": 0.82}, public["tables"][0]["rows"])
+            self.assertNotIn(str(metrics_path), str(public))
+
+    def test_subgroup_metrics_suppresses_small_cells_without_group_names(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            metrics_path = Path(temp_dir) / "metrics.json"
+            metrics_path.write_text(
+                '{"subgroups":[{"group":"camera_a","n":20,"auc":0.74},'
+                '{"group":"rare_bucket","n":3,"auc":0.51}]}',
+                encoding="utf-8",
+            )
+
+            public = SubgroupMetricAddon().run({"metrics_path": str(metrics_path)}).to_public_dict()
+
+            self.assertTrue(public["suppression_applied"])
+            self.assertEqual({}, public["metrics"])
+            self.assertEqual([{"subgroup": "suppressed", "n": "suppressed"}], public["tables"][0]["rows"])
+            self.assertNotIn("rare_bucket", str(public))
+            self.assertNotIn("3", str(public))
 
     def test_error_analysis_suppresses_small_cells_and_prevents_differencing(self) -> None:
         card = ErrorAnalysisAddon().run(

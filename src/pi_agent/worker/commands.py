@@ -61,6 +61,14 @@ _COMMANDS: dict[str, CommandSpec] = {
         public_output_type="DataAnalysisCard",
         description="Summarize aggregate label distribution and imbalance without rows or paths.",
     ),
+    "analyze_subgroup_metrics": CommandSpec(
+        name="analyze_subgroup_metrics",
+        uses_llm=False,
+        reads_private_data=True,
+        requires_approval=False,
+        public_output_type="DataAnalysisCard",
+        description="Summarize aggregate subgroup metric gaps with small-cell suppression.",
+    ),
     "draft_model_card": CommandSpec(
         name="draft_model_card",
         uses_llm=False,

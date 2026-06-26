@@ -29,6 +29,19 @@ python -m pip install -e .
 
 ## 2. env-file 작성
 
+sudo 없이 user systemd 경로를 먼저 준비하려면 아래 명령을 사용할 수 있습니다.
+이 명령은 `.runtime/worker.env`와 `~/.config/systemd/user/pi-agent-worker.service`
+를 만들고, 실제 secret 값은 사용자가 직접 편집하게 둡니다.
+
+```bash
+PYTHONPATH=src python3 scripts/prepare_pc2_runtime.py --repo-dir "$PWD"
+nano .runtime/worker.env
+systemctl --user daemon-reload
+systemctl --user enable --now pi-agent-worker.service
+```
+
+system-wide systemd로 고정하려면 아래 `/etc/secure-pi-coscientist` 경로를 사용합니다.
+
 ```bash
 sudo mkdir -p /etc/secure-pi-coscientist
 sudo cp deploy/pc2/.env.example /etc/secure-pi-coscientist/pc2-worker.env

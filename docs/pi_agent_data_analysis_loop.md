@@ -44,6 +44,7 @@ The returned `DataAnalysisCard` is the evidence boundary for the rest of the loo
 | `analyze_class_balance` | `{"manifest_id": "retinamnist-public"}` | registered local manifest path | `DataAnalysisCard(class_balance)` |
 | `analyze_metrics` | `{"metrics_id": "baseline-metrics"}` | registered local metrics JSON | `DataAnalysisCard(metric_analysis)` |
 | `analyze_errors` | aggregate counts only | none or PC2-owned aggregate payload | `DataAnalysisCard(error_analysis)` |
+| `analyze_subgroup_metrics` | `{"metrics_id": "baseline-metrics"}` | registered local aggregate subgroup metrics JSON | `DataAnalysisCard(subgroup_metric_analysis)` |
 | `draft_model_card` | `{"manifest_id": "retinamnist-public", "metrics_id": "baseline-metrics"}` | registered local manifest and metrics paths | `DataAnalysisCard(model_card_summary)` |
 | `finalize_report` | validated public cards/events | no private data read | `PublicReportCard` |
 
@@ -70,9 +71,10 @@ Recommended minimal sequence:
 2. analyze_class_balance
 3. analyze_metrics
 4. analyze_errors
-5. draft_model_card
-6. propose_hypothesis or review_plan with released evidence refs
-7. finalize_report
+5. analyze_subgroup_metrics
+6. draft_model_card
+7. propose_hypothesis or review_plan with released evidence refs
+8. finalize_report
 ```
 
 Each step is proposed, approved, run, and recorded separately. Do not batch several experiments into one command.

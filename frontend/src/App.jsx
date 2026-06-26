@@ -6,15 +6,14 @@ import {
   FileText,
   LockKeyhole,
   MoreVertical,
-  RefreshCw,
-  Send,
+  Printer,
   Server,
-  ShieldCheck,
   Sparkles,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { AgentEvent } from "./components/AgentEvent.jsx";
 import { ApprovalQueue } from "./components/ApprovalQueue.jsx";
+import { ChatConsole } from "./components/ChatConsole.jsx";
 import { GuidedFlowPanel } from "./components/GuidedFlow.jsx";
 import { NavigationRail, TopConnectionBar } from "./components/OperatorShell.jsx";
 import { IconBadge, StatusPill } from "./components/Primitives.jsx";
@@ -28,11 +27,13 @@ import {
 } from "./components/StatusPanels.jsx";
 import { api, getStoredToken, setStoredToken } from "./api.js";
 import {
-  actorForEvent,
   appendUniqueEvents,
   canFinalizeGuidedReport,
   buildEvidenceSummary,
+  buildReportHtml,
+  buildReportMarkdown,
   cleanOperatorMessage,
+  friendlyErrorMessage,
   formatJson,
   goalTitleFromMessage,
   guidedDemoPrompt,
@@ -44,8 +45,8 @@ import {
   latestUnacknowledgedReview,
   newestReport,
   nextGuidedStep,
+  reportFileBase,
   runtimeAlerts,
-  summarizeEvent,
 } from "./lib/eventModel.js";
 
 const DEMO_AUTO_STEP_LIMIT = guidedSteps.length * 3 + 4;
@@ -61,6 +62,8 @@ export function App() {
   const [message, setMessage] = useState(guidedDemoPrompt);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [workerCheck, setWorkerCheck] = useState(null);
+  const [workerCheckBusy, setWorkerCheckBusy] = useState(false);
 
   const proposal = useMemo(() => latestProposal(events), [events]);
   const report = useMemo(() => newestReport(events), [events]);
@@ -129,7 +132,7 @@ export function App() {
     try {
       await task();
     } catch (err) {
-      setError(err.payload?.error || err.message || `${label} failed`);
+      setError(friendlyErrorMessage(err.payload?.error || err.message || `${label} failed`));
       if (goal?.goal_id) {
         await refreshEvents(goal.goal_id, cursor).catch(() => []);
       }
@@ -274,11 +277,39 @@ export function App() {
 
   function downloadPublicReport() {
     if (!report) return;
-    downloadJson(`${report.report_id || "secure-pi-public-report"}.json`, report);
+    downloadJson(`${reportFileBase(report, goal)}.json`, report);
+  }
+
+  function downloadPublicReportMarkdown() {
+    if (!report) return;
+    downloadText(`${reportFileBase(report, goal)}.md`, buildReportMarkdown(report, goal), "text/markdown");
+  }
+
+  function downloadPublicReportHtml() {
+    if (!report) return;
+    downloadText(`${reportFileBase(report, goal)}.html`, buildReportHtml(report, goal), "text/html");
+  }
+
+  function printPublicReportPdf() {
+    if (!report) return;
+    const printable = window.open("", "_blank", "noopener,noreferrer");
+    if (!printable) {
+      setError("브라우저 popup 차단 때문에 PDF/print 창을 열 수 없습니다.");
+      return;
+    }
+    printable.document.open();
+    printable.document.write(buildReportHtml(report, goal));
+    printable.document.close();
+    printable.focus();
+    printable.print();
   }
 
   function downloadJson(filename, value) {
-    const blob = new Blob([`${formatJson(value)}\n`], { type: "application/json" });
+    downloadText(filename, `${formatJson(value)}\n`, "application/json");
+  }
+
+  function downloadText(filename, text, type) {
+    const blob = new Blob([text], { type });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = url;
@@ -304,6 +335,16 @@ export function App() {
       if (payload.goal) setGoal(payload.goal);
       await refreshEvents(goal.goal_id, cursor);
     });
+  }
+
+  function checkWorkerStatus() {
+    setWorkerCheckBusy(true);
+    setError("");
+    api
+      .checkWorker(token)
+      .then((payload) => setWorkerCheck(payload))
+      .catch((err) => setError(friendlyErrorMessage(err.payload?.error || err.message || "worker_check_failed")))
+      .finally(() => setWorkerCheckBusy(false));
   }
 
   function continueGuidedFlow() {
@@ -436,6 +477,7 @@ export function App() {
             setToken={setToken}
             goal={goal}
             events={events}
+            workerCheck={workerCheck}
           />
         </header>
 
@@ -449,83 +491,21 @@ export function App() {
         <RuntimeAlerts alerts={alerts} />
 
         <section className="operator-grid">
-          <section className="panel chat-panel">
-            <div className="panel-title-row">
-              <div>
-                <h2>PI Chat Console</h2>
-                <p>연구 질문을 보내면 PI가 다음 실행 step을 제안하고 승인 대기 상태로 둡니다.</p>
-              </div>
-              <StatusPill tone={goal?.status === "completed" ? "success" : goal?.status === "blocked" ? "danger" : "neutral"}>
-                {goal?.phase || "no goal"}
-              </StatusPill>
-            </div>
-
-            <div className="chat-log">
-              <div className="system-note">
-                <ShieldCheck size={17} />
-                <span>PC1은 질문/승인/report만 다루고, private data 접근은 PC2 secure worker에서 처리합니다.</span>
-              </div>
-              <div className="chat-message user">
-                <strong>Researcher</strong>
-                <p>{message}</p>
-              </div>
-              {events.slice(-5).map((event) => (
-                <div className="chat-message assistant" key={`chat-${event.event_id}`}>
-                  <strong>{actorForEvent(event)}</strong>
-                  <p>{summarizeEvent(event)}</p>
-                </div>
-              ))}
-            </div>
-
-            <div className="composer">
-              <div className="demo-mode-panel">
-                <div>
-                  <strong>Demo Mode</strong>
-                  <span>{report ? "report ready" : goal?.goal_id ? "session active" : "ready"}</span>
-                </div>
-                <button type="button" onClick={startNewDemoSession} disabled={busy}>
-                  <Sparkles size={16} />
-                  New Demo Session
-                </button>
-                <button type="button" className="primary" onClick={runGuidedDemo} disabled={busy}>
-                  <RefreshCw size={16} />
-                  Run Guided Demo
-                </button>
-                <button type="button" onClick={resetDemoSession} disabled={busy}>
-                  <RefreshCw size={16} />
-                  Reset Demo
-                </button>
-                <button type="button" onClick={downloadEvidenceSummary} disabled={!events.length}>
-                  <Download size={16} />
-                  Download Evidence Summary
-                </button>
-              </div>
-              <label>
-                <span>연구 질문</span>
-                <textarea value={message} onChange={(event) => setMessage(event.target.value)} rows={4} />
-              </label>
-              <div className="composer-actions">
-                <button type="button" className="primary" onClick={startSyntheticDemo} disabled={busy}>
-                  <Sparkles size={17} />
-                  Start Goal Session
-                </button>
-                <button type="button" onClick={sendConsoleMessage} disabled={busy}>
-                  <Send size={17} />
-                  Send to PI
-                </button>
-                <button type="button" onClick={continueGuidedFlow} disabled={busy}>
-                  <RefreshCw size={17} />
-                  Auto Continue
-                </button>
-              </div>
-              <div className="operator-action-guide">
-                <span>1. 질문을 goal로 시작</span>
-                <span>2. Approval Queue에서 승인</span>
-                <span>3. Run approved step 실행</span>
-                <span>4. Final Report 확인</span>
-              </div>
-            </div>
-          </section>
+          <ChatConsole
+            goal={goal}
+            events={events}
+            message={message}
+            setMessage={setMessage}
+            busy={busy}
+            report={report}
+            onStartNewDemoSession={startNewDemoSession}
+            onRunGuidedDemo={runGuidedDemo}
+            onResetDemoSession={resetDemoSession}
+            onDownloadEvidenceSummary={downloadEvidenceSummary}
+            onStartGoalSession={startSyntheticDemo}
+            onSendToPi={sendConsoleMessage}
+            onAutoContinue={continueGuidedFlow}
+          />
 
           <section className="panel stream-panel">
             <div className="panel-title-row">
@@ -585,12 +565,20 @@ export function App() {
                 </div>
                 <div className="report-actions">
                   <IconBadge icon={FileText} tone={report ? "success" : "neutral"} />
-                  <button type="button" className="icon-button" aria-label="download report" onClick={downloadPublicReport} disabled={!report}>
+                  <button type="button" className="icon-button" aria-label="download report json" onClick={downloadPublicReport} disabled={!report}>
                     <Download size={16} />
+                  </button>
+                  <button type="button" className="icon-button" aria-label="print report pdf" onClick={printPublicReportPdf} disabled={!report}>
+                    <Printer size={16} />
                   </button>
                 </div>
               </div>
-              <ReportPanel events={events} />
+              <ReportPanel
+                events={events}
+                onDownloadMarkdown={downloadPublicReportMarkdown}
+                onDownloadHtml={downloadPublicReportHtml}
+                onPrintPdf={printPublicReportPdf}
+              />
             </section>
 
             <section className="panel compact-panel">
@@ -618,6 +606,9 @@ export function App() {
                 events={events}
                 proposal={proposal}
                 canFinalizeReport={canFinalizeGuidedReport(events)}
+                workerCheck={workerCheck}
+                workerCheckBusy={workerCheckBusy}
+                onCheckWorker={checkWorkerStatus}
               />
             </section>
 
@@ -645,7 +636,7 @@ export function App() {
                 </div>
                 <IconBadge icon={Activity} tone="neutral" />
               </div>
-              <CapabilityStatus health={health} events={events} />
+              <CapabilityStatus health={health} events={events} workerCheck={workerCheck} />
             </section>
           </aside>
         </section>

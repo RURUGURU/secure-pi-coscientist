@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import ipaddress
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -15,6 +16,7 @@ from pi_agent.addons.metric_analysis import MetricAnalysisAddon
 from pi_agent.addons.model_card_summary import ModelCardSummaryAddon
 from pi_agent.addons.report_finalizer import ReportFinalizerAddon, ReportFinalizerError
 from pi_agent.addons.split_leakage import SplitLeakageAddon
+from pi_agent.addons.subgroup_metrics import SubgroupMetricAddon
 from pi_agent.contracts.release import PublicReleaseError, is_public_artifact_id, validate_public_payload
 from pi_agent.llm.base import LLMBackendError, LLMRequest
 from pi_agent.llm.factory import resolve_backend
@@ -54,6 +56,47 @@ def _load_public_artifact(artifact_id: str, public_artifacts: dict[str, Path]) -
     return HTTPStatus.OK, {"status": "ok", "artifact_id": artifact_id, "artifact": payload}
 
 
+def _endpoint_kind(url: str) -> str:
+    parsed = urlparse(url.strip())
+    host = parsed.hostname or ""
+    if not host:
+        return "not_configured"
+    if host == "localhost":
+        return "loopback"
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return "hostname"
+    if address.is_loopback:
+        return "loopback"
+    if address.is_private:
+        return "private"
+    if address.is_global:
+        return "public"
+    return "non_global"
+
+
+def _public_llm_status() -> dict[str, Any]:
+    base_url = os.environ.get("LLAMA_CPP_BASE_URL", "").strip()
+    return {
+        "backend": "llama_cpp",
+        "status": "configured" if base_url else "not_configured",
+        "base_url_kind": _endpoint_kind(base_url) if base_url else "not_configured",
+        "model_configured": bool(os.environ.get("LLAMA_CPP_MODEL", "").strip()),
+    }
+
+
+def _public_gpu_status() -> dict[str, str]:
+    # [SECURITY][Risk:Minor][Scope:worker_health]
+    # Health output gives an operator-level GPU hint without exposing device IDs,
+    # hostnames, driver details, or command-line process metadata.
+    if os.environ.get("NVIDIA_VISIBLE_DEVICES") or os.environ.get("CUDA_VISIBLE_DEVICES"):
+        return {"status": "configured", "summary": "GPU runtime environment variables are present"}
+    if os.environ.get("PI_AGENT_GPU_HINT"):
+        return {"status": "configured", "summary": "PC2 operator reported GPU mode"}
+    return {"status": "not_reported", "summary": "GPU status is not reported by the worker process"}
+
+
 def _resolve_private_payload(
     command: str,
     payload: dict[str, Any],
@@ -77,7 +120,7 @@ def _resolve_private_payload(
             private_payload["metrics_path"] = str(metrics_files[metrics_id])
         return private_payload
 
-    if command == "analyze_metrics":
+    if command in {"analyze_metrics", "analyze_subgroup_metrics"}:
         metrics_id = str(payload.get("metrics_id", ""))
         if not metrics_id or metrics_id not in metrics_files:
             raise WorkerInputError("metrics_not_found")
@@ -107,6 +150,8 @@ def _run_data_command(
         card = SplitLeakageAddon().run(private_payload)
     elif command == "analyze_metrics":
         card = MetricAnalysisAddon().run(private_payload)
+    elif command == "analyze_subgroup_metrics":
+        card = SubgroupMetricAddon().run(private_payload)
     elif command == "analyze_errors":
         card = ErrorAnalysisAddon().run(private_payload)
     elif command == "analyze_class_balance":
@@ -234,12 +279,22 @@ def make_worker_handler(
         def do_GET(self) -> None:
             parsed = urlparse(self.path)
             if parsed.path == "/api/health":
+                specs = list_command_specs()
                 self._send_json(
                     {
                         "status": "ok",
+                        "worker_version": self.server_version,
                         "auth_required": True,
                         "allowed_clients_configured": bool(client_allowlist),
-                        "commands": [spec.name for spec in list_command_specs()],
+                        "command_count": len(specs),
+                        "commands": [spec.name for spec in specs],
+                        "registry": {
+                            "dataset_manifest_count": len(dataset_registry),
+                            "metrics_file_count": len(metrics_registry),
+                            "public_artifact_count": len(public_artifact_registry),
+                        },
+                        "llm": _public_llm_status(),
+                        "gpu": _public_gpu_status(),
                     }
                 )
                 return

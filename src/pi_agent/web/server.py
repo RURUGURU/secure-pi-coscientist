@@ -19,7 +19,7 @@ from pi_agent.goals.store import GOAL_ID_RE, GoalStore
 from pi_agent.harness.coscientist import run_coscientist_demo
 from pi_agent.harness.trace import read_trace
 from pi_agent.remote.client import RemoteWorkerClient, RemoteWorkerError
-from pi_agent.worker.commands import get_command_spec
+from pi_agent.worker.commands import get_command_spec, list_command_specs
 
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -148,6 +148,61 @@ def _runtime_health() -> dict[str, Any]:
         "worker_auth_configured": worker_auth_configured,
         "worker_endpoint_kind": _worker_endpoint_kind(worker_url),
         "run_mode": "remote_worker" if worker_configured else "local_api_only",
+    }
+
+
+def _public_worker_check_payload(status: str, *, worker_health: dict[str, Any] | None = None, error: str = "") -> dict[str, Any]:
+    runtime = _runtime_health()
+    worker_health = worker_health or {}
+    registry = worker_health.get("registry") if isinstance(worker_health.get("registry"), dict) else {}
+    llm = worker_health.get("llm") if isinstance(worker_health.get("llm"), dict) else {}
+    gpu = worker_health.get("gpu") if isinstance(worker_health.get("gpu"), dict) else {}
+    commands = worker_health.get("commands", [])
+    safe_commands = [str(command) for command in commands] if isinstance(commands, list) else []
+    expected_commands = [spec.name for spec in list_command_specs()]
+    safe_command_set = set(safe_commands)
+    expected_command_set = set(expected_commands)
+    missing_commands = [command for command in expected_commands if command not in safe_command_set] if worker_health else []
+    extra_commands = [command for command in safe_commands if command not in expected_command_set] if worker_health else []
+    registry_status = "unknown"
+    if worker_health:
+        registry_status = "compatible" if not missing_commands else "mismatch"
+    return {
+        "status": status,
+        "error": error,
+        "worker": {
+            "reachable": status == "ok",
+            "endpoint_kind": runtime["worker_endpoint_kind"],
+            "auth_configured": runtime["worker_auth_configured"],
+            "health_status": str(worker_health.get("status", "")) if worker_health else "",
+            "worker_version": str(worker_health.get("worker_version", "")) if worker_health else "",
+            "allowed_clients_configured": bool(worker_health.get("allowed_clients_configured", False)) if worker_health else False,
+            "command_count": int(worker_health.get("command_count", len(safe_commands))) if worker_health else 0,
+            "commands": safe_commands,
+            # [QA][Compatibility]
+            # The PC1 UI drives a fixed guided flow. If PC2 is running an older
+            # worker registry, surface the exact public command mismatch here
+            # instead of letting the operator discover it halfway through a run.
+            "expected_command_count": len(expected_commands),
+            "registry_status": registry_status,
+            "missing_commands": missing_commands,
+            "extra_commands": extra_commands,
+            "registry": {
+                "dataset_manifest_count": int(registry.get("dataset_manifest_count", 0)),
+                "metrics_file_count": int(registry.get("metrics_file_count", 0)),
+                "public_artifact_count": int(registry.get("public_artifact_count", 0)),
+            },
+            "llm": {
+                "backend": str(llm.get("backend", "llama_cpp")),
+                "status": str(llm.get("status", "unknown")),
+                "base_url_kind": str(llm.get("base_url_kind", "unknown")),
+                "model_configured": bool(llm.get("model_configured", False)),
+            },
+            "gpu": {
+                "status": str(gpu.get("status", "unknown")),
+                "summary": str(gpu.get("summary", "")),
+            },
+        },
     }
 
 
@@ -408,6 +463,9 @@ def make_handler(output_root: str | Path):
                     }
                 )
                 return
+            if parsed.path == "/api/worker/check":
+                self._handle_worker_check()
+                return
             if parsed.path == "/api/frontend-contract":
                 self._send_json(frontend_contract())
                 return
@@ -458,6 +516,26 @@ def make_handler(output_root: str | Path):
                 self._send_json({"trace_id": trace_id, "events": _public_events(read_trace(trace_path), root, trace_id)})
                 return
             self._send_json({"error": "not_found"}, HTTPStatus.NOT_FOUND)
+
+        def _handle_worker_check(self) -> None:
+            if not self._is_authorized():
+                self._send_json({"error": "unauthorized"}, HTTPStatus.UNAUTHORIZED)
+                return
+            worker_url = os.environ.get("PI_WORKER_URL", "").strip()
+            worker_token = os.environ.get("PI_AGENT_WORKER_TOKEN", "").strip()
+            if not worker_url or not worker_token:
+                self._send_json(_public_worker_check_payload("not_configured"))
+                return
+            try:
+                worker = RemoteWorkerClient(worker_url, token=worker_token)
+                worker_health = worker.health()
+            except RemoteWorkerError as exc:
+                self._send_json(_public_worker_check_payload(exc.code, error=exc.code))
+                return
+            except ValueError:
+                self._send_json(_public_worker_check_payload("worker_config_invalid", error="worker_config_invalid"))
+                return
+            self._send_json(_public_worker_check_payload("ok", worker_health=worker_health))
 
         def do_POST(self) -> None:
             parsed = urlparse(self.path)

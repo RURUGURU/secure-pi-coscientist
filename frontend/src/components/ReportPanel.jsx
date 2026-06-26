@@ -14,7 +14,7 @@ function ReportStat({ icon, label, value }) {
   );
 }
 
-export function ReportPanel({ events }) {
+export function ReportPanel({ events, onDownloadMarkdown, onDownloadHtml, onPrintPdf }) {
   const report = newestReport(events);
   const overview = reportOverview(events);
   const metricRows = reportMetricRows(events);
@@ -79,6 +79,17 @@ export function ReportPanel({ events }) {
             <span>{section.summary}</span>
           </div>
         ))}
+      </div>
+      <div className="report-export-grid">
+        <button type="button" onClick={onDownloadMarkdown}>
+          Markdown
+        </button>
+        <button type="button" onClick={onDownloadHtml}>
+          HTML
+        </button>
+        <button type="button" onClick={onPrintPdf}>
+          Print / PDF
+        </button>
       </div>
     </div>
   );

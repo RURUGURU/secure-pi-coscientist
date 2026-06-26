@@ -62,6 +62,12 @@ class SecureWorkerTests(unittest.TestCase):
         self.assertEqual(200, status)
         self.assertEqual("ok", payload["status"])
         self.assertIn("analyze_data", payload["commands"])
+        self.assertIn("analyze_subgroup_metrics", payload["commands"])
+        self.assertEqual(len(payload["commands"]), payload["command_count"])
+        self.assertIn("worker_version", payload)
+        self.assertEqual(0, payload["registry"]["dataset_manifest_count"])
+        self.assertIn("llm", payload)
+        self.assertIn("gpu", payload)
         self.assertNotIn(self.token, str(payload))
         self.assertNotIn("manifest_path", str(payload))
 
@@ -389,6 +395,30 @@ class SecureWorkerTests(unittest.TestCase):
             self.assertNotIn("NaN", str(payload))
             self.assertNotIn(temp_dir, str(payload))
 
+    def test_analyze_subgroup_metrics_runs_through_worker_with_metrics_id_only(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            metrics_path = Path(temp_dir) / "metrics.json"
+            metrics_path.write_text(
+                '{"subgroups":[{"group":"camera_a","n":20,"auc":0.74},'
+                '{"group":"camera_b","n":18,"auc":0.70}]}',
+                encoding="utf-8",
+            )
+            self.metrics_files["baseline-metrics"] = metrics_path
+
+            status, payload = self._request(
+                "POST",
+                "/api/worker/step",
+                {"command": "analyze_subgroup_metrics", "payload": {"metrics_id": "baseline-metrics"}},
+                token=self.token,
+            )
+
+            self.assertEqual(200, status)
+            self.assertEqual("ok", payload["status"])
+            self.assertEqual("subgroup_metric_analysis", payload["public_card"]["analysis_type"])
+            self.assertEqual(0.04, payload["public_card"]["metrics"]["auc_max_gap"])
+            self.assertNotIn("metrics_path", str(payload))
+            self.assertNotIn(temp_dir, str(payload))
+
     def test_analyze_class_balance_runs_through_worker_with_manifest_id_only(self) -> None:
         manifest = Path(__file__).resolve().parents[1] / "examples" / "public_retinamnist_manifest.csv"
         self.dataset_manifests["retinamnist-public"] = manifest
@@ -462,6 +492,7 @@ class SecureWorkerTests(unittest.TestCase):
                     ("analyze_data", {"manifest_id": "deterministic-demo"}),
                     ("check_split_leakage", {"manifest_id": "deterministic-demo"}),
                     ("analyze_metrics", {"metrics_id": "deterministic-metrics"}),
+                    ("analyze_subgroup_metrics", {"metrics_id": "deterministic-metrics"}),
                     ("analyze_errors", {"false_positive_count": 8, "false_negative_count": 6}),
                     ("analyze_class_balance", {"manifest_id": "deterministic-demo"}),
                     (

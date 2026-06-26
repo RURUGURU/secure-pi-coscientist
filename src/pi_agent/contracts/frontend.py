@@ -7,6 +7,7 @@ from pi_agent.contracts.events import FRONTEND_EVENT_TYPES, event_contract_schem
 
 STABLE_FRONTEND_API_PATHS = (
     "GET /api/health",
+    "GET /api/worker/check",
     "GET /api/frontend-contract",
     "GET /api/goals?limit={n}",
     "POST /api/goals",

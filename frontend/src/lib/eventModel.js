@@ -34,12 +34,20 @@ export const guidedSteps = [
     evidence_refs: ["metric-analysis"],
   },
   {
+    command: "analyze_subgroup_metrics",
+    label: "Subgroup metrics",
+    summary: "aggregate subgroup metric gap 요약",
+    message: "Summarize released aggregate subgroup metric gaps.",
+    command_args: { metrics_id: "baseline-metrics" },
+    evidence_refs: ["metric-analysis"],
+  },
+  {
     command: "draft_model_card",
     label: "Model-card summary",
     summary: "public model-card style 요약",
     message: "Draft a public model-card summary from released aggregate dataset and metrics.",
     command_args: { manifest_id: "retinamnist-public", metrics_id: "baseline-metrics" },
-    evidence_refs: ["dataset-preflight", "class-balance", "metric-analysis", "error-analysis"],
+    evidence_refs: ["dataset-preflight", "class-balance", "metric-analysis", "error-analysis", "subgroup-metrics"],
   },
   {
     command: "propose_hypothesis",
@@ -58,7 +66,7 @@ export const guidedSteps = [
         ],
       },
     },
-    evidence_refs: ["dataset-preflight", "class-balance", "metric-analysis", "error-analysis", "model-card-summary"],
+    evidence_refs: ["dataset-preflight", "class-balance", "metric-analysis", "error-analysis", "subgroup-metrics", "model-card-summary"],
   },
 ];
 
@@ -210,6 +218,41 @@ export function reportMetricRows(events, limit = 8) {
   return rows;
 }
 
+export function workflowProgress(events, goal, busy = false) {
+  const completed = completedCommandSet(events);
+  const reportReady = hasFinalReport(events);
+  const completedSteps = guidedSteps.filter((step) => completed.has(step.command)).length + (reportReady ? 1 : 0);
+  const totalSteps = guidedSteps.length + 1;
+  let label = "Goal을 만들고 첫 data preflight를 제안합니다.";
+  let tone = "neutral";
+  if (busy) {
+    label = "PI/worker가 현재 step을 처리하는 중입니다.";
+    tone = "warning";
+  } else if (goal?.phase === "waiting_approval") {
+    label = "Human approval을 기다리고 있습니다.";
+    tone = "warning";
+  } else if (goal?.phase === "waiting_for_llm") {
+    label = "PC2 local llama.cpp 준비를 기다리고 있습니다.";
+    tone = "warning";
+  } else if (goal?.phase === "blocked" || goal?.status === "blocked") {
+    label = friendlyErrorMessage(goal.blocked_reason || "goal_blocked");
+    tone = "danger";
+  } else if (reportReady) {
+    label = "Public report가 준비되었습니다.";
+    tone = "success";
+  } else {
+    const nextStep = nextGuidedStep(events);
+    if (nextStep) label = `${nextStep.label} 단계가 다음 실행 대상입니다.`;
+  }
+  return {
+    completedSteps,
+    totalSteps,
+    percent: Math.round((completedSteps / totalSteps) * 100),
+    label,
+    tone,
+  };
+}
+
 export function formatMetricValue(value) {
   if (typeof value === "number") {
     return new Intl.NumberFormat("en-US", { maximumFractionDigits: 4 }).format(value);
@@ -217,6 +260,148 @@ export function formatMetricValue(value) {
   if (typeof value === "boolean") return value ? "true" : "false";
   if (value === null || value === undefined || value === "") return "-";
   return String(value);
+}
+
+function escapeMarkdown(value) {
+  return String(value ?? "").replace(/[\\`*_{}[\]()#+\-.!|]/g, "\\$&");
+}
+
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#039;");
+}
+
+export function reportFileBase(report, goal) {
+  const raw = report?.report_id || goal?.goal_id || "secure-pi-public-report";
+  return String(raw).replace(/[^A-Za-z0-9_.-]+/g, "-").replace(/^-+|-+$/g, "") || "secure-pi-public-report";
+}
+
+export function buildReportMarkdown(report, goal) {
+  if (!report) return "";
+  const lines = [
+    `# ${escapeMarkdown(report.title || "Secure PI Co-Scientist Public Report")}`,
+    "",
+    `- Status: ${escapeMarkdown(report.status || "ready")}`,
+    goal?.goal_id ? `- Goal: ${escapeMarkdown(goal.title || goal.goal_id)}` : "",
+    "",
+    escapeMarkdown(report.summary || ""),
+    "",
+  ].filter((line) => line !== "");
+
+  const sections = Array.isArray(report.sections) ? report.sections : [];
+  if (sections.length) {
+    lines.push("## Public Evidence Sections", "");
+    for (const section of sections) {
+      lines.push(`### ${escapeMarkdown(section.title || section.card_id || "Public section")}`);
+      lines.push("");
+      lines.push(escapeMarkdown(section.summary || ""));
+      const metrics = section.metrics || {};
+      const metricEntries = Object.entries(metrics).filter(([key, value]) => key && value !== undefined);
+      if (metricEntries.length) {
+        lines.push("");
+        lines.push("| Metric | Value |");
+        lines.push("| --- | --- |");
+        for (const [key, value] of metricEntries) {
+          lines.push(`| ${escapeMarkdown(key)} | ${escapeMarkdown(formatMetricValue(value))} |`);
+        }
+      }
+      lines.push("");
+    }
+  }
+
+  const caveats = Array.isArray(report.caveats) ? report.caveats : [];
+  if (caveats.length) {
+    lines.push("## Caveats", "");
+    caveats.forEach((item) => lines.push(`- ${escapeMarkdown(item)}`));
+    lines.push("");
+  }
+
+  lines.push("_Generated from public-safe report fields only._", "");
+  return lines.join("\n");
+}
+
+export function buildReportHtml(report, goal) {
+  if (!report) return "";
+  const sections = Array.isArray(report.sections) ? report.sections : [];
+  const caveats = Array.isArray(report.caveats) ? report.caveats : [];
+  const sectionHtml = sections
+    .map((section) => {
+      const metrics = section.metrics || {};
+      const rows = Object.entries(metrics)
+        .map(
+          ([key, value]) =>
+            `<tr><td>${escapeHtml(key)}</td><td>${escapeHtml(formatMetricValue(value))}</td></tr>`,
+        )
+        .join("");
+      return `
+        <section>
+          <h2>${escapeHtml(section.title || section.card_id || "Public section")}</h2>
+          <p>${escapeHtml(section.summary || "")}</p>
+          ${rows ? `<table><thead><tr><th>Metric</th><th>Value</th></tr></thead><tbody>${rows}</tbody></table>` : ""}
+        </section>`;
+    })
+    .join("");
+  const caveatHtml = caveats.length
+    ? `<section><h2>Caveats</h2><ul>${caveats.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul></section>`
+    : "";
+  return `<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <title>${escapeHtml(report.title || "Secure PI Co-Scientist Public Report")}</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #15202e; margin: 32px; line-height: 1.5; }
+    h1 { font-size: 26px; margin-bottom: 8px; }
+    h2 { font-size: 18px; margin-top: 28px; }
+    .meta { color: #667588; font-size: 13px; margin-bottom: 22px; }
+    section { border-top: 1px solid #d9e2ea; padding-top: 14px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; table-layout: fixed; }
+    th, td { border: 1px solid #d9e2ea; padding: 8px; text-align: left; overflow-wrap: anywhere; }
+    th { background: #f3f6f9; }
+    footer { margin-top: 28px; color: #667588; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <h1>${escapeHtml(report.title || "Secure PI Co-Scientist Public Report")}</h1>
+  <div class="meta">Status: ${escapeHtml(report.status || "ready")}${goal?.goal_id ? ` · Goal: ${escapeHtml(goal.title || goal.goal_id)}` : ""}</div>
+  <p>${escapeHtml(report.summary || "")}</p>
+  ${sectionHtml}
+  ${caveatHtml}
+  <footer>Generated from public-safe report fields only.</footer>
+</body>
+</html>`;
+}
+
+const FRIENDLY_ERROR_MESSAGES = {
+  worker_unavailable: "PC2 worker에 연결할 수 없습니다. PC2 worker 실행 상태와 PC1의 worker URL/token 설정을 확인하세요.",
+  worker_unauthorized: "PC2 worker token이 맞지 않습니다. PI_AGENT_WORKER_TOKEN을 새 값으로 맞춘 뒤 Web UI를 다시 시작하세요.",
+  client_not_allowed: "PC2 allowlist가 현재 PC1 IP를 허용하지 않습니다. PI_ALLOWED_CLIENTS를 확인하세요.",
+  approval_required: "먼저 Approval Queue에서 제안된 step을 승인해야 합니다.",
+  proposal_hash_mismatch: "승인하려는 proposal hash가 현재 proposal과 다릅니다. 최신 proposal을 다시 확인하세요.",
+  proposal_already_consumed: "이미 실행된 proposal입니다. 다음 step을 새로 제안받으세요.",
+  llm_unavailable: "PC2 local llama.cpp가 아직 준비되지 않았습니다. PC2에서 llama.cpp health를 확인하세요.",
+  waiting_for_llm: "PC2 local llama.cpp 준비를 기다리고 있습니다. 준비 후 같은 approved step을 재시도하세요.",
+  data_preflight_required: "LLM/experiment step 전에 data preflight public card가 먼저 필요합니다.",
+  data_preflight_review_required: "Data preflight가 review 필요 상태입니다. 공개 caveat를 확인하고 Acknowledge Review를 누르세요.",
+  report_evidence_not_ready: "Final report를 만들기 전에 모든 public evidence가 ok이거나 review 승인되어야 합니다.",
+  no_public_cards: "아직 report에 넣을 public DataAnalysisCard가 없습니다. data-analysis step을 먼저 실행하세요.",
+  public_payload_rejected: "Sentinel/public release validator가 공개 payload를 차단했습니다.",
+  worker_step_blocked: "PC2 worker가 공개 안전성 또는 데이터 검증 문제로 step을 차단했습니다.",
+  worker_step_failed: "PC2 worker step이 실패했습니다. PC2 private log를 확인한 뒤 goal을 resume하세요.",
+  final_report_failed: "Final report 생성이 실패했습니다. public evidence 상태를 확인하세요.",
+  worker_protocol_error: "PC1/PC2 public contract가 맞지 않습니다. worker 버전과 command registry를 확인하세요.",
+  goal_blocked: "Goal이 blocked 상태입니다. 원인을 확인한 뒤 Resume을 누르세요.",
+  goal_completed: "이미 완료된 goal입니다. 새 session을 시작하세요.",
+};
+
+export function friendlyErrorMessage(codeOrMessage) {
+  const clean = String(codeOrMessage || "").trim();
+  if (!clean) return "";
+  return FRIENDLY_ERROR_MESSAGES[clean] || clean;
 }
 
 export function hasFinalReport(events) {

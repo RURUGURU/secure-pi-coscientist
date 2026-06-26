@@ -2,5 +2,25 @@
   "auc": 0.731,
   "accuracy": 0.81,
   "sensitivity": 0.76,
-  "specificity": 0.84
+  "specificity": 0.84,
+  "subgroups": [
+    {
+      "group": "camera_a",
+      "n": 32,
+      "auc": 0.742,
+      "accuracy": 0.82
+    },
+    {
+      "group": "camera_b",
+      "n": 28,
+      "auc": 0.701,
+      "accuracy": 0.78
+    },
+    {
+      "group": "rare_bucket",
+      "n": 12,
+      "auc": 0.69,
+      "accuracy": 0.72
+    }
+  ]
 }

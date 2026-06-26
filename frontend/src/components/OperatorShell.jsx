@@ -56,18 +56,28 @@ export function NavigationRail({ health, goal, report }) {
   );
 }
 
-export function TopConnectionBar({ health, contractVersion, token, setToken, goal, events }) {
+export function TopConnectionBar({ health, contractVersion, token, setToken, goal, events, workerCheck }) {
   const workerReady = Boolean(health?.worker_configured);
   const apiReady = health?.status === "ok";
+  const checkedWorker = workerCheck?.worker || {};
+  const workerCompatible = checkedWorker.registry_status === "compatible";
+  const workerMismatch = checkedWorker.registry_status === "mismatch";
   const llmEvent = latestEvent(events, "llm_public_event") || latestEvent(events, "llm_unavailable");
   const llmReady = llmEvent?.event_type === "llm_public_event";
   const llmWaiting = llmEvent?.event_type === "llm_unavailable";
-  const workerValue =
-    workerReady && health?.worker_endpoint_kind === "private_overlay_ipv4"
-      ? "GPU worker connected"
+  const workerValue = workerMismatch
+    ? "worker version mismatch"
+    : workerCompatible
+      ? "worker compatible"
       : workerReady
-        ? "Worker connected"
+        ? "worker configured"
         : "not configured";
+  const workerMeta = workerMismatch
+    ? `missing: ${(checkedWorker.missing_commands || []).join(", ")}`
+    : workerCompatible
+      ? `${checkedWorker.command_count || "?"}/${checkedWorker.expected_command_count || "?"} commands`
+      : health?.worker_endpoint_kind || "endpoint hidden";
+  const workerTone = workerMismatch ? "warning" : workerCompatible || workerReady ? "success" : "warning";
   const llmValue = llmReady ? "Local LLM ready" : llmWaiting ? "LLM waiting" : workerReady ? "LLM via worker" : "waiting";
   return (
     <div className="connection-bar">
@@ -83,8 +93,8 @@ export function TopConnectionBar({ health, contractVersion, token, setToken, goa
           icon={Server}
           label="PC2 Worker"
           value={workerValue}
-          meta={health?.worker_endpoint_kind || "endpoint hidden"}
-          tone={workerReady ? "success" : "warning"}
+          meta={workerMeta}
+          tone={workerTone}
         />
         <HeaderStatusCard
           icon={Sparkles}

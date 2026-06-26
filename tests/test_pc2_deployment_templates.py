@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
 import unittest
 
 
@@ -101,6 +103,38 @@ class PC2DeploymentTemplateTests(unittest.TestCase):
         self.assertIn("deploy/pc2/README.ko.md", readme)
         self.assertIn("../deploy/pc2/README.ko.md", korean_hub)
         self.assertIn("../deploy/pc2/README.ko.md", two_machine)
+
+    def test_prepare_pc2_runtime_creates_env_and_user_service_without_secrets(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            runtime_dir = Path(temp_dir) / "runtime"
+            systemd_dir = Path(temp_dir) / "systemd"
+
+            result = subprocess.run(
+                [
+                    "python3",
+                    str(self.root / "scripts" / "prepare_pc2_runtime.py"),
+                    "--repo-dir",
+                    str(self.root),
+                    "--runtime-dir",
+                    str(runtime_dir),
+                    "--user-systemd-dir",
+                    str(systemd_dir),
+                ],
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+
+            self.assertEqual(0, result.returncode, result.stderr)
+            self.assertIn("pc2_runtime_prepare=ok", result.stdout)
+            env_file = runtime_dir / "worker.env"
+            service_file = systemd_dir / "pi-agent-worker.service"
+            self.assertTrue(env_file.exists())
+            self.assertTrue(service_file.exists())
+            self.assertIn("PI_AGENT_WORKER_TOKEN=<replace-with-random-session-token>", env_file.read_text())
+            self.assertIn("run-worker-from-env.sh", service_file.read_text())
+            self.assertNotIn("100.90.151.127", result.stdout)
+            self.assertNotIn("leejg124", result.stdout)
 
 
 if __name__ == "__main__":

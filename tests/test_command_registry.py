@@ -20,6 +20,7 @@ class CommandRegistryTests(unittest.TestCase):
             "analyze_metrics",
             "analyze_errors",
             "analyze_class_balance",
+            "analyze_subgroup_metrics",
             "draft_model_card",
         ):
             with self.subTest(command_name=command_name):
@@ -68,6 +69,7 @@ class CommandRegistryTests(unittest.TestCase):
                 "analyze_metrics",
                 "analyze_errors",
                 "analyze_class_balance",
+                "analyze_subgroup_metrics",
                 "draft_model_card",
                 "propose_hypothesis",
                 "review_plan",

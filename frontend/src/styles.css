@@ -496,6 +496,21 @@ p {
   background: #fff;
 }
 
+.chat-message.working {
+  border-color: #ecd7ad;
+  background: var(--amber-soft);
+}
+
+.chat-message.working p {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.chat-message.working svg {
+  animation: spin 900ms linear infinite;
+}
+
 .chat-message strong,
 .agent-event strong,
 .approval-card strong,
@@ -512,6 +527,67 @@ p {
   margin-top: 12px;
   display: grid;
   gap: 10px;
+}
+
+.workflow-progress {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  padding: 11px 12px;
+}
+
+.workflow-progress.warning {
+  border-color: #ecd7ad;
+  background: var(--amber-soft);
+}
+
+.workflow-progress.success {
+  border-color: #c5e4d2;
+  background: var(--green-soft);
+}
+
+.workflow-progress.danger {
+  border-color: #efc6cb;
+  background: var(--red-soft);
+}
+
+.progress-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.progress-title-row strong,
+.progress-title-row span {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 900;
+  overflow-wrap: anywhere;
+}
+
+.progress-track {
+  overflow: hidden;
+  height: 8px;
+  border-radius: 999px;
+  background: #e2eaf1;
+}
+
+.progress-track div {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--blue), var(--cyan));
+  transition: width 180ms ease;
+}
+
+.workflow-progress p {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 750;
+  line-height: 1.35;
 }
 
 .demo-mode-panel {
@@ -1010,6 +1086,17 @@ pre {
   text-align: right;
 }
 
+.report-export-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.report-export-grid button {
+  min-height: 34px;
+  font-size: 12px;
+}
+
 .report-section {
   background: #fff;
 }
@@ -1063,6 +1150,49 @@ pre {
   color: var(--text);
   font-size: 13px;
   line-height: 1.45;
+}
+
+.worker-check-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  padding: 11px 12px;
+}
+
+.worker-check-card.success {
+  border-color: #c5e4d2;
+  background: var(--green-soft);
+}
+
+.worker-check-card.warning {
+  border-color: #ecd7ad;
+  background: var(--amber-soft);
+}
+
+.worker-check-card strong,
+.worker-check-card small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.worker-check-card strong {
+  margin-bottom: 3px;
+  color: var(--text);
+  font-size: 13px;
+}
+
+.worker-check-card small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.worker-check-card button {
+  min-width: 104px;
 }
 
 .evidence-dock {
@@ -1222,6 +1352,12 @@ pre {
   color: var(--red);
 }
 
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 @media (max-width: 1380px) {
   .topbar,
   .connection-bar {
@@ -1305,6 +1441,11 @@ pre {
   }
 
   .demo-mode-panel {
+    grid-template-columns: 1fr;
+  }
+
+  .report-export-grid,
+  .worker-check-card {
     grid-template-columns: 1fr;
   }
 

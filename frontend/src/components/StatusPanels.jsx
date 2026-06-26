@@ -1,9 +1,10 @@
-import { Activity, AlertTriangle, Bot, CheckCircle2, FileText, ListChecks, Server } from "lucide-react";
+import { Activity, AlertTriangle, Bot, CheckCircle2, FileText, ListChecks, RefreshCw, Server } from "lucide-react";
 import {
   actorForEvent,
   eventPayload,
   eventTone,
   formatGoalUpdatedAt,
+  friendlyErrorMessage,
   hasFinalReport,
   latestEvent,
   latestUnacknowledgedReview,
@@ -36,20 +37,40 @@ export function RuntimeAlerts({ alerts }) {
   );
 }
 
-export function CapabilityStatus({ health, events }) {
+export function CapabilityStatus({ health, events, workerCheck }) {
   const finalReport = hasFinalReport(events);
   const workerCard = latestEvent(events, "step_result_card");
   const llmEvent = latestEvent(events, "llm_public_event") || latestEvent(events, "llm_unavailable");
   const llmPayload = eventPayload(llmEvent);
   const llmPublicEvent = llmPayload.public_event || {};
+  const checkedWorker = workerCheck?.worker || {};
+  const checkedLlm = checkedWorker.llm || {};
+  const checkedRegistry = checkedWorker.registry || {};
+  const missingCommands = Array.isArray(checkedWorker.missing_commands) ? checkedWorker.missing_commands : [];
   const rows = [
     ["Web API", health?.status === "ok" ? "ready" : "offline", health?.auth_required ? "token required" : "local"],
-    ["Secure Worker", workerCard ? eventPayload(workerCard).worker_status || "ok" : "waiting", "public card boundary"],
+    [
+      "Secure Worker",
+      missingCommands.length ? "version mismatch" : checkedWorker.reachable ? "reachable" : workerCard ? eventPayload(workerCard).worker_status || "ok" : "waiting",
+      checkedWorker.command_count
+        ? `${checkedWorker.command_count}/${checkedWorker.expected_command_count || "?"} commands registered`
+        : "public card boundary",
+    ],
     [
       "Local LLM",
-      llmEvent ? llmPayload.worker_status || "public event" : "not called",
-      llmPublicEvent.raw_model_text_released === false ? "raw model text not released" : "llama.cpp optional",
+      checkedLlm.status || (llmEvent ? llmPayload.worker_status || "public event" : "not called"),
+      llmPublicEvent.raw_model_text_released === false
+        ? "raw model text not released"
+        : `llama.cpp ${checkedLlm.base_url_kind || "optional"}`,
     ],
+    [
+      "Registry",
+      checkedRegistry.dataset_manifest_count !== undefined ? "loaded" : "not checked",
+      checkedRegistry.dataset_manifest_count !== undefined
+        ? `${checkedRegistry.dataset_manifest_count} manifests, ${checkedRegistry.metrics_file_count} metrics`
+        : "run PC2 check for counts",
+    ],
+    ["GPU", checkedWorker.gpu?.status || "not checked", checkedWorker.gpu?.summary || "PC2 health does not expose device IDs"],
     ["Reporter", finalReport ? "completed" : "waiting", "public report only"],
   ];
   return (
@@ -84,8 +105,20 @@ function nextOperatorAction(health, goal, events, proposal) {
   return "Public report가 준비되었습니다. 필요한 경우 새 session으로 다음 연구 질문을 시작합니다.";
 }
 
-export function OperatorReadiness({ health, goal, events, proposal, canFinalizeReport }) {
+export function OperatorReadiness({
+  health,
+  goal,
+  events,
+  proposal,
+  canFinalizeReport,
+  workerCheck,
+  workerCheckBusy,
+  onCheckWorker,
+}) {
   const workerReady = Boolean(health?.worker_configured);
+  const checkedWorker = workerCheck?.worker || {};
+  const checkedLlm = checkedWorker.llm || {};
+  const missingCommands = Array.isArray(checkedWorker.missing_commands) ? checkedWorker.missing_commands : [];
   const rows = [
     {
       label: "PC1 Web UI",
@@ -118,6 +151,20 @@ export function OperatorReadiness({ health, goal, events, proposal, canFinalizeR
         <strong>Next action</strong>
         <p>{canFinalizeReport ? "Final Report를 생성해 public-safe report를 확인합니다." : nextOperatorAction(health, goal, events, proposal)}</p>
       </div>
+      <div className={`worker-check-card ${workerCheck?.status === "ok" ? "success" : workerCheck?.status ? "warning" : ""}`}>
+        <div>
+          <strong>PC2 One-Click Check</strong>
+          <small>
+            {workerCheck?.status
+              ? friendlyErrorMessage(workerCheck.status)
+              : "worker health, registry count, local LLM hint를 확인합니다."}
+          </small>
+        </div>
+        <button type="button" onClick={onCheckWorker} disabled={workerCheckBusy}>
+          <RefreshCw size={15} />
+          {workerCheckBusy ? "Checking" : "Check PC2"}
+        </button>
+      </div>
       <div className="capability-list">
         {rows.map((row) => (
           <div className={`capability-row ${row.tone}`} key={row.label}>
@@ -126,6 +173,24 @@ export function OperatorReadiness({ health, goal, events, proposal, canFinalizeR
             <small>{row.help}</small>
           </div>
         ))}
+        {workerCheck ? (
+          <>
+            <div className={`capability-row ${missingCommands.length ? "warning" : checkedWorker.reachable ? "success" : "warning"}`}>
+              <span>Worker Health</span>
+              <strong>{missingCommands.length ? "registry mismatch" : checkedWorker.reachable ? "reachable" : workerCheck.status}</strong>
+              <small>
+                {missingCommands.length
+                  ? `missing: ${missingCommands.join(", ")}`
+                  : checkedWorker.worker_version || checkedWorker.health_status || "public health only"}
+              </small>
+            </div>
+            <div className={`capability-row ${checkedLlm.status === "configured" ? "success" : "warning"}`}>
+              <span>llama.cpp</span>
+              <strong>{checkedLlm.status || "unknown"}</strong>
+              <small>{checkedLlm.base_url_kind || "endpoint not reported"} · {checkedLlm.model_configured ? "model configured" : "model not reported"}</small>
+            </div>
+          </>
+        ) : null}
       </div>
     </div>
   );
