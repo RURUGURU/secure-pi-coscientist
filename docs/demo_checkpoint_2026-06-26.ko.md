@@ -23,6 +23,9 @@ PC1 MacBook Web UI
 | PC2 `llama.cpp` GPU server | `healthy` |
 | PC2 worker process | `systemctl --user` service `active` |
 | PC2 user linger | `Linger=yes` |
+| PC2 `llama.cpp` container restart policy | `unless-stopped` |
+| PC2 reboot recovery prerequisites | `pc2_reboot_recovery=ok` |
+| PC2 reboot safety with active login gate | `not_ready` because extra login sessions were present |
 | PC2 worker Python | `/usr/bin/python3` |
 | PC2 readiness | `pc2_readiness=ok` |
 | PC1 remote UI preflight | `remote_ui_demo_check=ok` |
@@ -38,6 +41,8 @@ PC1 MacBook Web UI
 - PC1은 `manifest_id`, `metrics_id`, `artifact_id`, released evidence ref만 보낸다.
 - PC2는 private path, row-level record, token, raw LLM text를 public payload로 반환하지 않는다.
 - `run_remote_ui_demo.py --check-only`는 worker health, command count, registry count, LLM status만 출력한다.
+- `check_pc2_reboot_recovery.py`는 token, private path, 로그인 사용자명을 출력하지 않고
+  worker/llama.cpp/user linger/active login count만 public evidence로 남긴다.
 
 ## 재현 명령
 
@@ -75,6 +80,26 @@ PYTHONPATH=src python3 scripts/run_remote_ui_demo.py \
   --host 127.0.0.1 \
   --port 8765
 ```
+
+PC2에서 재부팅 전 자동복구 조건 확인:
+
+```bash
+PYTHONPATH=src python3 scripts/check_pc2_reboot_recovery.py \
+  --session-id demo-reboot-check \
+  --evidence-out runs/direct_ip_check/pc2_reboot_readiness.json
+```
+
+실제 재부팅 직전 active login safety gate:
+
+```bash
+PYTHONPATH=src python3 scripts/check_pc2_reboot_recovery.py \
+  --session-id demo-reboot-check \
+  --fail-on-active-logins
+```
+
+이번 checkpoint에서는 자동복구 전제조건은 `ok`였지만, 다른 로그인 세션이 있어
+실제 reboot는 실행하지 않았습니다. 이 판단은 작업 중인 사용자를 끊지 않기 위한
+운영 안전 기준입니다.
 
 ## 아직 production-ready가 아닌 것
 

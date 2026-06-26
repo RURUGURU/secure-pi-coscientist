@@ -146,6 +146,10 @@ PC2 readiness panel:
 
 <img src="docs/assets/screenshots/secure-pi-pc2-readiness-short.png" alt="Secure PI Co-Scientist PC2 readiness panel with worker, registry, llama.cpp, and GPU status" width="420">
 
+Final public report panel:
+
+<img src="docs/assets/screenshots/secure-pi-final-report-short.png" alt="Secure PI Co-Scientist final public report panel with source cards, sections, metrics, caveats, and export controls" width="420">
+
 상세 검증용 긴 캡처는 별도 파일로 보관합니다.
 
 - [원격 GPU secure worker 연결 화면](docs/assets/screenshots/secure-pi-remote-gpu-worker-smoke.png)
@@ -292,6 +296,7 @@ loopback에만 바인딩합니다.
 
 ```bash
 docker run -d --name pi-agent-llama-gpu --gpus all --network host \
+  --restart unless-stopped \
   -v "$HOME/.cache/huggingface:/root/.cache/huggingface" \
   ghcr.io/ggml-org/llama.cpp:server-cuda \
   -hf unsloth/Qwen3.5-4B-GGUF:UD-Q4_K_XL \
@@ -315,6 +320,28 @@ PYTHONPATH=src python3 scripts/run_secure_worker.py \
   --host <pc2-private-ip> \
   --port 9000
 ```
+
+재부팅 전에 자동 복구 조건만 public-safe하게 확인하려면 PC2에서 아래를 실행합니다.
+이 명령은 token, private path, 로그인 사용자명을 출력하지 않고 상태와 세션 수만
+남깁니다.
+
+```bash
+PYTHONPATH=src python3 scripts/check_pc2_reboot_recovery.py \
+  --session-id demo-reboot-check \
+  --evidence-out runs/direct_ip_check/pc2_reboot_readiness.json
+```
+
+실제 재부팅 직전에는 다른 사용자의 세션을 끊지 않도록 더 엄격하게 확인합니다.
+
+```bash
+PYTHONPATH=src python3 scripts/check_pc2_reboot_recovery.py \
+  --session-id demo-reboot-check \
+  --fail-on-active-logins
+```
+
+`pc2_reboot_recovery=ok`이면 worker user service, user linger, GPU LLM container
+restart policy가 재부팅 복구 가능한 상태입니다. `not_ready`이면 먼저 해당 항목을
+고친 뒤 재부팅합니다.
 
 PC1은 worker URL과 token만 알고 Web UI를 실행합니다. PC2의 `.runtime/worker.env`
 를 PC1에 안전하게 복사해 둔 경우에는 token을 화면에 출력하지 않고 바로 연결할 수

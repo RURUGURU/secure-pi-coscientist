@@ -39,6 +39,9 @@ PYTHONPATH=src python3 scripts/run_local_user_flow.py
 PC2 readiness 패널:
 [secure-pi-pc2-readiness-short.png](assets/screenshots/secure-pi-pc2-readiness-short.png)
 
+Final public report 패널:
+[secure-pi-final-report-short.png](assets/screenshots/secure-pi-final-report-short.png)
+
 ```text
 Run Guided Demo
 -> Final Report 확인
@@ -83,6 +86,7 @@ LLM step은 PC1이 쓴 임의 텍스트를 그대로 받지 않습니다. PC1 go
 | PC2 secure worker | 구현 |
 | direct numeric-IP PC1/PC2 검증 스크립트 | 구현 |
 | loopback worker/client/report 계약 검증 | 구현 |
+| PC2 재부팅 복구 전제조건 검사 | 구현 |
 | local `llama.cpp` backend boundary | 구현 |
 | PI Agent capability 실행 구조 | 구현 |
 | Sentinel/public release validator | 구현 |

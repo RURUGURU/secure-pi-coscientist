@@ -326,7 +326,45 @@ docker compose --env-file /etc/secure-pi-coscientist/pc2-worker.env \
   -f /opt/secure-pi-coscientist/deploy/pc2/docker-compose.gpu.yml down
 ```
 
-## 10. worker token 회전
+## 10. 재부팅 복구 전제조건 확인
+
+실제 서버를 재부팅하기 전에 worker user service, user linger, GPU LLM container
+restart policy를 한 번에 확인합니다. 이 스크립트는 token, private registry path,
+로그인 사용자명을 출력하지 않습니다.
+
+```bash
+cd ~/secure-pi-coscientist
+
+PYTHONPATH=src python3 scripts/check_pc2_reboot_recovery.py \
+  --session-id pc2-reboot-check \
+  --evidence-out runs/direct_ip_check/pc2_reboot_readiness.json
+```
+
+정상 핵심 출력:
+
+```text
+user_linger=yes
+worker_service_enabled=enabled
+worker_service_active=active
+llama_container_restart=unless-stopped
+llama_container_state=running
+llama_container_health=healthy
+pc2_reboot_recovery=ok
+```
+
+재부팅 직전에는 다른 작업 중인 사용자를 방해하지 않도록 active login gate를 켭니다.
+
+```bash
+PYTHONPATH=src python3 scripts/check_pc2_reboot_recovery.py \
+  --session-id pc2-reboot-check \
+  --fail-on-active-logins
+```
+
+`pc2_reboot_recovery=not_ready`이면 해당 항목을 먼저 고칩니다. 특히
+`extra_login_sessions_present=true`는 자동복구 문제가 아니라 운영 안전 gate입니다.
+다른 세션이 정리된 뒤 재부팅을 진행합니다.
+
+## 11. worker token 회전
 
 demo 공유 전후에는 `PI_AGENT_WORKER_TOKEN`을 회전합니다. token 값은 shell
 history나 문서에 남기지 않습니다.

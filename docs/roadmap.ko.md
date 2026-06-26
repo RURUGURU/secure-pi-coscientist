@@ -13,7 +13,7 @@
 | Local LLM boundary | 완료 | `llama.cpp` unavailable/ready 경로 테스트 |
 | Public release validator | 완료 | card/event/report validator tests |
 | PC2 worker API | 완료 | token, allowlist, direct-IP checks |
-| PC2 GPU 운영 템플릿 | 진행 중 | `deploy/pc2/` templates |
+| PC2 GPU 운영 템플릿 | 완료 | `deploy/pc2/` templates, reboot recovery prerequisite checker |
 
 ## 1단계: 사용자 데모 고정
 
@@ -62,6 +62,8 @@ env-file:       token, allowlist, registry path, llama.cpp endpoint
 - `docker compose`로 `pi-agent-llama-gpu`가 healthy 상태가 된다.
 - `systemctl status pi-agent-worker`가 running 상태가 된다.
 - `check_pc2_readiness.py --require-llm`가 `pc2_readiness=ok`를 반환한다.
+- `check_pc2_reboot_recovery.py`가 user linger, worker service, GPU container
+  restart policy를 public-safe하게 확인한다.
 - registry path가 worker process argv에 남지 않는다.
 
 검증:
@@ -69,6 +71,7 @@ env-file:       token, allowlist, registry path, llama.cpp endpoint
 ```bash
 PYTHONPATH=src python3 -m unittest tests.test_pc2_deployment_templates -v
 PYTHONPATH=src python3 scripts/check_pc2_readiness.py --require-llm ...
+PYTHONPATH=src python3 scripts/check_pc2_reboot_recovery.py --session-id demo-reboot-check
 ```
 
 ## 3단계: PC1 -> PC2 direct-IP smoke

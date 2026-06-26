@@ -34,6 +34,11 @@ Live target verification:
 - SSH tunnel mode was tested with a temporary PC2-loopback worker and a local
   forwarded PC1 port; worker health, data analysis, report finalization,
   public artifact fetch, and LLM proposal passed through the tunnel.
+- PC2 reboot recovery prerequisites were checked through a public-safe checker:
+  user linger was enabled, the worker user service was enabled/active, and the
+  GPU `llama.cpp` container restart policy was set to `unless-stopped`.
+- An actual PC2 reboot was not performed in the checkpoint because active login
+  sessions were present; the active-login gate correctly reported `not_ready`.
 - `pi_agent_go_no_go.py` returned `go_no_go_status=ready`.
 - Raw evidence files remain under `runs/` and are intentionally not committed.
 - Public UI screenshot is committed at
@@ -114,6 +119,18 @@ red_team_cases=loaded
 red_team_coverage=loaded
 ```
 
+PC2 reboot recovery prerequisite check:
+
+```bash
+PYTHONPATH=src python3 scripts/check_pc2_reboot_recovery.py \
+  --session-id <public-session-id> \
+  --evidence-out runs/direct_ip_check/pc2_reboot_readiness.json
+```
+
+Run `--fail-on-active-logins` immediately before an actual reboot. If extra
+login sessions are present, treat `not_ready` as an operator-safety stop rather
+than a worker recovery failure.
+
 ## QA/QC Status
 
 - Unit tests: Pass when the source validation command exits with `OK`.
@@ -124,6 +141,8 @@ red_team_coverage=loaded
 - Generated evidence in git: should be excluded by `.gitignore`.
 - Local model weights in git: should be excluded by `.gitignore`.
 - Split-PC direct-IP evidence: Pass on the 2026-06-26 target run; rerun per target network.
+- PC2 reboot recovery prerequisites: Pass on the 2026-06-26 target run.
+- Actual PC2 reboot recovery: Not run because active login sessions were present.
 
 ## Residual Risk
 
