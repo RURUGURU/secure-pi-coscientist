@@ -222,7 +222,8 @@ Rules:
 
 ## Minimum Tests
 
-The state machine is not implemented until these tests pass:
+The state machine implementation is considered release-ready only when these
+tests pass:
 
 - Creating a goal starts in `created`.
 - A plain natural-language `/messages` request without command fields creates the first `analyze_data` proposal for the configured synthetic dataset and still requires human approval.

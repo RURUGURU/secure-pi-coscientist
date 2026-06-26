@@ -154,7 +154,7 @@ Verification:
 ```bash
 PYTHONPATH=src python3 scripts/check_plan_consistency.py
 rg --pcre2 -n \
-  "PI_AGENT_WORKER_TOKEN=[^<\\$'\\\"]|LLAMA_CPP_BASE_URL=http://(?!127\\.0\\.0\\.1|localhost|<)|Authorization: Bearer [A-Za-z0-9._-]{8,}|/Users/jun|/home/ljg" \
+  "PI_AGENT_WORKER_TOKEN=[^<\\$'\\\"]|LLAMA_CPP_BASE_URL=http://(?!127\\.0\\.0\\.1|localhost|<)|Authorization: Bearer [A-Za-z0-9._-]{8,}|/(Users|home)/[A-Za-z0-9._-]+" \
   README.md docs src scripts deploy examples frontend/src frontend/e2e \
   --glob '!docs/github_publish_checklist.md' \
   --glob '!docs/implementation_plan.md' \

@@ -444,6 +444,10 @@ export function App() {
       const initialGoal = !goal?.goal_id || hasFinalReport(events) ? await createDemoGoal(guidedDemoPrompt) : goal;
       let snapshot = await reloadGoalEvents(initialGoal.goal_id);
       for (let index = 0; index < DEMO_AUTO_STEP_LIMIT; index += 1) {
+        if (snapshot.goal?.phase === "waiting_for_llm") {
+          await loadRecentGoals().catch(() => []);
+          return;
+        }
         if (hasFinalReport(snapshot.events)) {
           await loadRecentGoals().catch(() => []);
           return;

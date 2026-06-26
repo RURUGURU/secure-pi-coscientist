@@ -10,6 +10,7 @@ const headless = process.env.PI_AGENT_UI_HEADLESS !== "0";
 const timeoutMs = Number(process.env.PI_AGENT_UI_SMOKE_TIMEOUT_MS || 60_000);
 const screenshotPath = process.env.PI_AGENT_UI_SCREENSHOT_PATH || "";
 const expectRegistryMismatch = process.env.PI_AGENT_UI_EXPECT_REGISTRY_MISMATCH === "1";
+const allowLlmWaiting = process.env.PI_AGENT_UI_ALLOW_LLM_WAITING === "1";
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(scriptDir, "..", "..");
 
@@ -26,6 +27,12 @@ function log(key, value) {
 
 async function waitForVisibleText(page, text, timeout = 10_000) {
   await page.getByText(text, { exact: false }).first().waitFor({ state: "visible", timeout });
+}
+
+async function waitForEitherVisibleText(page, leftText, rightText, timeout = 10_000) {
+  const left = page.getByText(leftText, { exact: false }).first().waitFor({ state: "visible", timeout }).then(() => leftText);
+  const right = page.getByText(rightText, { exact: false }).first().waitFor({ state: "visible", timeout }).then(() => rightText);
+  return Promise.race([left, right]);
 }
 
 async function run() {
@@ -78,12 +85,32 @@ async function run() {
     await page.getByRole("button", { name: /Run Guided Demo/i }).click();
     log("goal_created", "ok");
     log("guided_demo_run", "ok");
+    await waitForVisibleText(page, "좋습니다. 이 연구 질문을 goal session", timeoutMs);
+    await waitForVisibleText(page, "public event #", timeoutMs);
+    log("chat_transcript", "conversational");
 
     await waitForVisibleText(page, "Subgroup metrics", timeoutMs);
     log("subgroup_metrics_step", "visible");
 
+    const terminalState = await waitForEitherVisibleText(page, "Final public report from", "PC2 local llama.cpp 준비", timeoutMs);
+    if (terminalState.includes("llama.cpp")) {
+      log("llm_waiting", "visible");
+      if (!allowLlmWaiting) {
+        throw new Error("llm_waiting_without_final_report");
+      }
+      if (screenshotPath) {
+        const resolvedScreenshotPath = resolveRepoPath(screenshotPath);
+        await mkdir(path.dirname(resolvedScreenshotPath), { recursive: true });
+        await page.screenshot({ path: resolvedScreenshotPath, fullPage: true });
+        log("screenshot_out", resolvedScreenshotPath);
+      }
+      log("ui_smoke", "ok");
+      return;
+    }
+
     await waitForVisibleText(page, "Final public report from", timeoutMs);
     log("final_report", "ok");
+    await waitForVisibleText(page, "Final report가 준비됐습니다", 10_000);
     await waitForVisibleText(page, "Download Evidence Summary", 5_000);
     log("evidence_summary_export", "visible");
     await waitForVisibleText(page, "Markdown", 5_000);
