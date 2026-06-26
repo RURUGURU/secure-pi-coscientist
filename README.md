@@ -340,8 +340,9 @@ PYTHONPATH=src python3 scripts/check_pc2_reboot_recovery.py \
 ```
 
 `pc2_reboot_recovery=ok`이면 worker user service, user linger, GPU LLM container
-restart policy가 재부팅 복구 가능한 상태입니다. `not_ready`이면 먼저 해당 항목을
-고친 뒤 재부팅합니다.
+restart policy가 재부팅 복구 가능한 상태입니다. 실제 재부팅 가능 여부는 별도
+`reboot_safety=ready`를 확인합니다. `reboot_safety=not_ready`이면 다른 login
+session이 남아 있으므로 재부팅하지 않습니다.
 
 재부팅 또는 maintenance window가 끝난 뒤 PC1에서는 아래 한 명령으로 remote UI
 preflight, worker data-analysis/report contract, local LLM proposal을 다시 확인할

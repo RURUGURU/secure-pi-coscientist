@@ -96,6 +96,7 @@ def main() -> int:
     docker = _docker_status(args.container)
     login_count = _active_login_count()
     has_extra_logins = login_count > 1
+    reboot_safety_status = "not_ready" if has_extra_logins else "ready"
 
     checks = {
         "linger": linger == "yes",
@@ -122,6 +123,7 @@ def main() -> int:
         "operator_safety": {
             "active_login_sessions_count": login_count,
             "extra_login_sessions_present": has_extra_logins,
+            "reboot_safety_status": reboot_safety_status,
         },
         "public_payload_safe": True,
     }
@@ -134,6 +136,7 @@ def main() -> int:
     print(f"llama_container_health={docker['health']}")
     print(f"active_login_sessions_count={login_count}")
     print(f"extra_login_sessions_present={str(has_extra_logins).lower()}")
+    print(f"reboot_safety={reboot_safety_status}")
     print(f"pc2_reboot_recovery={evidence['overall_status']}")
     _write_evidence(args.evidence_out, evidence)
     return 0 if evidence["overall_status"] == "ok" else 3

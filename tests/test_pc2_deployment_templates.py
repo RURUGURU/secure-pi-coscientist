@@ -277,11 +277,69 @@ class PC2DeploymentTemplateTests(unittest.TestCase):
             self.assertIn("worker_service_active=active", result.stdout)
             self.assertIn("llama_container_restart=unless-stopped", result.stdout)
             self.assertIn("active_login_sessions_count=1", result.stdout)
+            self.assertIn("reboot_safety=ready", result.stdout)
             self.assertIn("pc2_reboot_recovery=ok", result.stdout)
             self.assertNotIn("pts/1", result.stdout)
             payload = evidence.read_text(encoding="utf-8")
             self.assertIn('"overall_status": "ok"', payload)
+            self.assertIn('"reboot_safety_status": "ready"', payload)
             self.assertNotIn("pts/1", payload)
+
+    def test_pc2_reboot_recovery_check_reports_safety_without_failing_prerequisites(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            bin_dir = Path(temp_dir) / "bin"
+            bin_dir.mkdir()
+            (bin_dir / "loginctl").write_text("#!/usr/bin/env bash\necho Linger=yes\n", encoding="utf-8")
+            (bin_dir / "systemctl").write_text(
+                "#!/usr/bin/env bash\n"
+                "if [[ \"$2\" == \"is-enabled\" ]]; then echo enabled; exit 0; fi\n"
+                "if [[ \"$2\" == \"is-active\" ]]; then echo active; exit 0; fi\n"
+                "echo unknown\n",
+                encoding="utf-8",
+            )
+            (bin_dir / "docker").write_text(
+                "#!/usr/bin/env bash\n"
+                "echo 'container=/pi-agent-llama-gpu restart=unless-stopped state=running health=healthy'\n",
+                encoding="utf-8",
+            )
+            (bin_dir / "who").write_text(
+                "#!/usr/bin/env bash\n"
+                "echo 'operator pts/1 2026-06-26'\n"
+                "echo 'other pts/2 2026-06-26'\n",
+                encoding="utf-8",
+            )
+            for script in bin_dir.iterdir():
+                script.chmod(0o755)
+            evidence = Path(temp_dir) / "reboot.json"
+            env = dict(os.environ)
+            env["PATH"] = f"{bin_dir}{os.pathsep}{env['PATH']}"
+
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    str(self.root / "scripts" / "check_pc2_reboot_recovery.py"),
+                    "--session-id",
+                    "reboot-check-003",
+                    "--evidence-out",
+                    str(evidence),
+                ],
+                env=env,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                check=False,
+            )
+
+            self.assertEqual(0, result.returncode, msg=result.stdout + result.stderr)
+            self.assertIn("active_login_sessions_count=2", result.stdout)
+            self.assertIn("extra_login_sessions_present=true", result.stdout)
+            self.assertIn("reboot_safety=not_ready", result.stdout)
+            self.assertIn("pc2_reboot_recovery=ok", result.stdout)
+            payload = evidence.read_text(encoding="utf-8")
+            self.assertIn('"overall_status": "ok"', payload)
+            self.assertIn('"reboot_safety_status": "not_ready"', payload)
+            self.assertNotIn("pts/1", payload)
+            self.assertNotIn("pts/2", payload)
 
     def test_pc2_reboot_recovery_check_flags_extra_logins_when_requested(self) -> None:
         with TemporaryDirectory() as temp_dir:
@@ -330,6 +388,7 @@ class PC2DeploymentTemplateTests(unittest.TestCase):
             self.assertIn("llama_container_restart=no", result.stdout)
             self.assertIn("active_login_sessions_count=2", result.stdout)
             self.assertIn("extra_login_sessions_present=true", result.stdout)
+            self.assertIn("reboot_safety=not_ready", result.stdout)
             self.assertIn("pc2_reboot_recovery=not_ready", result.stdout)
             self.assertNotIn("pts/1", result.stdout)
             self.assertNotIn("pts/2", result.stdout)

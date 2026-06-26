@@ -38,7 +38,8 @@ Live target verification:
   user linger was enabled, the worker user service was enabled/active, and the
   GPU `llama.cpp` container restart policy was set to `unless-stopped`.
 - An actual PC2 reboot was not performed in the checkpoint because active login
-  sessions were present; the active-login gate correctly reported `not_ready`.
+  sessions were present; the active-login gate correctly reported
+  `reboot_safety=not_ready`.
 - A non-destructive recovery drill was performed: the demo worker user service
   was restarted, the demo `llama.cpp` container was restarted, PC2 readiness
   returned `ok`, PC1 post-reboot smoke returned `ok`, and go/no-go returned
@@ -132,8 +133,8 @@ PYTHONPATH=src python3 scripts/check_pc2_reboot_recovery.py \
 ```
 
 Run `--fail-on-active-logins` immediately before an actual reboot. If extra
-login sessions are present, treat `not_ready` as an operator-safety stop rather
-than a worker recovery failure.
+login sessions are present, treat `reboot_safety=not_ready` as an
+operator-safety stop rather than a worker recovery failure.
 
 PC1 post-reboot worker smoke:
 

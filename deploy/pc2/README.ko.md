@@ -349,6 +349,9 @@ worker_service_active=active
 llama_container_restart=unless-stopped
 llama_container_state=running
 llama_container_health=healthy
+active_login_sessions_count=1
+extra_login_sessions_present=false
+reboot_safety=ready
 pc2_reboot_recovery=ok
 ```
 
@@ -360,7 +363,8 @@ PYTHONPATH=src python3 scripts/check_pc2_reboot_recovery.py \
   --fail-on-active-logins
 ```
 
-`pc2_reboot_recovery=not_ready`이면 해당 항목을 먼저 고칩니다. 특히
+`pc2_reboot_recovery=ok`는 자동복구 전제조건이 맞다는 뜻입니다. 실제 재부팅은
+`reboot_safety=ready`일 때만 진행합니다. `reboot_safety=not_ready` 또는
 `extra_login_sessions_present=true`는 자동복구 문제가 아니라 운영 안전 gate입니다.
 다른 세션이 정리된 뒤 재부팅을 진행합니다.
 

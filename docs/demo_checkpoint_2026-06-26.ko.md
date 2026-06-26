@@ -25,7 +25,7 @@ PC1 MacBook Web UI
 | PC2 user linger | `Linger=yes` |
 | PC2 `llama.cpp` container restart policy | `unless-stopped` |
 | PC2 reboot recovery prerequisites | `pc2_reboot_recovery=ok` |
-| PC2 reboot safety with active login gate | `not_ready` because extra login sessions were present |
+| PC2 reboot safety with active login gate | `reboot_safety=not_ready` because extra login sessions were present |
 | PC2 non-destructive restart drill | worker restart `active`, llama.cpp restart `healthy` |
 | PC1 post-restart smoke | `post_reboot_worker_smoke=ok` |
 | PC2 worker Python | `/usr/bin/python3` |
@@ -100,8 +100,8 @@ PYTHONPATH=src python3 scripts/check_pc2_reboot_recovery.py \
 ```
 
 이번 checkpoint에서는 자동복구 전제조건은 `ok`였지만, 다른 로그인 세션이 있어
-실제 reboot는 실행하지 않았습니다. 이 판단은 작업 중인 사용자를 끊지 않기 위한
-운영 안전 기준입니다.
+`reboot_safety=not_ready`였습니다. 따라서 실제 reboot는 실행하지 않았습니다.
+이 판단은 작업 중인 사용자를 끊지 않기 위한 운영 안전 기준입니다.
 
 대신 사용자 세션을 끊지 않는 범위에서 demo 전용 worker service와 `llama.cpp`
 container만 재시작하는 restart drill은 통과했습니다.
