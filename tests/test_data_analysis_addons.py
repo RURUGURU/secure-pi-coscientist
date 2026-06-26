@@ -4,11 +4,13 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
+from pi_agent.addons.class_balance import ClassBalanceAddon
 from pi_agent.addons.data_inventory import DataInventoryAddon
 from pi_agent.addons.dataset_preflight import DatasetPreflightAddon
 from pi_agent.addons.data_quality import DataQualityAddon
 from pi_agent.addons.error_analysis import ErrorAnalysisAddon
 from pi_agent.addons.metric_analysis import MetricAnalysisAddon
+from pi_agent.addons.model_card_summary import ModelCardSummaryAddon
 from pi_agent.addons.report_finalizer import ReportFinalizerAddon
 from pi_agent.addons.split_leakage import SplitLeakageAddon
 from pi_agent.contracts.release import PublicReleaseError
@@ -231,6 +233,72 @@ class DataAnalysisAddonTests(unittest.TestCase):
         self.assertIn({"error_type": "suppressed", "n": "suppressed"}, public["tables"][0]["rows"])
         self.assertNotIn("3", str(public))
         self.assertNotIn("11", str(public))
+
+    def test_class_balance_summarizes_public_retinamnist_without_rows(self) -> None:
+        manifest = Path(__file__).resolve().parents[1] / "examples" / "public_retinamnist_manifest.csv"
+
+        public = ClassBalanceAddon().run(
+            {"manifest_path": str(manifest), "manifest_id": "retinamnist-public"}
+        ).to_public_dict()
+
+        self.assertEqual("class_balance", public["analysis_type"])
+        self.assertEqual("dataset:retinamnist-public", public["analysis_scope"])
+        self.assertEqual(75, public["metrics"]["n_rows"])
+        self.assertEqual(5, public["metrics"]["n_labels"])
+        self.assertEqual(7.8, public["metrics"]["class_imbalance_ratio"])
+        self.assertIn({"label": "0", "n": 39}, public["tables"][0]["rows"])
+        self.assertNotIn("retinamnist-train-000000", str(public))
+        self.assertNotIn("medmnist://", str(public))
+        self.assertNotIn(str(manifest), str(public))
+
+    def test_class_balance_suppresses_small_label_cells(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            manifest = Path(temp_dir) / "manifest.csv"
+            manifest.write_text(
+                "patient_id,image_path,image_hash,split,label\n"
+                "P12345,/data/fundus/a.png,h1,train,0\n"
+                "P99999,/data/fundus/b.png,h2,val,1\n",
+                encoding="utf-8",
+            )
+
+            public = ClassBalanceAddon().run({"manifest_path": str(manifest)}).to_public_dict()
+
+            self.assertTrue(public["suppression_applied"])
+            self.assertEqual("suppressed", public["metrics"]["n_rows"])
+            self.assertEqual("suppressed", public["metrics"]["n_labels"])
+            self.assertNotIn("class_imbalance_ratio", public["metrics"])
+            self.assertEqual([{"label": "suppressed", "n": "suppressed"}], public["tables"][0]["rows"])
+            self.assertNotIn("P12345", str(public))
+            self.assertNotIn("/data/fundus", str(public))
+
+    def test_model_card_summary_uses_aggregate_dataset_and_metrics(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            metrics_path = Path(temp_dir) / "metrics.json"
+            metrics_path.write_text(
+                '{"auc": 0.731, "accuracy": 0.81, "sensitivity": 0.76, "specificity": 0.84}',
+                encoding="utf-8",
+            )
+            manifest = Path(__file__).resolve().parents[1] / "examples" / "public_retinamnist_manifest.csv"
+
+            public = ModelCardSummaryAddon().run(
+                {
+                    "manifest_path": str(manifest),
+                    "metrics_path": str(metrics_path),
+                    "manifest_id": "retinamnist-public",
+                    "metrics_id": "baseline-metrics",
+                }
+            ).to_public_dict()
+
+        self.assertEqual("model_card_summary", public["analysis_type"])
+        self.assertEqual("dataset:retinamnist-public", public["analysis_scope"])
+        self.assertEqual(75, public["metrics"]["n_rows"])
+        self.assertEqual("suppressed", public["metrics"]["n_splits"])
+        self.assertEqual(5, public["metrics"]["n_labels"])
+        self.assertEqual(0.731, public["metrics"]["auc"])
+        self.assertIn("not clinical validation", " ".join(public["caveats"]))
+        self.assertNotIn("metrics_path", str(public))
+        self.assertNotIn("manifest_path", str(public))
+        self.assertNotIn("medmnist://", str(public))
 
     def test_report_finalizer_uses_latest_card_when_card_id_is_reused(self) -> None:
         report = ReportFinalizerAddon().run(

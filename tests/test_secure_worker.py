@@ -389,6 +389,55 @@ class SecureWorkerTests(unittest.TestCase):
             self.assertNotIn("NaN", str(payload))
             self.assertNotIn(temp_dir, str(payload))
 
+    def test_analyze_class_balance_runs_through_worker_with_manifest_id_only(self) -> None:
+        manifest = Path(__file__).resolve().parents[1] / "examples" / "public_retinamnist_manifest.csv"
+        self.dataset_manifests["retinamnist-public"] = manifest
+
+        status, payload = self._request(
+            "POST",
+            "/api/worker/step",
+            {"command": "analyze_class_balance", "payload": {"manifest_id": "retinamnist-public"}},
+            token=self.token,
+        )
+
+        self.assertEqual(200, status)
+        self.assertEqual("ok", payload["status"])
+        self.assertEqual("class_balance", payload["public_card"]["analysis_type"])
+        self.assertEqual(7.8, payload["public_card"]["metrics"]["class_imbalance_ratio"])
+        self.assertNotIn("retinamnist-train-000000", str(payload))
+        self.assertNotIn("medmnist://", str(payload))
+        self.assertNotIn(str(manifest), str(payload))
+
+    def test_draft_model_card_runs_through_worker_with_registry_ids_only(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            manifest = Path(__file__).resolve().parents[1] / "examples" / "public_retinamnist_manifest.csv"
+            metrics_path = Path(temp_dir) / "metrics.json"
+            metrics_path.write_text(
+                '{"auc": 0.731, "accuracy": 0.81, "sensitivity": 0.76, "specificity": 0.84}',
+                encoding="utf-8",
+            )
+            self.dataset_manifests["retinamnist-public"] = manifest
+            self.metrics_files["baseline-metrics"] = metrics_path
+
+            status, payload = self._request(
+                "POST",
+                "/api/worker/step",
+                {
+                    "command": "draft_model_card",
+                    "payload": {"manifest_id": "retinamnist-public", "metrics_id": "baseline-metrics"},
+                },
+                token=self.token,
+            )
+
+            self.assertEqual(200, status)
+            self.assertEqual("ok", payload["status"])
+            self.assertEqual("model_card_summary", payload["public_card"]["analysis_type"])
+            self.assertEqual(0.731, payload["public_card"]["metrics"]["auc"])
+            self.assertNotIn("metrics_path", str(payload))
+            self.assertNotIn("manifest_path", str(payload))
+            self.assertNotIn(temp_dir, str(payload))
+            self.assertNotIn("medmnist://", str(payload))
+
     def test_all_deterministic_data_commands_run_when_llama_cpp_is_unavailable(self) -> None:
         old_base_url = os.environ.get("LLAMA_CPP_BASE_URL")
         os.environ["LLAMA_CPP_BASE_URL"] = "http://127.0.0.1:9"
@@ -414,6 +463,11 @@ class SecureWorkerTests(unittest.TestCase):
                     ("check_split_leakage", {"manifest_id": "deterministic-demo"}),
                     ("analyze_metrics", {"metrics_id": "deterministic-metrics"}),
                     ("analyze_errors", {"false_positive_count": 8, "false_negative_count": 6}),
+                    ("analyze_class_balance", {"manifest_id": "deterministic-demo"}),
+                    (
+                        "draft_model_card",
+                        {"manifest_id": "deterministic-demo", "metrics_id": "deterministic-metrics"},
+                    ),
                 ]
                 for command, payload_body in cases:
                     with self.subTest(command=command):

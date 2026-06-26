@@ -410,6 +410,8 @@ class DirectIpCheckScriptTests(unittest.TestCase):
         self.assertNotIn("--token", result.stdout)
         self.assertNotIn("--worker-url http://<pc2-private-ip>:9000", result.stdout)
         self.assertIn("--require-llm", result.stdout)
+        self.assertIn("--full-analysis", result.stdout)
+        self.assertIn("--manifest-id retinamnist-public", result.stdout)
         self.assertIn("--check-llm", result.stdout)
         self.assertNotIn("secret-token-from-env", result.stdout)
         self.assertNotIn("192.168.0.25", result.stdout)
@@ -733,6 +735,73 @@ class DirectIpCheckScriptTests(unittest.TestCase):
         self.assertNotIn("local_ipv4_candidates=", result.stdout)
         self.assertNotIn("example_worker_url=", result.stdout)
         self.assertNotIn(f"http://{host}:{port}", result.stdout)
+        self.assertNotIn(temp_dir, result.stdout)
+        self.assertNotIn("/data/fundus", result.stdout)
+
+    def test_check_direct_ip_full_analysis_preserves_report_scope(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            manifest = Path(temp_dir) / "manifest.csv"
+            manifest.write_text(
+                "patient_id,image_path,image_hash,split,label\n"
+                "P10001,/data/fundus/a.png,h1,train,0\n"
+                "P10002,/data/fundus/b.png,h2,train,1\n"
+                "P10003,/data/fundus/c.png,h3,val,0\n"
+                "P10004,/data/fundus/d.png,h4,val,1\n"
+                "P10005,/data/fundus/e.png,h5,test,0\n",
+                encoding="utf-8",
+            )
+            metrics = Path(temp_dir) / "metrics.json"
+            metrics.write_text(
+                json.dumps({"auc": 0.731, "accuracy": 0.7, "sensitivity": 0.68, "specificity": 0.72}),
+                encoding="utf-8",
+            )
+            server = ThreadingHTTPServer(
+                ("127.0.0.1", 0),
+                make_worker_handler(
+                    token="script-token",
+                    allowed_clients={"127.0.0.1"},
+                    dataset_manifests={"synthetic-demo": manifest},
+                    metrics_files={"baseline-metrics": metrics},
+                ),
+            )
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            host, port = server.server_address
+            try:
+                result = subprocess.run(
+                    [
+                        sys.executable,
+                        "scripts/check_direct_ip.py",
+                        "--worker-url",
+                        f"http://{host}:{port}",
+                        "--token",
+                        "script-token",
+                        "--run-check",
+                        "--full-analysis",
+                        "--manifest-id",
+                        "synthetic-demo",
+                        "--metrics-id",
+                        "baseline-metrics",
+                    ],
+                    cwd=Path(__file__).resolve().parents[1],
+                    text=True,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    check=False,
+                )
+            finally:
+                server.shutdown()
+                server.server_close()
+                thread.join(timeout=5)
+
+        self.assertEqual(0, result.returncode, msg=result.stdout + result.stderr)
+        self.assertIn("worker_analyze_class_balance=ok", result.stdout)
+        self.assertIn("worker_analyze_metrics=ok", result.stdout)
+        self.assertIn("worker_draft_model_card=ok", result.stdout)
+        self.assertIn("worker_finalize_report=ok", result.stdout)
+        self.assertIn("public_payload_safe=True", result.stdout)
+        self.assertNotIn("report_scope_mismatch", result.stdout)
+        self.assertNotIn("script-token", result.stdout)
         self.assertNotIn(temp_dir, result.stdout)
         self.assertNotIn("/data/fundus", result.stdout)
 

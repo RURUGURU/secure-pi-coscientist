@@ -45,8 +45,9 @@ Start Goal Session
 -> Finalize Report
 ```
 
-`Guided Flow`는 `Dataset preflight -> Metric analysis -> Error analysis ->
-Local GPU LLM proposal -> Public report` 순서를 보여줍니다. `Agent Event Stream`은
+`Guided Flow`는 `Dataset preflight -> Class balance -> Metric analysis ->
+Error analysis -> Model-card summary -> Local GPU LLM proposal -> Public report`
+순서를 보여줍니다. `Agent Event Stream`은
 PI, Human Gate, secure worker, local LLM, reporter의 public event를 대화처럼
 보여줍니다. `Approval Queue`는 실행 전 step 승인과 특별 review 승인을 분리해서
 보여줍니다. `Auto Continue`는 반복 클릭을 줄이고 싶을 때 현재 상태에 맞는 한

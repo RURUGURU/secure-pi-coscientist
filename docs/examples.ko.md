@@ -157,8 +157,10 @@ PC1에서 direct-IP 실행 확인:
 PYTHONPATH=src python3 scripts/check_direct_ip.py \
   --worker-url http://<pc2-private-ip>:9100 \
   --run-check \
+  --full-analysis \
   --check-llm \
   --manifest-id retinamnist-public \
+  --metrics-id baseline-metrics \
   --artifact-id pub-report-abc123 \
   --session-id retinamnist-public-001
 ```
@@ -167,6 +169,9 @@ PYTHONPATH=src python3 scripts/check_direct_ip.py \
 
 ```text
 worker_analyze_data=ok
+worker_analyze_class_balance=ok
+worker_analyze_metrics=ok
+worker_draft_model_card=ok
 worker_finalize_report=ok
 worker_llm_propose=ok
 public_payload_safe=True

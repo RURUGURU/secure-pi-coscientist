@@ -196,9 +196,11 @@ def _write_evidence(path: str | None, evidence: dict[str, object]) -> None:
 def _base_evidence(
     worker_url: str | None,
     manifest_id: str,
+    metrics_id: str,
     artifact_id: str | None,
     *,
     check_llm: bool = False,
+    full_analysis: bool = False,
     session_id: str = "",
 ) -> dict[str, object]:
     return {
@@ -210,11 +212,15 @@ def _base_evidence(
         "network": {"is_loopback": _is_loopback_worker_url(worker_url)},
         "inputs": {
             "manifest_id": manifest_id,
+            "metrics_id": metrics_id if full_analysis else "",
             "artifact_id": artifact_id or "",
         },
         "checks": {
             "health": "not_run",
             "analyze_data": "not_run",
+            "analyze_class_balance": "not_run" if full_analysis else "skipped",
+            "analyze_metrics": "not_run" if full_analysis else "skipped",
+            "draft_model_card": "not_run" if full_analysis else "skipped",
             "finalize_report": "not_run",
             "artifact": "skipped" if not artifact_id else "not_run",
             "llm_propose": "not_run" if check_llm else "skipped",
@@ -270,8 +276,10 @@ def _run_smoke(
     token: str | None,
     timeout: float,
     manifest_id: str,
+    metrics_id: str,
     artifact_id: str | None,
     check_llm: bool = False,
+    full_analysis: bool = False,
     evidence: dict[str, object] | None = None,
 ) -> int:
     smoke_payloads: list[dict[str, object]] = []
@@ -290,12 +298,77 @@ def _run_smoke(
     checks["analyze_data"] = "ok"
     print("worker_analyze_data=ok")
 
+    public_cards = [public_card]
+    analysis_scope = str(public_card.get("analysis_scope", ""))
+    if full_analysis:
+        class_status, class_payload = _worker_step(
+            worker_url,
+            token,
+            timeout,
+            "analyze_class_balance",
+            {"manifest_id": manifest_id},
+        )
+        smoke_payloads.append(class_payload)
+        class_card = class_payload.get("public_card")
+        if not (200 <= class_status < 300) or class_payload.get("status") != "ok" or not isinstance(class_card, dict):
+            checks["analyze_class_balance"] = "failed"
+            print("worker_analyze_class_balance=failed")
+            print(f"worker_analyze_class_balance_error={_public_error_code(class_payload, 'failed')}")
+            return 4
+        checks["analyze_class_balance"] = "ok"
+        public_cards.append(class_card)
+        print("worker_analyze_class_balance=ok")
+
+        metrics_status, metrics_payload = _worker_step(
+            worker_url,
+            token,
+            timeout,
+            "analyze_metrics",
+            {"metrics_id": metrics_id, "analysis_scope": analysis_scope},
+        )
+        smoke_payloads.append(metrics_payload)
+        metrics_card = metrics_payload.get("public_card")
+        if not (
+            200 <= metrics_status < 300
+            and metrics_payload.get("status") in {"ok", "needs_review"}
+            and isinstance(metrics_card, dict)
+        ):
+            checks["analyze_metrics"] = "failed"
+            print("worker_analyze_metrics=failed")
+            print(f"worker_analyze_metrics_error={_public_error_code(metrics_payload, 'failed')}")
+            return 4
+        checks["analyze_metrics"] = str(metrics_payload.get("status", "ok"))
+        public_cards.append(metrics_card)
+        print(f"worker_analyze_metrics={checks['analyze_metrics']}")
+
+        model_status, model_payload = _worker_step(
+            worker_url,
+            token,
+            timeout,
+            "draft_model_card",
+            {"manifest_id": manifest_id, "metrics_id": metrics_id},
+        )
+        smoke_payloads.append(model_payload)
+        model_card = model_payload.get("public_card")
+        if not (
+            200 <= model_status < 300
+            and model_payload.get("status") in {"ok", "needs_review"}
+            and isinstance(model_card, dict)
+        ):
+            checks["draft_model_card"] = "failed"
+            print("worker_draft_model_card=failed")
+            print(f"worker_draft_model_card_error={_public_error_code(model_payload, 'failed')}")
+            return 4
+        checks["draft_model_card"] = str(model_payload.get("status", "ok"))
+        public_cards.append(model_card)
+        print(f"worker_draft_model_card={checks['draft_model_card']}")
+
     report_status, report_payload = _worker_step(
         worker_url,
         token,
         timeout,
         "finalize_report",
-        {"title": "Direct-IP check report", "cards": [public_card]},
+        {"title": "Direct-IP check report", "cards": public_cards},
     )
     smoke_payloads.append(report_payload)
     if not (200 <= report_status < 300) or report_payload.get("status") != "ok":
@@ -369,6 +442,12 @@ def main() -> int:
     )
     parser.add_argument("--check-llm", action="store_true", help="Also check local LLM readiness with a safe propose_hypothesis worker call.")
     parser.add_argument("--manifest-id", default="synthetic-demo", help="Manifest ID to use with --run-check.")
+    parser.add_argument("--metrics-id", default="baseline-metrics", help="Metrics ID to use with --full-analysis.")
+    parser.add_argument(
+        "--full-analysis",
+        action="store_true",
+        help="Also run class balance, metric analysis, and model-card summary checks.",
+    )
     parser.add_argument("--artifact-id", help="Optional public artifact ID to fetch with --run-check.")
     parser.add_argument("--session-id", default=os.environ.get("PI_AGENT_SESSION_ID", ""), help="Public run session id recorded in evidence only.")
     parser.add_argument("--evidence-out", help="Write a public JSON evidence file for audit/review.")
@@ -388,8 +467,10 @@ def main() -> int:
     evidence = _base_evidence(
         args.worker_url,
         args.manifest_id,
+        args.metrics_id,
         args.artifact_id,
         check_llm=args.check_llm,
+        full_analysis=args.full_analysis,
         session_id=args.session_id,
     )
     evidence["worker_identity"] = _worker_identity(args.worker_url, args.token)
@@ -430,8 +511,10 @@ def main() -> int:
                 args.token,
                 args.timeout,
                 args.manifest_id,
+                args.metrics_id,
                 args.artifact_id,
                 args.check_llm,
+                args.full_analysis,
                 evidence,
             )
             evidence["overall_status"] = "ok" if exit_code == 0 else "failed"

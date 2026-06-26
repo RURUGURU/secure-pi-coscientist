@@ -77,7 +77,7 @@ async function run() {
     ];
 
     const seen = new Set();
-    for (let index = 0; index < 14; index += 1) {
+    for (let index = 0; index < 24; index += 1) {
       if (await hasVisibleText(page, "Final public report from")) {
         break;
       }

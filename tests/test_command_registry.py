@@ -19,6 +19,8 @@ class CommandRegistryTests(unittest.TestCase):
             "check_split_leakage",
             "analyze_metrics",
             "analyze_errors",
+            "analyze_class_balance",
+            "draft_model_card",
         ):
             with self.subTest(command_name=command_name):
                 spec = commands.get_command_spec(command_name)
@@ -65,6 +67,8 @@ class CommandRegistryTests(unittest.TestCase):
                 "check_split_leakage",
                 "analyze_metrics",
                 "analyze_errors",
+                "analyze_class_balance",
+                "draft_model_card",
                 "propose_hypothesis",
                 "review_plan",
                 "evolve_plan",

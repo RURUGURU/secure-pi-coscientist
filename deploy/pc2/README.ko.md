@@ -237,8 +237,10 @@ export PI_WORKER_TIMEOUT_SECONDS=60
 PYTHONPATH=src python3 scripts/check_direct_ip.py \
   --worker-url "$PI_WORKER_URL" \
   --run-check \
+  --full-analysis \
   --check-llm \
-  --manifest-id synthetic-demo \
+  --manifest-id retinamnist-public \
+  --metrics-id baseline-metrics \
   --artifact-id pub-report-abc123 \
   --session-id demo-session-001 \
   --evidence-out runs/direct_ip_check/pc1_to_pc2_with_llm.json

@@ -386,12 +386,17 @@ class WebGoalFlowTests(unittest.TestCase):
 
         self.assertIn("export const guidedSteps = [", event_model)
         self.assertIn('command: "analyze_data"', event_model)
-        self.assertIn('command_args: { manifest_id: "synthetic-demo" }', event_model)
+        self.assertIn('command_args: { manifest_id: "retinamnist-public" }', event_model)
         self.assertIn('evidence_refs: ["operator-question"]', event_model)
+        self.assertIn('command: "analyze_class_balance"', event_model)
+        self.assertIn('command_args: { manifest_id: "retinamnist-public" }', event_model)
+        self.assertIn('evidence_refs: ["dataset-preflight"]', event_model)
         self.assertIn('command: "analyze_metrics"', event_model)
         self.assertIn('command_args: { metrics_id: "baseline-metrics" }', event_model)
         self.assertIn('command: "analyze_errors"', event_model)
         self.assertIn('command_args: { false_positive_count: 8, false_negative_count: 6 }', event_model)
+        self.assertIn('command: "draft_model_card"', event_model)
+        self.assertIn('command_args: { manifest_id: "retinamnist-public", metrics_id: "baseline-metrics" }', event_model)
         self.assertIn('command: "propose_hypothesis"', event_model)
         self.assertIn("Local GPU LLM proposal", ui_source)
         self.assertIn("raw model text not released", ui_source)
@@ -1827,11 +1832,23 @@ class WebGoalFlowTests(unittest.TestCase):
                     evidence_refs=["dataset-preflight"],
                     message="Summarize released aggregate metrics.",
                 )
+                class_balance_result = propose_approve_run(
+                    command="analyze_class_balance",
+                    command_args={"manifest_id": "synthetic-demo"},
+                    evidence_refs=["dataset-preflight"],
+                    message="Summarize released aggregate class balance.",
+                )
                 error_result = propose_approve_run(
                     command="analyze_errors",
                     command_args={"false_positive_count": 8, "false_negative_count": 6},
                     evidence_refs=["metric-analysis"],
                     message="Summarize aggregate error counts.",
+                )
+                model_card_result = propose_approve_run(
+                    command="draft_model_card",
+                    command_args={"manifest_id": "synthetic-demo", "metrics_id": "baseline-metrics"},
+                    evidence_refs=["dataset-preflight", "class-balance", "metric-analysis", "error-analysis"],
+                    message="Draft a public model-card style summary.",
                 )
                 llm_result = propose_approve_run(
                     command="propose_hypothesis",
@@ -1847,7 +1864,7 @@ class WebGoalFlowTests(unittest.TestCase):
                             ]
                         },
                     },
-                    evidence_refs=["dataset-preflight", "metric-analysis", "error-analysis"],
+                    evidence_refs=["dataset-preflight", "class-balance", "metric-analysis", "error-analysis", "model-card-summary"],
                     message="Generate one hypothesis from released analysis cards.",
                 )
                 final_status, final_payload = self._request(
@@ -1860,24 +1877,28 @@ class WebGoalFlowTests(unittest.TestCase):
                 self.assertEqual("completed", final_payload["goal"]["phase"])
                 self.assertEqual("dataset_preflight", preflight["worker_result"]["public_card"]["analysis_type"])
                 self.assertEqual("metric_analysis", metrics_result["worker_result"]["public_card"]["analysis_type"])
+                self.assertEqual("class_balance", class_balance_result["worker_result"]["public_card"]["analysis_type"])
                 self.assertEqual("error_analysis", error_result["worker_result"]["public_card"]["analysis_type"])
+                self.assertEqual("model_card_summary", model_card_result["worker_result"]["public_card"]["analysis_type"])
                 self.assertEqual("ok", llm_result["worker_result"]["status"])
                 self.assertEqual(
-                    {"dataset-preflight", "metric-analysis", "error-analysis"},
+                    {"dataset-preflight", "metric-analysis", "class-balance", "error-analysis", "model-card-summary"},
                     set(final_payload["worker_result"]["public_report"]["source_card_ids"]),
                 )
                 self.assertEqual(1, len(backend.requests))
                 self.assertIn("Dataset preflight passed", backend.requests[0].prompt)
                 self.assertIn("Reported only finite numeric metrics", backend.requests[0].prompt)
+                self.assertIn("Released aggregate label distribution", backend.requests[0].prompt)
                 self.assertIn("Returned aggregate error counts", backend.requests[0].prompt)
+                self.assertIn("Drafted a public model-card style summary", backend.requests[0].prompt)
                 self.assertNotIn("Invented unreleased evidence", backend.requests[0].prompt)
 
                 _, events_payload = self._request("GET", f"/api/goals/{goal['goal_id']}/events?cursor=0")
                 event_types = [event["event_type"] for event in events_payload["events"]]
-                self.assertEqual(4, event_types.count("step_proposed"))
-                self.assertEqual(4, event_types.count("proposal_approved"))
-                self.assertEqual(4, event_types.count("step_started"))
-                self.assertEqual(4, event_types.count("step_result_card"))
+                self.assertEqual(6, event_types.count("step_proposed"))
+                self.assertEqual(6, event_types.count("proposal_approved"))
+                self.assertEqual(6, event_types.count("step_started"))
+                self.assertEqual(6, event_types.count("step_result_card"))
                 self.assertEqual(1, event_types.count("llm_public_event"))
                 self.assertEqual(1, event_types.count("final_report_ready"))
                 self.assertIn("final_report_ready", event_types)

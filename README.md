@@ -128,8 +128,8 @@ PI role은 `manifest_id`, `artifact_id`, `evidence_ref` 같은 안전한 ID만
 
 ## 실제 Web UI 캡처
 
-아래 화면은 Web UI에서 synthetic goal을 만들고, approval gate를 거쳐
-data preflight, metric analysis, error analysis, local LLM proposal, public report를
+아래 화면은 Web UI에서 공개 RetinaMNIST smoke goal을 만들고, approval gate를 거쳐
+data preflight, class balance, metric analysis, error analysis, model-card summary, local LLM proposal, public report를
 확인하는 흐름입니다. 마지막 화면에서는 raw LLM 출력이 아니라 release validator를
 통과한 public event만 표시됩니다.
 
@@ -162,7 +162,7 @@ data preflight, metric analysis, error analysis, local LLM proposal, public repo
    예: "안저영상 모델의 오류 패턴을 보고 다음 실험 가설을 제안해줘."
 
 2. PI role이 먼저 안전한 data preflight step을 제안한다.
-   예: analyze_data {"manifest_id": "synthetic-demo"}
+   예: analyze_data {"manifest_id": "retinamnist-public"}
 
 3. 연구자가 제안된 step을 승인한다.
 
@@ -185,8 +185,9 @@ data preflight, metric analysis, error analysis, local LLM proposal, public repo
 
 ## 가장 쉬운 실행
 
-처음에는 실제 환자 데이터나 병원 registry를 붙이지 않고, 포함된 synthetic
-예시로 Web UI와 secure worker를 한 번에 띄워 흐름을 확인합니다.
+처음에는 실제 환자 데이터나 병원 registry를 붙이지 않고, 포함된 공개
+RetinaMNIST smoke manifest로 Web UI와 secure worker를 한 번에 띄워 흐름을
+확인합니다.
 
 ```bash
 PYTHONPATH=src python3 scripts/run_local_user_flow.py
@@ -198,12 +199,12 @@ PYTHONPATH=src python3 scripts/run_local_user_flow.py
 local_user_flow=started
 web_url=http://127.0.0.1:8765
 worker_url=http://127.0.0.1:<auto-port>
-dataset=synthetic-demo
+dataset=retinamnist-public
 next_steps=Start Goal Session -> Approve proposal -> Run approved step -> Report
 ```
 
 브라우저에서 `web_url`을 열면 `PI Chat Console`이 먼저 보입니다. 처음에는
-포함된 synthetic 질문으로 아래 순서대로 누르면 됩니다.
+포함된 공개 RetinaMNIST 질문으로 아래 순서대로 누르면 됩니다.
 
 ```text
 Start Goal Session
@@ -220,7 +221,8 @@ Start Goal Session
 ```text
 PI Chat Console / PI role
 -> loopback secure worker
--> synthetic manifest / aggregate metric / aggregate error 분석
+-> public RetinaMNIST manifest / class balance / aggregate metric / aggregate error 분석
+-> public model-card style summary 생성
 -> local LLM 준비 시 released public evidence 기반 hypothesis proposal
 -> public DataAnalysisCard / public LLM event 반환
 -> public report 생성
@@ -236,8 +238,10 @@ Guided Flow는 다음 순서로 진행됩니다.
 
 ```text
 Dataset preflight
+-> Class balance
 -> Metric analysis
 -> Error analysis
+-> Model-card summary
 -> Local GPU LLM proposal
 -> Public report
 ```

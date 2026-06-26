@@ -17,7 +17,7 @@ Every research goal starts with `analyze_data`.
 
 ```text
 PC1 create goal
--> propose analyze_data {"manifest_id": "synthetic-demo"}
+-> propose analyze_data {"manifest_id": "retinamnist-public"}
 -> human approve
 -> PC2 dataset-preflight capability
 -> PC2 release validator
@@ -39,10 +39,12 @@ The returned `DataAnalysisCard` is the evidence boundary for the rest of the loo
 
 | Command | PC2 input from PC1 | PC2 private resolution | Public output |
 | --- | --- | --- | --- |
-| `analyze_data` | `{"manifest_id": "synthetic-demo"}` | registered local manifest path | `DataAnalysisCard(dataset_preflight)` |
-| `check_split_leakage` | `{"manifest_id": "synthetic-demo"}` | registered local manifest path | `DataAnalysisCard(split_leakage)` |
+| `analyze_data` | `{"manifest_id": "retinamnist-public"}` | registered local manifest path | `DataAnalysisCard(dataset_preflight)` |
+| `check_split_leakage` | `{"manifest_id": "retinamnist-public"}` | registered local manifest path | `DataAnalysisCard(split_leakage)` |
+| `analyze_class_balance` | `{"manifest_id": "retinamnist-public"}` | registered local manifest path | `DataAnalysisCard(class_balance)` |
 | `analyze_metrics` | `{"metrics_id": "baseline-metrics"}` | registered local metrics JSON | `DataAnalysisCard(metric_analysis)` |
 | `analyze_errors` | aggregate counts only | none or PC2-owned aggregate payload | `DataAnalysisCard(error_analysis)` |
+| `draft_model_card` | `{"manifest_id": "retinamnist-public", "metrics_id": "baseline-metrics"}` | registered local manifest and metrics paths | `DataAnalysisCard(model_card_summary)` |
 | `finalize_report` | validated public cards/events | no private data read | `PublicReportCard` |
 
 PC1 must not send `manifest_path` or `metrics_path`. The worker rejects those fields before dispatch.
@@ -65,10 +67,12 @@ Recommended minimal sequence:
 
 ```text
 1. analyze_data
-2. analyze_metrics
-3. analyze_errors
-4. propose_hypothesis or review_plan with released evidence refs
-5. finalize_report
+2. analyze_class_balance
+3. analyze_metrics
+4. analyze_errors
+5. draft_model_card
+6. propose_hypothesis or review_plan with released evidence refs
+7. finalize_report
 ```
 
 Each step is proposed, approved, run, and recorded separately. Do not batch several experiments into one command.

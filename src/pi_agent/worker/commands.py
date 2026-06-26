@@ -53,6 +53,22 @@ _COMMANDS: dict[str, CommandSpec] = {
         public_output_type="DataAnalysisCard",
         description="Summarize aggregate error counts with small-cell suppression.",
     ),
+    "analyze_class_balance": CommandSpec(
+        name="analyze_class_balance",
+        uses_llm=False,
+        reads_private_data=True,
+        requires_approval=False,
+        public_output_type="DataAnalysisCard",
+        description="Summarize aggregate label distribution and imbalance without rows or paths.",
+    ),
+    "draft_model_card": CommandSpec(
+        name="draft_model_card",
+        uses_llm=False,
+        reads_private_data=True,
+        requires_approval=False,
+        public_output_type="DataAnalysisCard",
+        description="Draft a public model-card style summary from aggregate dataset and metric registries.",
+    ),
     "propose_hypothesis": CommandSpec(
         name="propose_hypothesis",
         uses_llm=True,

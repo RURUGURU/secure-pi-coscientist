@@ -92,16 +92,17 @@ class LocalUserFlowServers:
 
     def start(self) -> None:
         manifest = ROOT / "examples" / "synthetic_fundus_manifest.csv"
+        retinamnist_manifest = ROOT / "examples" / "public_retinamnist_manifest.csv"
         metrics = ROOT / "examples" / "synthetic_metrics.json"
         public_artifact = ROOT / "examples" / "public_report_artifact.json"
-        for path in (manifest, metrics, public_artifact):
+        for path in (manifest, retinamnist_manifest, metrics, public_artifact):
             if not path.exists():
                 raise FileNotFoundError(f"missing required example file: {path.name}")
 
         worker_handler = make_worker_handler(
             token=self.worker_token,
             allowed_clients={"127.0.0.1"},
-            dataset_manifests={"synthetic-demo": manifest},
+            dataset_manifests={"synthetic-demo": manifest, "retinamnist-public": retinamnist_manifest},
             metrics_files={"baseline-metrics": metrics},
             public_artifacts={"pub-report-abc123": public_artifact},
         )
@@ -180,7 +181,7 @@ def _run_goal_self_check(web_url: str, *, web_token: str | None, worker_token: s
         {
             "message": "Run the first dataset preflight before any hypothesis.",
             "command": "analyze_data",
-            "command_args": {"manifest_id": "synthetic-demo"},
+            "command_args": {"manifest_id": "retinamnist-public"},
             "evidence_refs": ["operator-question"],
         },
         token=web_token,
@@ -251,7 +252,7 @@ def _run_goal_self_check(web_url: str, *, web_token: str | None, worker_token: s
         print("public_payload_safe=failed")
         return 11
     serialized_events = json.dumps(events_payload, ensure_ascii=False, sort_keys=True)
-    forbidden = ("patient_id", "/private/synthetic", "/data/fundus", "demo-subject-001", worker_token)
+    forbidden = ("patient_id", "/private/synthetic", "/data/fundus", "demo-subject-001", "medmnist://", worker_token)
     if any(item in serialized_events for item in forbidden):
         print("public_payload_safe=False")
         return 12
@@ -298,7 +299,7 @@ def main() -> int:
         if servers.web_port_fallback:
             print("web_port_fallback=auto")
         print(f"worker_url={servers.worker_url}")
-        print("dataset=synthetic-demo")
+        print("dataset=retinamnist-public")
         print("next_steps=Start Goal Session -> Approve proposal -> Run approved step -> Report")
 
         if args.self_check:

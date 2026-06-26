@@ -33,7 +33,7 @@ export function GuidedFlowPanel({ goal, events, proposal }) {
       <div className={`guided-step ${reportReady ? "success" : readyForReport ? "warning" : "locked"}`}>
         <IconBadge icon={reportReady ? CheckCircle2 : FileText} tone={reportReady ? "success" : readyForReport ? "warning" : "neutral"} />
         <div>
-          <strong>5. Public report</strong>
+          <strong>{guidedSteps.length + 1}. Public report</strong>
           <span>released card와 LLM public event만 모아 생성</span>
         </div>
         <code>{reportReady ? "done" : readyForReport ? "ready" : "locked"}</code>

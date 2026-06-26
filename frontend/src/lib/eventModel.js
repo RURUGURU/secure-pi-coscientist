@@ -1,13 +1,21 @@
-export const guidedDemoPrompt = "안저영상 synthetic manifest를 점검하고 공개 가능한 리포트까지 만들어줘.";
+export const guidedDemoPrompt = "공개 RetinaMNIST manifest를 점검하고 public model-card report까지 만들어줘.";
 
 export const guidedSteps = [
   {
     command: "analyze_data",
     label: "Dataset preflight",
-    summary: "synthetic manifest 공개 가능성 점검",
+    summary: "RetinaMNIST manifest 공개 가능성 점검",
     message: "Run dataset preflight before any hypothesis.",
-    command_args: { manifest_id: "synthetic-demo" },
+    command_args: { manifest_id: "retinamnist-public" },
     evidence_refs: ["operator-question"],
+  },
+  {
+    command: "analyze_class_balance",
+    label: "Class balance",
+    summary: "aggregate label distribution 점검",
+    message: "Summarize released aggregate label balance.",
+    command_args: { manifest_id: "retinamnist-public" },
+    evidence_refs: ["dataset-preflight"],
   },
   {
     command: "analyze_metrics",
@@ -26,6 +34,14 @@ export const guidedSteps = [
     evidence_refs: ["metric-analysis"],
   },
   {
+    command: "draft_model_card",
+    label: "Model-card summary",
+    summary: "public model-card style 요약",
+    message: "Draft a public model-card summary from released aggregate dataset and metrics.",
+    command_args: { manifest_id: "retinamnist-public", metrics_id: "baseline-metrics" },
+    evidence_refs: ["dataset-preflight", "class-balance", "metric-analysis", "error-analysis"],
+  },
+  {
     command: "propose_hypothesis",
     label: "Local GPU LLM proposal",
     summary: "released public card 기반 hypothesis 생성",
@@ -42,7 +58,7 @@ export const guidedSteps = [
         ],
       },
     },
-    evidence_refs: ["dataset-preflight", "metric-analysis", "error-analysis"],
+    evidence_refs: ["dataset-preflight", "class-balance", "metric-analysis", "error-analysis", "model-card-summary"],
   },
 ];
 

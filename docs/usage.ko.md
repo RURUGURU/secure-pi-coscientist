@@ -13,7 +13,8 @@ PYTHONPATH=src python3 scripts/run_local_user_flow.py
 ```
 
 브라우저에서 터미널에 출력된 `web_url`을 열면 `PI Chat Console`이 먼저
-보입니다. 처음에는 포함된 synthetic 질문으로 아래 순서대로 누르면 됩니다.
+보입니다. 처음에는 포함된 공개 RetinaMNIST 예시 질문으로 아래 순서대로
+누르면 됩니다.
 
 ```text
 Start Goal Session
@@ -31,12 +32,13 @@ Start Goal Session
 - `Approval Queue`에서 proposal_hash, command, args를 보고 `Approve proposal`로 승인한다.
 - `Run approved step`이 승인된 proposal_hash와 같은 step만 PC2 secure worker에 보낸다.
 - `Auto Continue`가 필요하면 현재 상태에 맞춰 실행, review 승인, local LLM 재시도, report finalize 중 한 단계를 고른다.
-- `Guided Flow`에서 `Dataset preflight -> Metric analysis -> Error analysis -> Local GPU LLM proposal -> Public report` 진행 상태를 확인한다.
+- `Guided Flow`에서 `Dataset preflight -> Class balance -> Metric analysis -> Error analysis -> Model-card summary -> Local GPU LLM proposal -> Public report` 진행 상태를 확인한다.
 - `Agent Event Stream`에서 PI, Human Gate, secure worker, local LLM, reporter의 public event 흐름을 확인한다.
 - `Approval Queue`에서 실행 전 step 승인과 특별 review 승인을 확인한다.
-- PI role이 `analyze_data {"manifest_id":"synthetic-demo"}` step을 제안한다.
+- PI role이 `analyze_data {"manifest_id":"retinamnist-public"}` step을 제안한다.
 - 사용자가 승인해야만 worker가 실행된다.
-- worker는 synthetic manifest를 로컬에서 읽고 public `DataAnalysisCard`만 반환한다.
+- worker는 PC2 registry에 등록된 공개 smoke manifest를 로컬에서 읽고 public `DataAnalysisCard`만 반환한다.
+- class balance와 model-card summary도 raw row/path 없이 aggregate public card로만 반환한다.
 - local `llama.cpp`가 준비되어 있으면 released public evidence만 근거로 LLM proposal public event가 생성된다.
 - 최종 report에는 private row/path/patient-like identifier가 들어가지 않는다.
 

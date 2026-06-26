@@ -10,6 +10,7 @@ TOKEN_PLACEHOLDER = "<random-session-token>"
 PC1_IP_PLACEHOLDER = "<pc1-private-ip>"
 PC2_IP_PLACEHOLDER = "<pc2-private-ip>"
 MANIFEST_PLACEHOLDER = "/absolute/path/on/pc2/manifest.csv"
+RETINAMNIST_MANIFEST_PLACEHOLDER = "/absolute/path/on/pc2/public_retinamnist_manifest.csv"
 METRICS_PLACEHOLDER = "/absolute/path/on/pc2/metrics.json"
 PUBLIC_ARTIFACT_PLACEHOLDER = "/absolute/path/on/pc2/public_report.json"
 
@@ -43,12 +44,13 @@ def _print_lines(lines: list[str]) -> None:
 
 def _pc2_readiness_lines(platform_name: str, port: int, session_id: str) -> list[str]:
     py = _python_command(platform_name)
+    manifest_registry = f"synthetic-demo={MANIFEST_PLACEHOLDER};retinamnist-public={RETINAMNIST_MANIFEST_PLACEHOLDER}"
     return [
         "step=1 pc2_readiness",
         _set_env(platform_name, "PI_AGENT_SESSION_ID", session_id),
         _set_env(platform_name, "PI_AGENT_WORKER_TOKEN", TOKEN_PLACEHOLDER),
         _set_env(platform_name, "PI_ALLOWED_CLIENTS", PC1_IP_PLACEHOLDER),
-        _set_env(platform_name, "PI_DATASET_MANIFESTS", f"synthetic-demo={MANIFEST_PLACEHOLDER}"),
+        _set_env(platform_name, "PI_DATASET_MANIFESTS", manifest_registry),
         _set_env(platform_name, "PI_METRICS_FILES", f"baseline-metrics={METRICS_PLACEHOLDER}"),
         _set_env(platform_name, "PI_PUBLIC_ARTIFACTS", f"pub-report-abc123={PUBLIC_ARTIFACT_PLACEHOLDER}"),
         _set_env(platform_name, "LLAMA_CPP_BASE_URL", "http://127.0.0.1:8080"),
@@ -68,11 +70,12 @@ def _pc2_readiness_lines(platform_name: str, port: int, session_id: str) -> list
 
 def _pc2_worker_lines(platform_name: str, port: int) -> list[str]:
     py = _python_command(platform_name)
+    manifest_registry = f"synthetic-demo={MANIFEST_PLACEHOLDER};retinamnist-public={RETINAMNIST_MANIFEST_PLACEHOLDER}"
     return [
         "step=2 pc2_worker",
         _set_env(platform_name, "PI_AGENT_WORKER_TOKEN", TOKEN_PLACEHOLDER),
         _set_env(platform_name, "PI_ALLOWED_CLIENTS", PC1_IP_PLACEHOLDER),
-        _set_env(platform_name, "PI_DATASET_MANIFESTS", f"synthetic-demo={MANIFEST_PLACEHOLDER}"),
+        _set_env(platform_name, "PI_DATASET_MANIFESTS", manifest_registry),
         _set_env(platform_name, "PI_METRICS_FILES", f"baseline-metrics={METRICS_PLACEHOLDER}"),
         _set_env(platform_name, "PI_PUBLIC_ARTIFACTS", f"pub-report-abc123={PUBLIC_ARTIFACT_PLACEHOLDER}"),
         _set_env(platform_name, "LLAMA_CPP_BASE_URL", "http://127.0.0.1:8080"),
@@ -93,8 +96,8 @@ def _pc1_check_lines(platform_name: str, port: int, session_id: str) -> list[str
         _set_env(platform_name, "PI_AGENT_WORKER_TOKEN", TOKEN_PLACEHOLDER),
         (
             f"{py} scripts/check_direct_ip.py --worker-url {_arg(worker_url)} "
-            "--run-check --check-llm "
-            "--manifest-id synthetic-demo --artifact-id pub-report-abc123 "
+            "--run-check --full-analysis --check-llm "
+            "--manifest-id retinamnist-public --metrics-id baseline-metrics --artifact-id pub-report-abc123 "
             f"--session-id {_session_ref(platform_name)} "
             "--evidence-out runs/direct_ip_check/pc1_to_pc2_with_llm.json"
         ),

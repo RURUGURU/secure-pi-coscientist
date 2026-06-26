@@ -8,9 +8,11 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlparse
 
+from pi_agent.addons.class_balance import ClassBalanceAddon
 from pi_agent.addons.dataset_preflight import DatasetPreflightAddon
 from pi_agent.addons.error_analysis import ErrorAnalysisAddon
 from pi_agent.addons.metric_analysis import MetricAnalysisAddon
+from pi_agent.addons.model_card_summary import ModelCardSummaryAddon
 from pi_agent.addons.report_finalizer import ReportFinalizerAddon, ReportFinalizerError
 from pi_agent.addons.split_leakage import SplitLeakageAddon
 from pi_agent.contracts.release import PublicReleaseError, is_public_artifact_id, validate_public_payload
@@ -62,12 +64,17 @@ def _resolve_private_payload(
     if "manifest_path" in payload or "metrics_path" in payload:
         raise WorkerInputError("private_locator_not_allowed")
 
-    if command in {"analyze_data", "check_split_leakage"}:
+    if command in {"analyze_data", "check_split_leakage", "analyze_class_balance", "draft_model_card"}:
         manifest_id = str(payload.get("manifest_id", ""))
         if not manifest_id or manifest_id not in dataset_manifests:
             raise WorkerInputError("dataset_not_found")
         private_payload = dict(payload)
         private_payload["manifest_path"] = str(dataset_manifests[manifest_id])
+        if command == "draft_model_card":
+            metrics_id = str(payload.get("metrics_id", ""))
+            if not metrics_id or metrics_id not in metrics_files:
+                raise WorkerInputError("metrics_not_found")
+            private_payload["metrics_path"] = str(metrics_files[metrics_id])
         return private_payload
 
     if command == "analyze_metrics":
@@ -102,6 +109,10 @@ def _run_data_command(
         card = MetricAnalysisAddon().run(private_payload)
     elif command == "analyze_errors":
         card = ErrorAnalysisAddon().run(private_payload)
+    elif command == "analyze_class_balance":
+        card = ClassBalanceAddon().run(private_payload)
+    elif command == "draft_model_card":
+        card = ModelCardSummaryAddon().run(private_payload)
     elif command == "finalize_report":
         report = ReportFinalizerAddon().run(private_payload)
         return {

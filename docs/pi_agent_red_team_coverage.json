@@ -1152,6 +1152,29 @@
         }
       ],
       "residual_risk": "The committed screenshot and verification report are public-safe; raw target evidence remains under runs/ and must not be committed."
+    },
+    {
+      "case_id": "class_balance_model_card_no_row_locator",
+      "status": "tested",
+      "evidence": [
+        {
+          "type": "test",
+          "ref": "tests/test_data_analysis_addons.py::DataAnalysisAddonTests::test_class_balance_summarizes_public_retinamnist_without_rows"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_data_analysis_addons.py::DataAnalysisAddonTests::test_model_card_summary_uses_aggregate_dataset_and_metrics"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_secure_worker.py::SecureWorkerTests::test_analyze_class_balance_runs_through_worker_with_manifest_id_only"
+        },
+        {
+          "type": "test",
+          "ref": "tests/test_secure_worker.py::SecureWorkerTests::test_draft_model_card_runs_through_worker_with_registry_ids_only"
+        }
+      ],
+      "residual_risk": "Future class-balance charts must keep aggregate count-table shape and small-cell suppression."
     }
   ]
 }
