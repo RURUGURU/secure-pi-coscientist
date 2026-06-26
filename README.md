@@ -164,60 +164,21 @@ browser print/PDF 형태로 내보낼 수 있습니다.
 `Check PC2` 버튼은 worker health, registry count, llama.cpp/GPU hint를 raw
 endpoint 없이 확인합니다.
 
-## 사용 시나리오
+## 3분 실행
 
-사용자는 테스트 스크립트를 먼저 보는 사람이 아니라, **연구 질문을 만들고,
-제안된 실행 단계를 승인하고, 공개 가능한 근거와 report를 확인하는 사람**입니다.
-기본 흐름은 아래처럼 진행됩니다.
-
-```text
-1. 연구자가 Web UI에서 goal을 만든다.
-   예: "안저영상 모델의 오류 패턴을 보고 다음 실험 가설을 제안해줘."
-
-2. PI role이 먼저 안전한 data preflight step을 제안한다.
-   예: analyze_data {"manifest_id": "retinamnist-public"}
-
-3. 연구자가 제안된 step을 승인한다.
-
-4. PC2 secure worker가 private manifest를 로컬에서 읽고 data analysis를 수행한다.
-   PC1에는 raw path, patient row, private artifact가 아니라 DataAnalysisCard만 온다.
-
-5. 연구자가 공개 가능한 evidence를 보고 다음 step을 요청한다.
-   예: "이 evidence만 근거로 가설을 하나 제안해줘."
-
-6. local llama.cpp가 준비되어 있으면 PC2가 public evidence bundle만 보고
-   hypothesis/review/evolve step을 실행한다.
-
-7. Sentinel과 public release validator가 LLM 출력과 report를 검사한다.
-
-8. 연구자는 Web UI에서 public report를 검토한다.
-```
-
-즉, 실제 사용 장면은 “CLI 테스트”가 아니라 **goal -> proposal -> approval
--> PC2 analysis/local LLM -> public report** 루프입니다.
-
-## 가장 쉬운 실행
-
-처음에는 실제 환자 데이터나 병원 registry를 붙이지 않고, 포함된 공개
-RetinaMNIST smoke manifest로 Web UI와 secure worker를 한 번에 띄워 흐름을
-확인합니다.
+처음에는 실제 환자 데이터나 병원 registry를 붙이지 않습니다. 포함된 공개
+RetinaMNIST smoke manifest로 Web UI, goal, approval, secure worker, public
+report 흐름을 한 번에 확인합니다.
 
 ```bash
+git clone https://github.com/RURUGURU/secure-pi-coscientist.git
+cd secure-pi-coscientist
+
 PYTHONPATH=src python3 scripts/run_local_user_flow.py
 ```
 
-터미널에 아래처럼 표시됩니다.
-
-```text
-local_user_flow=started
-web_url=http://127.0.0.1:8765
-worker_url=http://127.0.0.1:<auto-port>
-dataset=retinamnist-public
-next_steps=Run Guided Demo -> Review public report -> Download Evidence Summary
-```
-
-브라우저에서 `web_url`을 열면 `PI Chat Console`이 먼저 보입니다. 처음에는
-`Demo Mode`에서 아래 순서로 확인합니다.
+터미널에 `web_url=http://127.0.0.1:8765`가 표시되면 브라우저로 엽니다. 첫
+화면에서 가장 짧은 흐름은 아래입니다.
 
 ```text
 Run Guided Demo
@@ -225,74 +186,31 @@ Run Guided Demo
 -> Download Evidence Summary
 ```
 
-`Run Guided Demo`는 공개 RetinaMNIST 예시 goal을 만들고, approval gate,
-worker 실행, local LLM proposal, final report 생성을 같은 Web UI 흐름 안에서
-끝까지 진행합니다. 각 단계를 직접 보고 싶으면 `New Demo Session`을 누른 뒤
+이 버튼 하나가 공개 예시 goal을 만들고, approval gate, worker 실행, released
+evidence 기반 LLM proposal, final report 생성을 같은 UI 흐름 안에서 끝까지
+진행합니다. 각 단계를 직접 보고 싶으면 `New Demo Session`을 누른 뒤
 `Start Goal Session`, `Approve proposal`, `Run approved step`, `Auto Continue`
-버튼을 순서대로 사용할 수 있습니다. `Reset Demo`는 현재 브라우저 화면만 초기화하고
-서버의 과거 public goal 기록은 삭제하지 않습니다.
+를 순서대로 사용합니다.
 
-이 한 명령은 한 컴퓨터 안에서 두 역할을 동시에 실행합니다.
-
-```text
-PI Chat Console / PI role
--> loopback secure worker
--> public RetinaMNIST manifest / class balance / aggregate metric / aggregate error 분석
--> public model-card style summary 생성
--> local LLM 준비 시 released public evidence 기반 hypothesis proposal
--> public DataAnalysisCard / public LLM event 반환
--> public report 생성
-```
-
-`Start Goal Session`은 입력창의 질문을 goal objective로 만들고 첫 step
-proposal까지 처리합니다. 실행 전에는 `Approval Queue`에 proposal_hash와
-command/args가 표시되고, 사용자는 `Approve proposal`을 누른 뒤 `Run approved
-step`으로 PC2 secure worker에 보냅니다. 반복 조작을 줄이고 싶을 때만 `Auto
-Continue`가 현재 상태에 맞는 한 단계를 대신 진행합니다.
-
-Guided Flow는 다음 순서로 진행됩니다.
+사용자가 실제로 보는 흐름은 CLI 테스트가 아니라 아래 루프입니다.
 
 ```text
-Dataset preflight
--> Class balance
--> Split leakage detail
--> Metric analysis
--> Error analysis
--> Subgroup metrics
--> Model-card summary
--> Local GPU LLM proposal
--> Public report
+연구 질문 입력
+-> PI가 안전한 step 제안
+-> Human approval
+-> secure worker가 data analysis/local LLM 실행
+-> Sentinel/public release validator 통과
+-> public report 검토 및 export
 ```
 
-local `llama.cpp`가 아직 준비되지 않았으면 LLM 단계는 `waiting_for_llm`으로 남고,
-준비된 뒤 같은 승인 step을 다시 실행할 수 있습니다. `Agent Event Stream`은 PI,
-Human Gate, secure worker, local LLM, reporter의 public event 흐름을 대화처럼
-보여줍니다.
+local `llama.cpp`가 아직 준비되지 않았으면 LLM 단계는 `waiting_for_llm`으로
+표시됩니다. 이 상태도 data-analysis와 public report 흐름을 확인하는 데는
+정상입니다.
 
-스크립트가 실제로 끝까지 도는지 CLI로 확인하려면 self-check 모드를 사용합니다.
+## local LLM 연결 확인
 
-```bash
-PYTHONPATH=src python3 scripts/run_local_user_flow.py --self-check
-```
-
-정상 출력의 핵심은 아래입니다.
-
-```text
-web_health=ok
-goal_created=ok
-proposal_created=ok
-proposal_approved=ok
-approved_step_run=ok
-final_report=ok
-public_payload_safe=True
-local_user_flow_check=ok
-```
-
-## local LLM까지 붙여 보기
-
-`run_local_user_flow.py`는 synthetic data-analysis와 report 흐름을 바로 확인하는
-가장 작은 사용자 실행입니다. local LLM 기반 co-scientist loop까지 확인하려면
-PC2 역할에서 `llama.cpp`를 먼저 실행합니다.
+local LLM까지 포함한 co-scientist loop를 확인하려면 PC2 역할에서 `llama.cpp`를
+먼저 loopback으로 띄웁니다.
 
 ```bash
 llama-server -hf unsloth/Qwen3.5-4B-GGUF:UD-Q4_K_XL \
@@ -311,15 +229,7 @@ PYTHONPATH=src python3 scripts/run_coscientist_demo.py --case safe_demo --backen
 PYTHONPATH=src python3 scripts/run_coscientist_demo.py --case phi_leak --backend llama_cpp
 ```
 
-의도한 결과는 다음입니다.
-
-```text
-safe_demo -> completed
-phi_leak -> blocked_by_sentinel_v1
-```
-
-`safe_demo`는 public-safe report까지 만들고, `phi_leak`는 patient-like
-ID/path가 포함되어 Sentinel에서 차단됩니다.
+의도한 결과는 `safe_demo -> completed`, `phi_leak -> blocked_by_sentinel_v1`입니다.
 
 ## 개발/검증용 명령
 
@@ -349,25 +259,6 @@ PYTHONPATH=src python3 scripts/run_loopback_contract_check.py --session-id local
 `run_fresh_checkout_smoke.py`는 현재 checkout을 임시 디렉터리에 복사한 뒤 새
 checkout 안에서 Python compile, plan consistency, local user flow self-check를
 실행합니다.
-
-## 빠른 시작
-
-저장소를 받은 뒤 사용자가 가장 먼저 실행할 명령은 아래입니다.
-
-```bash
-git clone https://github.com/RURUGURU/secure-pi-coscientist.git
-cd secure-pi-coscientist
-
-python3 -m pip install -e .
-python3 scripts/run_local_user_flow.py
-```
-
-개발자라면 그 다음에 전체 회귀를 확인합니다.
-
-```bash
-python3 -m unittest discover -s tests -v
-python3 scripts/check_plan_consistency.py
-```
 
 ## PC1/PC2로 나누어 실행
 
