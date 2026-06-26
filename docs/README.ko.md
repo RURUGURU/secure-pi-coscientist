@@ -92,6 +92,7 @@ LLM step은 PC1이 쓴 임의 텍스트를 그대로 받지 않습니다. PC1 go
 python3 -m pip install -e .
 python3 -m unittest discover -s tests -v
 python3 scripts/check_plan_consistency.py
+python3 scripts/run_fresh_checkout_smoke.py
 ```
 
 설치 없이 source checkout만 확인할 때는 아래처럼 실행합니다.
@@ -99,6 +100,7 @@ python3 scripts/check_plan_consistency.py
 ```bash
 PYTHONPATH=src python3 -m unittest discover -s tests -v
 PYTHONPATH=src python3 scripts/check_plan_consistency.py
+PYTHONPATH=src python3 scripts/run_fresh_checkout_smoke.py
 ```
 
 현재 소스 검증 기준은 위 명령이 `OK`로 종료되는 것입니다. 테스트 개수와 실행

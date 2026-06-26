@@ -1700,6 +1700,36 @@ class LoopbackContractCheckScriptTests(unittest.TestCase):
 
 
 class LocalUserFlowScriptTests(unittest.TestCase):
+    def test_fresh_checkout_smoke_runs_core_checks_without_path_leak(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "scripts/run_fresh_checkout_smoke.py",
+                    "--source",
+                    ".",
+                    "--skip-local-flow",
+                ],
+                cwd=Path(__file__).resolve().parents[1],
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                check=False,
+                timeout=60,
+            )
+
+        self.assertEqual(0, result.returncode, msg=result.stdout + result.stderr)
+        self.assertIn("fresh_checkout_smoke=started", result.stdout)
+        self.assertIn("step=copy_source ok", result.stdout)
+        self.assertIn("step=compileall ok", result.stdout)
+        self.assertIn("plan_consistency=ok", result.stdout)
+        self.assertIn("step=plan_consistency ok", result.stdout)
+        self.assertIn("fresh_checkout_smoke=ok", result.stdout)
+        self.assertNotIn(temp_dir, result.stdout)
+        self.assertNotIn("/Users/", result.stdout)
+        self.assertNotIn("/home/", result.stdout)
+        self.assertNotIn("PI_AGENT_WORKER_TOKEN", result.stdout)
+
     def test_local_user_flow_self_check_runs_goal_approval_and_report_flow(self) -> None:
         with TemporaryDirectory() as temp_dir:
             env = dict(os.environ)

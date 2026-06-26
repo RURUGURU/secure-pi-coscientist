@@ -210,6 +210,16 @@ go_no_go_status=expected_not_ready
 loopback_contract_check=ok
 ```
 
+새로 받은 checkout이 최소 실행 가능한지 확인할 때는 fresh checkout smoke를
+사용합니다.
+
+```bash
+PYTHONPATH=src python3 scripts/run_fresh_checkout_smoke.py
+```
+
+이 명령은 현재 저장소를 임시 디렉터리에 복사한 뒤 Python compile, plan
+consistency, local user flow self-check를 새 checkout 안에서 실행합니다.
+
 ## 7. 생성 산출물
 
 기본 산출물은 `runs/` 아래에 생성됩니다. Git에는 `runs/.gitignore`만

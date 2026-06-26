@@ -53,6 +53,28 @@ PYTHONPATH=src python3 scripts/check_plan_consistency.py
 현재 소스 검증 기준은 위 명령이 `OK`로 종료되는 것입니다. 테스트 개수와 실행
 시간은 기능 추가와 장비 부하에 따라 달라질 수 있습니다.
 
+fresh checkout 기준으로 같은 최소 실행성을 확인하려면 아래 smoke를 사용합니다.
+이 명령은 현재 checkout을 임시 디렉터리에 복사한 뒤 `compileall`,
+`check_plan_consistency`, `run_local_user_flow.py --self-check`를 새 checkout 안에서
+실행합니다.
+
+```bash
+PYTHONPATH=src python3 scripts/run_fresh_checkout_smoke.py
+```
+
+정상 출력의 핵심은 아래입니다.
+
+```text
+fresh_checkout_smoke=started
+step=copy_source ok
+step=compileall ok
+plan_consistency=ok
+step=plan_consistency ok
+local_user_flow_check=ok
+step=local_user_flow ok
+fresh_checkout_smoke=ok
+```
+
 ## 4. React/Vite UI build
 
 일반 사용자는 이미 build된 UI를 `run_web_demo.py`로 바로 볼 수 있습니다. UI

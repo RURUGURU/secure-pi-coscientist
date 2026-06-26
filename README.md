@@ -315,6 +315,7 @@ public contract가 깨지지 않았는지 확인하는 개발자용 검증입니
 python3 -m pip install -e .
 python3 -m unittest discover -s tests -v
 python3 scripts/check_plan_consistency.py
+python3 scripts/run_fresh_checkout_smoke.py
 python3 scripts/run_loopback_contract_check.py --session-id local-check-readme
 ```
 
@@ -323,12 +324,16 @@ python3 scripts/run_loopback_contract_check.py --session-id local-check-readme
 ```bash
 PYTHONPATH=src python3 -m unittest discover -s tests -v
 PYTHONPATH=src python3 scripts/check_plan_consistency.py
+PYTHONPATH=src python3 scripts/run_fresh_checkout_smoke.py
 PYTHONPATH=src python3 scripts/run_loopback_contract_check.py --session-id local-check-readme
 ```
 
 `run_loopback_contract_check.py`는 한 컴퓨터에서 worker/client/report 계약을
 검증하는 내부 smoke입니다. 정상 출력에는 `worker_analyze_data=ok`,
 `worker_finalize_report=ok`, `public_payload_safe=True`가 포함됩니다.
+`run_fresh_checkout_smoke.py`는 현재 checkout을 임시 디렉터리에 복사한 뒤 새
+checkout 안에서 Python compile, plan consistency, local user flow self-check를
+실행합니다.
 
 ## 빠른 시작
 
