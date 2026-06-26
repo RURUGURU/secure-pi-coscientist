@@ -496,6 +496,26 @@ p {
   background: #fff;
 }
 
+.chat-message.assistant.live {
+  border-color: #c4ddea;
+  background: #f8fcff;
+}
+
+.chat-message.assistant.success {
+  border-color: #c2e5d2;
+  background: var(--green-soft);
+}
+
+.chat-message.assistant.warning {
+  border-color: #ecd7ad;
+  background: var(--amber-soft);
+}
+
+.chat-message.assistant.danger {
+  border-color: #efc6cb;
+  background: var(--red-soft);
+}
+
 .chat-message.working {
   border-color: #ecd7ad;
   background: var(--amber-soft);
@@ -521,6 +541,22 @@ p {
   margin-bottom: 4px;
   color: var(--text);
   font-size: 13px;
+}
+
+.chat-message strong span {
+  display: block;
+  margin-top: 2px;
+  color: var(--faint);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.chat-message small {
+  display: block;
+  margin-top: 7px;
+  color: var(--faint);
+  font-size: 11px;
+  font-weight: 800;
 }
 
 .composer {

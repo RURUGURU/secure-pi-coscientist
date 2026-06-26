@@ -122,6 +122,56 @@ export function summarizeEvent(event) {
   return payload.reason || "Public event가 기록되었습니다.";
 }
 
+export function chatLineForEvent(event) {
+  const payload = eventPayload(event);
+  const type = String(event?.event_type || "event");
+  const card = payload.public_card || {};
+  const report = payload.public_report || {};
+  const publicEvent = payload.public_event || {};
+  if (type === "goal_created") {
+    return "좋습니다. 이 연구 질문을 goal session으로 열고, 첫 data preflight부터 안전하게 진행하겠습니다.";
+  }
+  if (type === "step_proposed") {
+    return `${payload.command || "다음"} step을 제안했습니다. 실행 전 approval queue에서 승인해 주세요.`;
+  }
+  if (type === "human_approval_required") {
+    return "이 단계는 PC2 capability를 호출하므로 human approval을 기다리겠습니다.";
+  }
+  if (type === "proposal_approved") {
+    return "승인을 확인했습니다. 같은 proposal hash로만 실행해 replay나 다른 step 실행을 막겠습니다.";
+  }
+  if (type === "step_started") {
+    return "승인된 step을 PC2 secure worker에 보냈습니다. private data는 PC2 안에서만 처리됩니다.";
+  }
+  if (type === "step_result_card") {
+    return `${payload.command || "worker"} 결과가 public card로 돌아왔습니다. 상태는 ${card.status || payload.worker_status || "unknown"}입니다.`;
+  }
+  if (type === "data_preflight_review_acknowledged") {
+    return "공개 caveat 확인을 기록했습니다. 이제 다음 분석이나 LLM step으로 넘어갈 수 있습니다.";
+  }
+  if (type === "llm_unavailable") {
+    return "PC2 local llama.cpp가 아직 준비되지 않았습니다. LLM이 준비되면 같은 approved step을 재시도할 수 있습니다.";
+  }
+  if (type === "llm_public_event") {
+    return publicEvent.text || publicEvent.summary || "Local LLM이 공개 가능한 proposal event를 반환했습니다.";
+  }
+  if (type === "final_report_ready") {
+    return report.summary || "Reporter가 public-safe final report를 준비했습니다.";
+  }
+  return summarizeEvent(event);
+}
+
+export function liveAgentLine(goal, events, busy = false) {
+  if (busy) return "현재 step을 처리하고 있습니다. worker/LLM/report 결과가 public event로 돌아올 때까지 기다립니다.";
+  if (goal?.phase === "waiting_approval") return "제안된 step이 approval queue에서 대기 중입니다. 승인 후 PC2로 보낼 수 있습니다.";
+  if (goal?.phase === "waiting_for_llm") return "Local LLM 준비를 기다리는 중입니다. PC2 llama.cpp 상태를 확인한 뒤 같은 step을 재시도하세요.";
+  if (goal?.phase === "blocked" || goal?.status === "blocked") return friendlyErrorMessage(goal.blocked_reason || "goal_blocked");
+  if (hasFinalReport(events)) return "Final report가 준비됐습니다. Markdown, HTML, Print/PDF로 발표 자료에 옮길 수 있습니다.";
+  const nextStep = nextGuidedStep(events);
+  if (nextStep) return `${nextStep.label} step이 다음 실행 후보입니다.`;
+  return "연구 질문을 goal로 시작하면 PI가 첫 실행 step을 제안합니다.";
+}
+
 export function titleForEvent(event) {
   const payload = eventPayload(event);
   const type = String(event?.event_type || "event");

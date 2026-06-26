@@ -1,5 +1,5 @@
 import { Download, LoaderCircle, RefreshCw, Send, ShieldCheck, Sparkles } from "lucide-react";
-import { actorForEvent, summarizeEvent, workflowProgress } from "../lib/eventModel.js";
+import { actorForEvent, chatLineForEvent, eventTone, liveAgentLine, titleForEvent, workflowProgress } from "../lib/eventModel.js";
 import { StatusPill } from "./Primitives.jsx";
 
 function ProgressPanel({ events, goal, busy }) {
@@ -20,8 +20,9 @@ function ProgressPanel({ events, goal, busy }) {
   );
 }
 
-function ChatTranscript({ events, message, busy }) {
+function ChatTranscript({ events, goal, message, busy }) {
   const recentEvents = events.slice(-8);
+  const researcherMessage = goal?.objective || message;
   return (
     <div className="chat-log">
       <div className="system-note">
@@ -30,12 +31,20 @@ function ChatTranscript({ events, message, busy }) {
       </div>
       <div className="chat-message user">
         <strong>Researcher</strong>
-        <p>{message}</p>
+        <p>{researcherMessage}</p>
+      </div>
+      <div className="chat-message assistant live">
+        <strong>PI Agent</strong>
+        <p>{liveAgentLine(goal, events, busy)}</p>
       </div>
       {recentEvents.map((event) => (
-        <div className="chat-message assistant" key={`chat-${event.event_id}`}>
-          <strong>{actorForEvent(event)}</strong>
-          <p>{summarizeEvent(event)}</p>
+        <div className={`chat-message assistant ${eventTone(event)}`} key={`chat-${event.event_id}`}>
+          <strong>
+            {actorForEvent(event)}
+            <span>{titleForEvent(event)}</span>
+          </strong>
+          <p>{chatLineForEvent(event)}</p>
+          <small>public event #{event.seq || "?"}</small>
         </div>
       ))}
       {busy ? (
@@ -78,7 +87,7 @@ export function ChatConsole({
         </StatusPill>
       </div>
 
-      <ChatTranscript events={events} message={message} busy={busy} />
+      <ChatTranscript events={events} goal={goal} message={message} busy={busy} />
       <ProgressPanel events={events} goal={goal} busy={busy} />
 
       <div className="composer">
