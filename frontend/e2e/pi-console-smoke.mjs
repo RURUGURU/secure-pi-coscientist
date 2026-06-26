@@ -23,23 +23,8 @@ function log(key, value) {
   console.log(`${key}=${value}`);
 }
 
-async function clickIfVisible(page, name, timeout = 1_500) {
-  const button = page.getByRole("button", { name });
-  try {
-    await button.first().waitFor({ state: "visible", timeout });
-    await button.first().click();
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 async function waitForVisibleText(page, text, timeout = 10_000) {
   await page.getByText(text, { exact: false }).first().waitFor({ state: "visible", timeout });
-}
-
-async function hasVisibleText(page, text) {
-  return page.getByText(text, { exact: false }).first().isVisible().catch(() => false);
 }
 
 async function run() {
@@ -63,54 +48,20 @@ async function run() {
     await waitForVisibleText(page, "API ready", 15_000);
     log("web_health", "ok");
 
-    await page.getByRole("button", { name: /Start Goal Session/i }).click();
-    await waitForVisibleText(page, "human approval required", 15_000);
+    await page.getByRole("button", { name: /Run Guided Demo/i }).click();
     log("goal_created", "ok");
-    log("proposal_created", "ok");
+    log("guided_demo_run", "ok");
 
-    const actions = [
-      { name: /Approve proposal/i, key: "proposal_approved" },
-      { name: /Run approved step/i, key: "approved_step_run" },
-      { name: /Acknowledge Review/i, key: "data_review_acknowledged" },
-      { name: /Finalize Report/i, key: "final_report_requested" },
-      { name: /Auto Continue/i, key: "auto_continue" },
-    ];
-
-    const seen = new Set();
-    for (let index = 0; index < 24; index += 1) {
-      if (await hasVisibleText(page, "Final public report from")) {
-        break;
-      }
-      let clicked = false;
-      for (const action of actions) {
-        if (await clickIfVisible(page, action.name)) {
-          seen.add(action.key);
-          log(action.key, "ok");
-          clicked = true;
-          await page.waitForTimeout(700);
-          break;
-        }
-      }
-      if (!clicked) {
-        await page.waitForTimeout(800);
-      }
-    }
-
-    await waitForVisibleText(page, "Final public report from", 20_000);
+    await waitForVisibleText(page, "Final public report from", timeoutMs);
     log("final_report", "ok");
+    await waitForVisibleText(page, "Download Evidence Summary", 5_000);
+    log("evidence_summary_export", "visible");
 
     if (screenshotPath) {
       const resolvedScreenshotPath = resolveRepoPath(screenshotPath);
       await mkdir(path.dirname(resolvedScreenshotPath), { recursive: true });
       await page.screenshot({ path: resolvedScreenshotPath, fullPage: true });
       log("screenshot_out", resolvedScreenshotPath);
-    }
-
-    if (!seen.has("proposal_approved")) {
-      throw new Error("proposal_approved_not_observed");
-    }
-    if (!seen.has("approved_step_run")) {
-      throw new Error("approved_step_run_not_observed");
     }
 
     log("ui_smoke", "ok");

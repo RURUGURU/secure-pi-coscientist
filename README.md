@@ -200,21 +200,24 @@ local_user_flow=started
 web_url=http://127.0.0.1:8765
 worker_url=http://127.0.0.1:<auto-port>
 dataset=retinamnist-public
-next_steps=Start Goal Session -> Approve proposal -> Run approved step -> Report
+next_steps=Run Guided Demo -> Review public report -> Download Evidence Summary
 ```
 
 브라우저에서 `web_url`을 열면 `PI Chat Console`이 먼저 보입니다. 처음에는
-포함된 공개 RetinaMNIST 질문으로 아래 순서대로 누르면 됩니다.
+`Demo Mode`에서 아래 순서로 확인합니다.
 
 ```text
-Start Goal Session
--> Approval Queue에서 Approve proposal
--> Run approved step
--> 다음 proposal이 필요하면 Send to PI
--> review가 뜨면 Acknowledge Review
--> Local GPU LLM proposal 확인
--> Finalize Report
+Run Guided Demo
+-> Final Report 확인
+-> Download Evidence Summary
 ```
+
+`Run Guided Demo`는 공개 RetinaMNIST 예시 goal을 만들고, approval gate,
+worker 실행, local LLM proposal, final report 생성을 같은 Web UI 흐름 안에서
+끝까지 진행합니다. 각 단계를 직접 보고 싶으면 `New Demo Session`을 누른 뒤
+`Start Goal Session`, `Approve proposal`, `Run approved step`, `Auto Continue`
+버튼을 순서대로 사용할 수 있습니다. `Reset Demo`는 현재 브라우저 화면만 초기화하고
+서버의 과거 public goal 기록은 삭제하지 않습니다.
 
 이 한 명령은 한 컴퓨터 안에서 두 역할을 동시에 실행합니다.
 

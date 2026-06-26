@@ -363,11 +363,19 @@ class WebGoalFlowTests(unittest.TestCase):
         self.assertIn("Capability Status", ui_source)
         self.assertIn("Start Goal Session", ui_source)
         self.assertIn("Auto Continue", ui_source)
+        self.assertIn("Demo Mode", ui_source)
+        self.assertIn("New Demo Session", ui_source)
+        self.assertIn("Run Guided Demo", ui_source)
+        self.assertIn("Reset Demo", ui_source)
+        self.assertIn("Download Evidence Summary", ui_source)
         self.assertIn("nextOperatorAction", ui_source)
         self.assertIn("OperatorReadiness", ui_source)
         self.assertIn("approveConsoleStep", app)
         self.assertIn("runApprovedConsoleStep", app)
         self.assertIn("finalizeConsoleReport", app)
+        self.assertIn("runGuidedDemo", app)
+        self.assertIn("resetDemoSession", app)
+        self.assertIn("downloadEvidenceSummary", app)
         self.assertIn("latestUnacknowledgedReview", ui_source)
         self.assertIn("acknowledgeLatestReviewFromQueue", app)
         self.assertIn("runApprovedStep", ui_source)
@@ -401,6 +409,20 @@ class WebGoalFlowTests(unittest.TestCase):
         self.assertIn("Local GPU LLM proposal", ui_source)
         self.assertIn("raw model text not released", ui_source)
         self.assertNotIn('evidence_refs: ["data-inventory"]', event_model)
+
+    def test_demo_mode_exports_public_evidence_summary_only(self) -> None:
+        event_model = self._frontend_source("frontend/src/lib/eventModel.js")
+        app = self._frontend_source("frontend/src/App.jsx")
+
+        self.assertIn("export function buildEvidenceSummary", event_model)
+        self.assertIn("public_events: events.map", event_model)
+        self.assertIn("summary: summarizeEvent(event)", event_model)
+        self.assertIn("title: titleForEvent(event)", event_model)
+        self.assertIn("downloadEvidenceSummary", app)
+        self.assertIn("buildEvidenceSummary({ health, goal, events })", app)
+        self.assertNotIn("raw_model_text", event_model)
+        self.assertNotIn("manifest_path", event_model)
+        self.assertNotIn("metrics_path", event_model)
 
     def test_goal_ui_uses_session_storage_for_web_token(self) -> None:
         root = Path(__file__).resolve().parents[1]

@@ -27,7 +27,7 @@ PYTHONPATH=src python3 scripts/run_local_user_flow.py
 ```
 
 브라우저에서 출력된 `web_url`을 열면 `PI Chat Console`이 먼저 보입니다.
-처음에는 포함된 synthetic 질문으로 아래 순서대로 누르면 됩니다.
+처음에는 포함된 공개 RetinaMNIST 질문으로 `Demo Mode`를 실행합니다.
 
 최신 전체 화면 캡처:
 [secure-pi-operator-console-redesign.png](assets/screenshots/secure-pi-operator-console-redesign.png)
@@ -36,13 +36,9 @@ PYTHONPATH=src python3 scripts/run_local_user_flow.py
 [secure-pi-operator-console-mobile.png](assets/screenshots/secure-pi-operator-console-mobile.png)
 
 ```text
-Start Goal Session
--> Approval Queue에서 Approve proposal
--> Run approved step
--> 다음 proposal이 필요하면 Send to PI
--> review가 뜨면 Acknowledge Review
--> Local GPU LLM proposal 확인
--> Finalize Report
+Run Guided Demo
+-> Final Report 확인
+-> Download Evidence Summary
 ```
 
 `Guided Flow`는 `Dataset preflight -> Class balance -> Metric analysis ->
@@ -50,8 +46,9 @@ Error analysis -> Model-card summary -> Local GPU LLM proposal -> Public report`
 순서를 보여줍니다. `Agent Event Stream`은
 PI, Human Gate, secure worker, local LLM, reporter의 public event를 대화처럼
 보여줍니다. `Approval Queue`는 실행 전 step 승인과 특별 review 승인을 분리해서
-보여줍니다. `Auto Continue`는 반복 클릭을 줄이고 싶을 때 현재 상태에 맞는 한
-단계를 자동으로 고릅니다.
+보여줍니다. 각 단계를 직접 보고 싶으면 `New Demo Session` 이후
+`Start Goal Session`, `Approve proposal`, `Run approved step`, `Auto Continue`
+를 순서대로 사용할 수 있습니다.
 
 `python3 -m unittest`와 `run_loopback_contract_check.py`는 사용자 첫 실행이
 아니라 개발/검증용 명령입니다.

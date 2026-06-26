@@ -31,11 +31,13 @@ import {
   actorForEvent,
   appendUniqueEvents,
   canFinalizeGuidedReport,
+  buildEvidenceSummary,
   cleanOperatorMessage,
   formatJson,
   goalTitleFromMessage,
   guidedDemoPrompt,
   guidedSteps,
+  hasFinalReport,
   isGuidedFlowComplete,
   latestEvent,
   latestProposal,
@@ -45,6 +47,8 @@ import {
   runtimeAlerts,
   summarizeEvent,
 } from "./lib/eventModel.js";
+
+const DEMO_AUTO_STEP_LIMIT = guidedSteps.length * 3 + 4;
 
 export function App() {
   const [token, setToken] = useState(getStoredToken());
@@ -109,6 +113,16 @@ export function App() {
     return { nextEvents, mergedEvents, goal: payload.goal || goal };
   }
 
+  async function reloadGoalEvents(goalId) {
+    const payload = await api.readEvents(token, goalId, 0);
+    const loadedEvents = payload.events || [];
+    const loadedGoal = payload.goal || null;
+    setGoal(loadedGoal);
+    setEvents(loadedEvents);
+    setCursor(Math.max(0, ...loadedEvents.map((event) => Number(event.seq || 0))));
+    return { goal: loadedGoal, events: loadedEvents };
+  }
+
   async function runTask(label, task) {
     setBusy(true);
     setError("");
@@ -139,6 +153,10 @@ export function App() {
 
   async function ensureGoal(objectiveText = message) {
     if (goal?.goal_id) return goal;
+    return createDemoGoal(objectiveText);
+  }
+
+  async function createDemoGoal(objectiveText = message) {
     const objective = cleanOperatorMessage(objectiveText) || guidedDemoPrompt;
     const payload = await api.createGoal(token, {
       title: goalTitleFromMessage(objective),
@@ -147,7 +165,7 @@ export function App() {
     setGoal(payload.goal);
     setEvents([]);
     setCursor(0);
-    await refreshEvents(payload.goal.goal_id, 0);
+    await reloadGoalEvents(payload.goal.goal_id);
     await loadRecentGoals().catch(() => []);
     return payload.goal;
   }
@@ -175,6 +193,21 @@ export function App() {
         await proposeGuidedStep(currentGoal, step, message);
       }
     });
+  }
+
+  function startNewDemoSession() {
+    runTask("new-demo", async () => {
+      await createDemoGoal(guidedDemoPrompt);
+      setMessage(guidedDemoPrompt);
+    });
+  }
+
+  function resetDemoSession() {
+    setGoal(null);
+    setEvents([]);
+    setCursor(0);
+    setMessage(guidedDemoPrompt);
+    setError("");
   }
 
   function sendConsoleMessage() {
@@ -241,15 +274,24 @@ export function App() {
 
   function downloadPublicReport() {
     if (!report) return;
-    const blob = new Blob([`${formatJson(report)}\n`], { type: "application/json" });
+    downloadJson(`${report.report_id || "secure-pi-public-report"}.json`, report);
+  }
+
+  function downloadJson(filename, value) {
+    const blob = new Blob([`${formatJson(value)}\n`], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = url;
-    anchor.download = `${report.report_id || "secure-pi-public-report"}.json`;
+    anchor.download = filename;
     document.body.appendChild(anchor);
     anchor.click();
     anchor.remove();
     URL.revokeObjectURL(url);
+  }
+
+  function downloadEvidenceSummary() {
+    const summary = buildEvidenceSummary({ health, goal, events });
+    downloadJson(`${goal?.goal_id || "secure-pi-demo"}-evidence-summary.json`, summary);
   }
 
   function resumeGoal() {
@@ -312,6 +354,63 @@ export function App() {
       if (step) {
         await proposeGuidedStep(currentGoal, step);
       }
+    });
+  }
+
+  async function advanceGuidedFlowOnce(currentGoal, currentEvents, currentState) {
+    const currentProposal = latestProposal(currentEvents);
+    if (currentState?.status === "blocked" || currentState?.phase === "blocked") {
+      throw new Error(currentState.blocked_reason || "goal_blocked");
+    }
+    if (latestUnacknowledgedReview(currentEvents)) {
+      await api.acknowledgeDataReview(token, currentGoal.goal_id, {
+        reason: "operator reviewed aggregate preflight caveat",
+      });
+      return;
+    }
+    if (currentState?.phase === "waiting_approval" && currentProposal && latestEvent(currentEvents, "human_approval_required")) {
+      await api.approveProposal(token, currentGoal.goal_id, {
+        step_id: currentProposal.step_id,
+        proposal_hash: currentProposal.proposal_hash,
+      });
+      await api.runApprovedStep(token, currentGoal.goal_id, {
+        step_id: currentProposal.step_id,
+        proposal_hash: currentProposal.proposal_hash,
+      });
+      return;
+    }
+    if (currentState?.phase === "waiting_for_llm" && currentProposal) {
+      await api.runApprovedStep(token, currentGoal.goal_id, {
+        step_id: currentProposal.step_id,
+        proposal_hash: currentProposal.proposal_hash,
+      });
+      return;
+    }
+    if (canFinalizeGuidedReport(currentEvents)) {
+      await api.finalizeReport(token, currentGoal.goal_id, {
+        title: "Synthetic co-scientist public report",
+      });
+      return;
+    }
+    const step = nextGuidedStep(currentEvents);
+    if (step) {
+      await proposeGuidedStep(currentGoal, step);
+    }
+  }
+
+  function runGuidedDemo() {
+    runTask("run-guided-demo", async () => {
+      const initialGoal = !goal?.goal_id || hasFinalReport(events) ? await createDemoGoal(guidedDemoPrompt) : goal;
+      let snapshot = await reloadGoalEvents(initialGoal.goal_id);
+      for (let index = 0; index < DEMO_AUTO_STEP_LIMIT; index += 1) {
+        if (hasFinalReport(snapshot.events)) {
+          await loadRecentGoals().catch(() => []);
+          return;
+        }
+        await advanceGuidedFlowOnce(initialGoal, snapshot.events, snapshot.goal || initialGoal);
+        snapshot = await reloadGoalEvents(initialGoal.goal_id);
+      }
+      throw new Error("guided_demo_step_limit_reached");
     });
   }
 
@@ -379,6 +478,28 @@ export function App() {
             </div>
 
             <div className="composer">
+              <div className="demo-mode-panel">
+                <div>
+                  <strong>Demo Mode</strong>
+                  <span>{report ? "report ready" : goal?.goal_id ? "session active" : "ready"}</span>
+                </div>
+                <button type="button" onClick={startNewDemoSession} disabled={busy}>
+                  <Sparkles size={16} />
+                  New Demo Session
+                </button>
+                <button type="button" className="primary" onClick={runGuidedDemo} disabled={busy}>
+                  <RefreshCw size={16} />
+                  Run Guided Demo
+                </button>
+                <button type="button" onClick={resetDemoSession} disabled={busy}>
+                  <RefreshCw size={16} />
+                  Reset Demo
+                </button>
+                <button type="button" onClick={downloadEvidenceSummary} disabled={!events.length}>
+                  <Download size={16} />
+                  Download Evidence Summary
+                </button>
+              </div>
               <label>
                 <span>연구 질문</span>
                 <textarea value={message} onChange={(event) => setMessage(event.target.value)} rows={4} />

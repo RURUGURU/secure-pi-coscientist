@@ -9,7 +9,7 @@
 | --- | --- | --- |
 | React/Vite Web UI | 완료 | `frontend/` source와 `src/pi_agent/web/static/` build |
 | Goal / approval loop | 완료 | `tests/test_goal_loop.py`, `tests/test_web_goal_flow.py` |
-| Data-analysis commands | 완료 | `analyze_data`, `analyze_metrics`, `analyze_errors` |
+| Data-analysis commands | 완료 | `analyze_data`, `analyze_class_balance`, `analyze_metrics`, `analyze_errors`, `draft_model_card` |
 | Local LLM boundary | 완료 | `llama.cpp` unavailable/ready 경로 테스트 |
 | Public release validator | 완료 | card/event/report validator tests |
 | PC2 worker API | 완료 | token, allowlist, direct-IP checks |
@@ -22,18 +22,17 @@
 사용 흐름:
 
 ```text
-Start Goal Session
--> Approval Queue에서 Approve proposal
--> Run approved step
--> 다음 proposal은 Send to PI 또는 Auto Continue
--> Dataset preflight / Metric analysis / Error analysis 확인
--> Local GPU LLM proposal 확인
+Run Guided Demo
+-> Dataset preflight / Class balance / Metric analysis / Error analysis 확인
+-> Model-card summary / Local GPU LLM proposal 확인
 -> Final Report 확인
+-> Download Evidence Summary
 ```
 
 완료 기준:
 
-- `Guided Flow`가 5단계 진행 상태를 보여준다.
+- `Demo Mode`가 새 session, guided run, reset, evidence summary export를 제공한다.
+- `Guided Flow`가 7단계 진행 상태를 보여준다.
 - local LLM 단계가 `Local GPU LLM proposal`로 보인다.
 - raw LLM text는 공개되지 않고 public event만 보인다.
 - README 첫 화면에서 이 흐름을 이해할 수 있다.

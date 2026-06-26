@@ -514,6 +514,47 @@ p {
   gap: 10px;
 }
 
+.demo-mode-panel {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  align-items: stretch;
+  border: 1px solid #c4ddea;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #f7fcff, #eef7fb);
+  padding: 8px;
+}
+
+.demo-mode-panel > div {
+  display: grid;
+  grid-column: 1 / -1;
+  align-content: center;
+  gap: 2px;
+  min-height: 42px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  padding: 8px 10px;
+}
+
+.demo-mode-panel strong {
+  color: var(--blue-strong);
+  font-size: 13px;
+  line-height: 1.1;
+}
+
+.demo-mode-panel span {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 850;
+}
+
+.demo-mode-panel button {
+  min-height: 42px;
+  padding: 0 9px;
+  white-space: normal;
+}
+
 .composer label {
   display: grid;
   gap: 6px;
@@ -1099,6 +1140,7 @@ pre {
   .chat-log {
     max-height: 560px;
   }
+
 }
 
 @media (max-width: 860px) {
@@ -1147,6 +1189,10 @@ pre {
   }
 
   .composer-actions {
+    grid-template-columns: 1fr;
+  }
+
+  .demo-mode-panel {
     grid-template-columns: 1fr;
   }
 

@@ -203,6 +203,50 @@ export function canFinalizeGuidedReport(events) {
   return isGuidedFlowComplete(events) && !hasFinalReport(events);
 }
 
+export function buildEvidenceSummary({ health, goal, events }) {
+  const report = newestReport(events);
+  const completed = [...completedCommandSet(events)].sort();
+  return {
+    schema_version: 1,
+    goal: goal
+      ? {
+          goal_id: goal.goal_id,
+          title: goal.title,
+          status: goal.status,
+          phase: goal.phase,
+        }
+      : null,
+    worker: {
+      configured: Boolean(health?.worker_configured),
+      endpoint_kind: health?.worker_endpoint_kind || "unknown",
+      run_mode: health?.run_mode || "unknown",
+    },
+    counts: {
+      public_events: events.length,
+      completed_commands: completed.length,
+    },
+    completed_commands: completed,
+    final_report: report
+      ? {
+          report_id: report.report_id,
+          title: report.title,
+          status: report.status,
+          section_count: Array.isArray(report.sections) ? report.sections.length : 0,
+          source_card_count: Array.isArray(report.source_card_ids) ? report.source_card_ids.length : 0,
+          public_event_count: Array.isArray(report.public_event_ids) ? report.public_event_ids.length : 0,
+        }
+      : null,
+    public_events: events.map((event) => ({
+      seq: event.seq,
+      event_id: event.event_id,
+      event_type: event.event_type,
+      actor: actorForEvent(event),
+      title: titleForEvent(event),
+      summary: summarizeEvent(event),
+    })),
+  };
+}
+
 export function appendUniqueEvents(previous, next) {
   const seen = new Set(previous.map((event) => event.event_id));
   return [...previous, ...next.filter((event) => !seen.has(event.event_id))];

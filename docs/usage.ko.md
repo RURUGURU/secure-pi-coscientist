@@ -13,22 +13,20 @@ PYTHONPATH=src python3 scripts/run_local_user_flow.py
 ```
 
 브라우저에서 터미널에 출력된 `web_url`을 열면 `PI Chat Console`이 먼저
-보입니다. 처음에는 포함된 공개 RetinaMNIST 예시 질문으로 아래 순서대로
-누르면 됩니다.
+보입니다. 처음에는 `Demo Mode`에서 아래 순서대로 누릅니다.
 
 ```text
-Start Goal Session
--> Approval Queue에서 Approve proposal
--> Run approved step
--> 다음 proposal이 필요하면 Send to PI
--> review가 뜨면 Acknowledge Review
--> Local GPU LLM proposal 확인
--> Finalize Report
+Run Guided Demo
+-> Final Report 확인
+-> Download Evidence Summary
 ```
 
 이 흐름에서 확인하는 것은 다음입니다.
 
-- `Start Goal Session`이 입력창의 질문을 goal objective로 만들고 첫 step proposal을 처리한다.
+- `Run Guided Demo`가 공개 RetinaMNIST 예시 goal을 만들고 승인/실행/report 생성 흐름을 끝까지 진행한다.
+- `New Demo Session`은 새 public goal session을 만들고, `Reset Demo`는 현재 브라우저 화면만 초기화한다.
+- `Download Evidence Summary`는 raw payload가 아니라 public event 요약만 JSON으로 저장한다.
+- `Start Goal Session`은 입력창의 질문을 goal objective로 만들고 첫 step proposal을 처리한다.
 - `Approval Queue`에서 proposal_hash, command, args를 보고 `Approve proposal`로 승인한다.
 - `Run approved step`이 승인된 proposal_hash와 같은 step만 PC2 secure worker에 보낸다.
 - `Auto Continue`가 필요하면 현재 상태에 맞춰 실행, review 승인, local LLM 재시도, report finalize 중 한 단계를 고른다.

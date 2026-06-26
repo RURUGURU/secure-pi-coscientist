@@ -94,22 +94,21 @@ together:
 PYTHONPATH=src python3 scripts/run_local_user_flow.py
 ```
 
-Open the printed `web_url`. The `PI Chat Console` appears first. You can use
-the included synthetic prompt for the first run:
+Open the printed `web_url`. The `PI Chat Console` appears first. Use
+`Demo Mode` for the first run:
 
 ```text
-Start Goal Session
--> Approve proposal in Approval Queue
--> Run approved step
--> use Send to PI or Auto Continue for the next proposal
+Run Guided Demo
 -> review Final Report
+-> Download Evidence Summary
 ```
 
+`Run Guided Demo` creates the public RetinaMNIST smoke goal and advances the
+approval, secure worker, local LLM, and final report flow inside the same Web UI.
 `Agent Conversation` renders PI, Human Gate, secure worker, local LLM, and
-reporter public events as a readable flow. `Approval Queue` separates normal
-step approval from special review acknowledgements. `Auto Continue` can select
-one next safe action from the current goal state when you want fewer manual
-clicks.
+reporter public events as a readable flow. `Approval Queue` still separates
+normal step approval from special review acknowledgements when you step through
+the demo manually.
 
 This is the user-facing path. `python3 -m unittest` and
 `run_loopback_contract_check.py` are developer/verification commands.
