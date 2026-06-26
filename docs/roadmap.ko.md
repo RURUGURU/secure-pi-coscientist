@@ -9,11 +9,11 @@
 | --- | --- | --- |
 | React/Vite Web UI | 완료 | `frontend/` source와 `src/pi_agent/web/static/` build |
 | Goal / approval loop | 완료 | `tests/test_goal_loop.py`, `tests/test_web_goal_flow.py` |
-| Data-analysis commands | 완료 | `analyze_data`, `analyze_class_balance`, `analyze_metrics`, `analyze_errors`, `draft_model_card` |
+| Data-analysis commands | 완료 | `analyze_data`, `analyze_class_balance`, `analyze_metrics`, `analyze_errors`, `analyze_subgroup_metrics`, `draft_model_card` |
 | Local LLM boundary | 완료 | `llama.cpp` unavailable/ready 경로 테스트 |
 | Public release validator | 완료 | card/event/report validator tests |
 | PC2 worker API | 완료 | token, allowlist, direct-IP checks |
-| PC2 GPU 운영 템플릿 | 완료 | `deploy/pc2/` templates, reboot recovery prerequisite checker |
+| PC2 GPU 운영 템플릿 | 완료 | `deploy/pc2/` templates, reboot recovery prerequisite checker, post-reboot worker smoke |
 
 ## 1단계: 사용자 데모 고정
 
@@ -81,6 +81,8 @@ PYTHONPATH=src python3 scripts/check_pc2_reboot_recovery.py --session-id demo-re
 완료 기준:
 
 - PC1에서 `check_direct_ip.py --run-check --check-llm`가 통과한다.
+- PC1에서 `run_post_reboot_worker_smoke.py`가 remote UI preflight와 direct worker
+  contract를 한 번에 통과한다.
 - Web UI에서 final report까지 생성된다.
 - evidence file에는 raw endpoint, token, private path가 남지 않는다.
 
@@ -95,6 +97,10 @@ PYTHONPATH=src python3 scripts/check_direct_ip.py \
   --artifact-id pub-report-abc123 \
   --session-id demo-session-001 \
   --evidence-out runs/direct_ip_check/pc1_to_pc2_with_llm.json
+
+PYTHONPATH=src python3 scripts/run_post_reboot_worker_smoke.py \
+  --worker-env-file ./pc2-worker.env \
+  --session-id post-reboot-smoke
 ```
 
 ## 4단계: go/no-go evidence gate
@@ -122,11 +128,11 @@ PYTHONPATH=src python3 scripts/pi_agent_go_no_go.py \
   --direct-ip runs/direct_ip_check/pc1_to_pc2_with_llm.json
 ```
 
-## 5단계: capability 추가 예시
+## 5단계: capability 추가 예시 완료
 
 목표: 사용자가 직접 PI Agent capability/addon을 만들 수 있어야 합니다.
 
-첫 추가 후보:
+구현된 작은 예시:
 
 ```text
 analyze_subgroup_metrics
@@ -141,10 +147,21 @@ analyze_subgroup_metrics
 
 완료 기준:
 
-- command registry에 등록된다.
-- worker command가 public card를 반환한다.
-- report finalizer가 해당 card를 안전하게 포함한다.
-- authoring 문서에 “새 capability 추가 절차”가 실제 코드 기준으로 정리된다.
+- command registry에 등록된다. 완료.
+- worker command가 public card를 반환한다. 완료.
+- report finalizer가 해당 card를 안전하게 포함한다. 완료.
+- authoring 문서에 “새 capability 추가 절차”가 실제 코드 기준으로 정리된다. 완료.
+
+검증:
+
+```bash
+PYTHONPATH=src python3 -m unittest \
+  tests.test_data_analysis_addons.DataAnalysisAddonTests.test_subgroup_metrics_reports_public_metric_gaps \
+  tests.test_secure_worker.SecureWorkerTests.test_analyze_subgroup_metrics_runs_through_worker_with_metrics_id_only \
+  -v
+```
+
+다음 capability를 추가할 때도 같은 checklist를 사용합니다.
 
 ## 6단계: 발표/README 마감
 

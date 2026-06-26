@@ -87,6 +87,7 @@ LLM step은 PC1이 쓴 임의 텍스트를 그대로 받지 않습니다. PC1 go
 | direct numeric-IP PC1/PC2 검증 스크립트 | 구현 |
 | loopback worker/client/report 계약 검증 | 구현 |
 | PC2 재부팅 복구 전제조건 검사 | 구현 |
+| PC1 post-reboot worker smoke runner | 구현 |
 | local `llama.cpp` backend boundary | 구현 |
 | PI Agent capability 실행 구조 | 구현 |
 | Sentinel/public release validator | 구현 |
