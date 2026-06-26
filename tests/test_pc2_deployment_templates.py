@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 
@@ -133,6 +134,7 @@ class PC2DeploymentTemplateTests(unittest.TestCase):
             self.assertTrue(env_file.exists())
             self.assertTrue(service_file.exists())
             self.assertIn("PI_AGENT_WORKER_TOKEN=<replace-with-random-session-token>", env_file.read_text())
+            self.assertIn(f"PI_AGENT_PYTHON={sys.executable}", env_file.read_text())
             self.assertIn("run-worker-from-env.sh", service_file.read_text())
             self.assertIn(str(self.root), env_file.read_text())
             self.assertIn(str(runtime_dir / "worker.env"), service_file.read_text())
@@ -205,6 +207,8 @@ class PC2DeploymentTemplateTests(unittest.TestCase):
                     "127.0.0.1",
                     "--allowed-client",
                     "127.0.0.1",
+                    "--python-path",
+                    "/usr/bin/python3",
                     "--dry-run-systemctl",
                 ],
                 text=True,
@@ -219,6 +223,7 @@ class PC2DeploymentTemplateTests(unittest.TestCase):
             self.assertTrue((systemd_dir / "pi-agent-worker.service").exists())
 
             env_text = (runtime_dir / "worker.env").read_text()
+            self.assertIn("PI_AGENT_PYTHON=/usr/bin/python3", env_text)
             token_line = next(line for line in env_text.splitlines() if line.startswith("PI_AGENT_WORKER_TOKEN="))
             generated_token = token_line.split("=", 1)[1]
             self.assertGreaterEqual(len(generated_token), 32)

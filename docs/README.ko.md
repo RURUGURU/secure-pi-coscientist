@@ -15,7 +15,8 @@
 | 5 | [coscientist_comparison.ko.md](coscientist_comparison.ko.md) | 논문형 co-scientist와 이 시스템의 차이 |
 | 6 | [verification_report.md](verification_report.md) | 검증 범위와 필요한 evidence |
 | 7 | [../deploy/pc2/README.ko.md](../deploy/pc2/README.ko.md) | 리눅스 PC2 GPU llama.cpp + worker 운영 템플릿 |
-| 8 | [roadmap.ko.md](roadmap.ko.md) | 남은 작업과 단계별 완료 기준 |
+| 8 | [demo_checkpoint_2026-06-26.ko.md](demo_checkpoint_2026-06-26.ko.md) | private demo checkpoint에서 확인한 실행 상태 |
+| 9 | [roadmap.ko.md](roadmap.ko.md) | 남은 작업과 단계별 완료 기준 |
 
 ## 처음 실행
 
@@ -115,6 +116,7 @@ PYTHONPATH=src python3 scripts/run_fresh_checkout_smoke.py
 - [architecture.md](architecture.md): 전체 구조
 - [implementation_plan.md](implementation_plan.md): 구현 단계와 범위
 - [roadmap.ko.md](roadmap.ko.md): 남은 작업과 단계별 완료 기준
+- [demo_checkpoint_2026-06-26.ko.md](demo_checkpoint_2026-06-26.ko.md): private demo checkpoint 검증 상태
 - [direct_ip_access.md](direct_ip_access.md): 상세 direct-IP runbook
 - [../deploy/pc2/README.ko.md](../deploy/pc2/README.ko.md): PC2 GPU/server 운영 템플릿
 - [coscientist_comparison.ko.md](coscientist_comparison.ko.md): 외부 co-scientist 대비 범위

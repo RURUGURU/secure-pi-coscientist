@@ -54,6 +54,7 @@ def _render_worker_env(
     template: str,
     *,
     repo_dir: Path,
+    python_path: str,
     bind_host: str,
     allowed_client: str,
     generate_token: bool,
@@ -61,7 +62,7 @@ def _render_worker_env(
 ) -> str:
     content = template
     content = _replace_env_value(content, "PI_AGENT_REPO_DIR", str(repo_dir))
-    content = _replace_env_value(content, "PI_AGENT_PYTHON", str(repo_dir / ".venv" / "bin" / "python"))
+    content = _replace_env_value(content, "PI_AGENT_PYTHON", python_path)
     content = _replace_env_value(content, "HF_CACHE_DIR", str(repo_dir / ".cache" / "huggingface"))
     if bind_host:
         content = _replace_env_value(content, "PI_AGENT_PC2_BIND_HOST", bind_host)
@@ -111,6 +112,11 @@ def main() -> int:
     )
     parser.add_argument("--bind-host", default="", help="PC2 private bind IP to write into worker.env.")
     parser.add_argument("--allowed-client", default="", help="PC1 private IP allowlist value to write into worker.env.")
+    parser.add_argument(
+        "--python-path",
+        default=sys.executable,
+        help="Python interpreter used by the worker service. Defaults to the interpreter running this script.",
+    )
     parser.add_argument("--generate-token", action="store_true", help="Generate PI_AGENT_WORKER_TOKEN in worker.env without printing it.")
     parser.add_argument(
         "--with-example-registry",
@@ -143,6 +149,7 @@ def main() -> int:
     env_content = _render_worker_env(
         env_template.read_text(encoding="utf-8"),
         repo_dir=repo_dir,
+        python_path=args.python_path.strip() or sys.executable,
         bind_host=args.bind_host.strip(),
         allowed_client=args.allowed_client.strip(),
         generate_token=args.generate_token,

@@ -402,6 +402,7 @@ class DirectIpCheckScriptTests(unittest.TestCase):
         self.assertIn("$env:PI_AGENT_SESSION_ID = \"demo-session-001\"", result.stdout)
         self.assertIn("python3 scripts/check_pc2_readiness.py", result.stdout)
         self.assertIn("py -3 scripts/check_direct_ip.py", result.stdout)
+        self.assertIn("scripts/run_remote_ui_demo.py", result.stdout)
         self.assertIn("py -3 scripts/pi_agent_go_no_go.py", result.stdout)
         self.assertIn('--worker-url "http://<pc2-private-ip>:9000"', result.stdout)
         self.assertIn('--allow-client "<pc1-private-ip>"', result.stdout)
@@ -472,6 +473,109 @@ class DirectIpCheckScriptTests(unittest.TestCase):
         self.assertNotIn("local_ipv4_candidates=", result.stdout)
         self.assertNotIn("example_worker_url=", result.stdout)
         self.assertNotIn("http://127.0.0.1:9", result.stdout)
+
+    def test_run_remote_ui_demo_check_only_reads_env_without_token_leak(self) -> None:
+        token = "remote-ui-secret-token"
+
+        class HealthHandler(BaseHTTPRequestHandler):
+            def log_message(self, fmt: str, *args: object) -> None:
+                return
+
+            def do_GET(self) -> None:
+                if self.headers.get("Authorization") != f"Bearer {token}":
+                    self.send_response(401)
+                    self.end_headers()
+                    return
+                body = json.dumps(
+                    {
+                        "status": "ok",
+                        "command_count": 12,
+                        "registry": {"dataset_manifest_count": 2},
+                        "llm": {"status": "configured"},
+                    },
+                    sort_keys=True,
+                ).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), HealthHandler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        host, port = server.server_address
+        try:
+            with TemporaryDirectory() as temp_dir:
+                env_file = Path(temp_dir) / "worker.env"
+                env_file.write_text(
+                    "\n".join(
+                        [
+                            f"PI_AGENT_PC2_BIND_HOST={host}",
+                            f"PI_AGENT_WORKER_PORT={port}",
+                            f"PI_AGENT_WORKER_TOKEN={token}",
+                        ]
+                    ),
+                    encoding="utf-8",
+                )
+                env = dict(os.environ)
+                env["PI_WORKER_URL"] = "http://127.0.0.1:9"
+                env["PI_AGENT_WORKER_TOKEN"] = "stale-parent-token"
+                result = subprocess.run(
+                    [
+                        sys.executable,
+                        "scripts/run_remote_ui_demo.py",
+                        "--worker-env-file",
+                        str(env_file),
+                        "--check-only",
+                    ],
+                    cwd=Path(__file__).resolve().parents[1],
+                    env=env,
+                    text=True,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    check=False,
+                    timeout=10,
+                )
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=5)
+
+        self.assertEqual(0, result.returncode, msg=result.stdout + result.stderr)
+        self.assertIn("worker_health=ok", result.stdout)
+        self.assertIn("worker_commands=12", result.stdout)
+        self.assertIn("worker_registry_manifests=2", result.stdout)
+        self.assertIn("worker_llm=configured", result.stdout)
+        self.assertIn("remote_ui_demo_check=ok", result.stdout)
+        self.assertNotIn(token, result.stdout)
+        self.assertNotIn("stale-parent-token", result.stdout)
+        self.assertNotIn("PI_AGENT_WORKER_TOKEN", result.stdout)
+        self.assertNotIn("worker.env", result.stdout)
+
+    def test_run_remote_ui_demo_rejects_public_worker_url_without_token_leak(self) -> None:
+        result = subprocess.run(
+            [
+                sys.executable,
+                "scripts/run_remote_ui_demo.py",
+                "--worker-url",
+                "https://example.com:9000",
+                "--worker-token",
+                "remote-ui-secret-token",
+                "--check-only",
+            ],
+            cwd=Path(__file__).resolve().parents[1],
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
+            timeout=10,
+        )
+
+        self.assertEqual(2, result.returncode, msg=result.stdout + result.stderr)
+        self.assertIn("remote_ui_demo=failed", result.stdout)
+        self.assertIn("error=worker_url_not_private", result.stdout)
+        self.assertNotIn("remote-ui-secret-token", result.stdout)
 
     def test_check_direct_ip_does_not_echo_health_response_body(self) -> None:
         class SensitiveHealthHandler(BaseHTTPRequestHandler):

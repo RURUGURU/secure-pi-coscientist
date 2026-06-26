@@ -54,7 +54,7 @@ PYTHONPATH=src python3 scripts/run_secure_worker.py \
 The PC2 worker process supports `/api/health` and `/api/worker/step`. The PC1 web process can create a durable goal, propose one step, approve it, and run the approved step against the configured PC2 worker.
 
 For PC1 Web UI sessions that call a local LLM through PC2, set
-`PI_WORKER_TIMEOUT_SECONDS=60` before starting `scripts/run_web_demo.py`.
+`PI_WORKER_TIMEOUT_SECONDS=60` before starting `scripts/run_remote_ui_demo.py`.
 The default is 10 seconds, which can be too short for the first llama.cpp
 request on small or cold systems.
 
@@ -93,10 +93,12 @@ ssh -N -L 127.0.0.1:19100:127.0.0.1:9101 <pc2-ssh-alias>
 PC1 Web UI:
 
 ```bash
-export PI_WORKER_URL=http://127.0.0.1:19100
 export PI_AGENT_WORKER_TOKEN='<same-worker-token>'
 export PI_AGENT_WEB_TOKEN='<web-ui-token>'
-PYTHONPATH=src python3 scripts/run_web_demo.py --host 127.0.0.1 --port 8765
+PYTHONPATH=src python3 scripts/run_remote_ui_demo.py \
+  --worker-url http://127.0.0.1:19100 \
+  --host 127.0.0.1 \
+  --port 8765
 ```
 
 This tunnel mode is useful for safer operator demos. It is not a replacement
@@ -560,9 +562,11 @@ Start the PC1 web UI with the worker location and shared worker token:
 
 ```bash
 export PI_AGENT_WEB_TOKEN='<web-session-token>'
-export PI_WORKER_URL='http://<pc2-ip>:9000'
 export PI_AGENT_WORKER_TOKEN='<worker-session-token>'
-PYTHONPATH=src python3 scripts/run_web_demo.py --host 127.0.0.1 --port 8765
+PYTHONPATH=src python3 scripts/run_remote_ui_demo.py \
+  --worker-url 'http://<pc2-ip>:9000' \
+  --host 127.0.0.1 \
+  --port 8765
 ```
 
 In the browser:

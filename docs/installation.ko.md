@@ -77,7 +77,8 @@ fresh_checkout_smoke=ok
 
 ## 4. React/Vite UI build
 
-일반 사용자는 이미 build된 UI를 `run_web_demo.py`로 바로 볼 수 있습니다. UI
+일반 사용자는 이미 build된 UI를 `run_local_user_flow.py` 또는
+`run_remote_ui_demo.py`로 바로 볼 수 있습니다. UI
 source를 수정한 경우에만 아래 명령으로 `src/pi_agent/web/static/` build output을
 갱신합니다.
 

@@ -91,10 +91,15 @@ safe_demo -> completed
 phi_leak -> blocked_by_sentinel_v1
 ```
 
-## 3. Web UI만 따로 실행
+## 3. PC2 worker에 붙어 Web UI 실행
 
 ```bash
-PYTHONPATH=src python3 scripts/run_web_demo.py --host 127.0.0.1 --port 8765
+export PI_WORKER_TIMEOUT_SECONDS=60
+
+PYTHONPATH=src python3 scripts/run_remote_ui_demo.py \
+  --worker-env-file ./pc2-worker.env \
+  --host 127.0.0.1 \
+  --port 8765
 ```
 
 브라우저에서 엽니다.
@@ -107,7 +112,10 @@ http://127.0.0.1:8765
 
 ```bash
 export PI_AGENT_WEB_TOKEN='<random-session-token>'
-PYTHONPATH=src python3 scripts/run_web_demo.py --host 127.0.0.1 --port 8765
+PYTHONPATH=src python3 scripts/run_remote_ui_demo.py \
+  --worker-env-file ./pc2-worker.env \
+  --host 127.0.0.1 \
+  --port 8765
 ```
 
 `--host`를 `0.0.0.0`, LAN IP, 또는 overlay/private IP처럼 loopback이 아닌
@@ -118,9 +126,13 @@ bind를 시도하면 서버는 시작하지 않고 `web_token_required_for_non_l
 브라우저 UI는 token을 현재 탭 session에만 저장합니다. 공유 브라우저 프로필,
 화면 녹화, 원격 지원 세션에서는 사용 후 탭을 닫고 token을 재사용하지 마세요.
 
-주의: `run_web_demo.py`는 Web UI만 띄웁니다. worker가 연결되어 있지 않으면
-승인 후 실행 단계에서 `worker_unavailable`이 나올 수 있습니다. 처음 사용자는
-`run_local_user_flow.py`를 먼저 쓰는 것이 맞습니다.
+`pc2-worker.env`는 PC2의 `.runtime/worker.env`를 PC1으로 안전하게 복사한 파일입니다.
+이 파일에는 worker token이 들어 있으므로 Git에 커밋하지 말고, 화면 공유 중에는
+열어두지 않습니다. env 파일을 쓰지 않는 경우에는 `--worker-url
+http://<pc2-private-ip>:9000`와 `PI_AGENT_WORKER_TOKEN` 환경변수를 함께 사용합니다.
+
+주의: `run_web_demo.py`는 Web UI만 띄우는 낮은 수준의 명령입니다. PC2 worker까지
+붙여 사용하는 일반 흐름은 `run_remote_ui_demo.py`가 더 안전합니다.
 
 ## 4. Goal mode 기본 흐름
 

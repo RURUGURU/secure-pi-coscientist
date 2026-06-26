@@ -179,7 +179,10 @@ phi_leak -> blocked_by_sentinel_v1
 ## Web UI
 
 ```bash
-PYTHONPATH=src python3 scripts/run_web_demo.py --host 127.0.0.1 --port 8765
+PYTHONPATH=src python3 scripts/run_remote_ui_demo.py \
+  --worker-env-file ./pc2-worker.env \
+  --host 127.0.0.1 \
+  --port 8765
 ```
 
 Open:
@@ -192,7 +195,10 @@ For a shared or remote-access machine, enable an API token:
 
 ```bash
 export PI_AGENT_WEB_TOKEN='<random-session-token>'
-PYTHONPATH=src python3 scripts/run_web_demo.py --host 127.0.0.1 --port 8765
+PYTHONPATH=src python3 scripts/run_remote_ui_demo.py \
+  --worker-env-file ./pc2-worker.env \
+  --host 127.0.0.1 \
+  --port 8765
 ```
 
 ## Optional PC1/PC2 Direct-IP Run

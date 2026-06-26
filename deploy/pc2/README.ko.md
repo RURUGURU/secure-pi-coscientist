@@ -35,7 +35,8 @@ python -m pip install -e .
 ```bash
 deploy/pc2/quickstart-user-service.sh \
   --bind-host "<pc2-private-ip>" \
-  --allowed-client "<pc1-private-ip>"
+  --allowed-client "<pc1-private-ip>" \
+  --python-path "$(command -v python3)"
 nano .runtime/worker.env
 systemctl --user daemon-reload
 systemctl --user enable --now pi-agent-worker.service
@@ -47,6 +48,7 @@ systemctl --user enable --now pi-agent-worker.service
 deploy/pc2/quickstart-user-service.sh \
   --bind-host "<pc2-private-ip>" \
   --allowed-client "<pc1-private-ip>" \
+  --python-path "$(command -v python3)" \
   --dry-run-systemctl
 ```
 
@@ -59,6 +61,7 @@ PYTHONPATH=src python3 scripts/prepare_pc2_runtime.py \
   --repo-dir "$PWD" \
   --bind-host "<pc2-private-ip>" \
   --allowed-client "<pc1-private-ip>" \
+  --python-path "$(command -v python3)" \
   --generate-token \
   --with-example-registry
 nano .runtime/worker.env
@@ -66,9 +69,12 @@ systemctl --user daemon-reload
 systemctl --user enable --now pi-agent-worker.service
 ```
 
-`--generate-token`은 token을 `.runtime/worker.env`에만 기록하고 stdout에는 출력하지
-않습니다. `--with-example-registry`는 포함된 synthetic/RetinaMNIST 예시 파일을
-registry에 등록해 처음 실행할 때 바로 Web UI smoke를 할 수 있게 합니다.
+`--python-path`는 worker service가 사용할 Python입니다. PC2에 `.venv`가 없거나
+`python3-venv`가 설치되지 않은 서버에서는 `$(command -v python3)`처럼 현재
+system Python을 명시하는 것이 가장 단순합니다. `--generate-token`은 token을
+`.runtime/worker.env`에만 기록하고 stdout에는 출력하지 않습니다.
+`--with-example-registry`는 포함된 synthetic/RetinaMNIST 예시 파일을 registry에
+등록해 처음 실행할 때 바로 Web UI 흐름을 확인할 수 있게 합니다.
 `--enable-user-service --dry-run-systemctl` 또는
 `--start-user-service --dry-run-systemctl`로 실제 systemd 명령 실행 전 어떤
 명령이 나갈지 먼저 확인할 수 있습니다.
@@ -291,7 +297,10 @@ PYTHONPATH=src python3 scripts/check_direct_ip.py \
   --session-id demo-session-001 \
   --evidence-out runs/direct_ip_check/pc1_to_pc2_with_llm.json
 
-PYTHONPATH=src python3 scripts/run_web_demo.py --host 127.0.0.1 --port 8765
+PYTHONPATH=src python3 scripts/run_remote_ui_demo.py \
+  --worker-env-file ./pc2-worker.env \
+  --host 127.0.0.1 \
+  --port 8765
 ```
 
 브라우저에서 `http://127.0.0.1:8765`를 열고:

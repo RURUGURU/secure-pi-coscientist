@@ -164,11 +164,13 @@ PYTHONPATH=src python3 scripts/validate_direct_ip_evidence.py \
 PC1에서:
 
 ```bash
-export PI_WORKER_URL='http://<pc2-private-ip>:9000'
-export PI_AGENT_WORKER_TOKEN='<same-random-session-token>'
 export PI_AGENT_WEB_TOKEN='<web-session-token>'
+export PI_WORKER_TIMEOUT_SECONDS=60
 
-PYTHONPATH=src python3 scripts/run_web_demo.py --host 127.0.0.1 --port 8765
+PYTHONPATH=src python3 scripts/run_remote_ui_demo.py \
+  --worker-env-file ./pc2-worker.env \
+  --host 127.0.0.1 \
+  --port 8765
 ```
 
 브라우저:

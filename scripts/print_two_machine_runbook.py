@@ -115,8 +115,7 @@ def _pc1_web_lines(platform_name: str, port: int) -> list[str]:
         "step=4 pc1_web_goal_loop",
         _set_env(platform_name, "PI_AGENT_WEB_TOKEN", TOKEN_PLACEHOLDER),
         _set_env(platform_name, "PI_AGENT_WORKER_TOKEN", TOKEN_PLACEHOLDER),
-        _set_env(platform_name, "PI_WORKER_URL", worker_url),
-        f"{py} scripts/run_web_demo.py --host 127.0.0.1 --port 8765",
+        f"{py} scripts/run_remote_ui_demo.py --worker-url {_arg(worker_url)} --host 127.0.0.1 --port 8765",
     ]
 
 

@@ -277,6 +277,7 @@ PYTHONPATH=src python3 scripts/prepare_pc2_runtime.py \
   --repo-dir "$PWD" \
   --bind-host "<pc2-private-ip>" \
   --allowed-client "<pc1-private-ip>" \
+  --python-path "$(command -v python3)" \
   --generate-token \
   --with-example-registry
 
@@ -315,19 +316,24 @@ PYTHONPATH=src python3 scripts/run_secure_worker.py \
   --port 9000
 ```
 
-PC1은 worker URL과 token만 알고 Web UI를 실행합니다.
+PC1은 worker URL과 token만 알고 Web UI를 실행합니다. PC2의 `.runtime/worker.env`
+를 PC1에 안전하게 복사해 둔 경우에는 token을 화면에 출력하지 않고 바로 연결할 수
+있습니다.
 
 ```bash
-export PI_WORKER_URL='http://<pc2-private-ip>:9000'
-export PI_AGENT_WORKER_TOKEN='<same-random-session-token>'
 export PI_AGENT_WEB_TOKEN='<web-session-token>'
 export PI_WORKER_TIMEOUT_SECONDS=60
 
-PYTHONPATH=src python3 scripts/run_web_demo.py --host 127.0.0.1 --port 8765
+PYTHONPATH=src python3 scripts/run_remote_ui_demo.py \
+  --worker-env-file ./pc2-worker.env \
+  --host 127.0.0.1 \
+  --port 8765
 ```
 
 `PI_WORKER_TIMEOUT_SECONDS`는 PC1 Web UI가 PC2 worker 응답을 기다리는 시간입니다.
 local LLM 첫 호출이 10초를 넘는 환경에서는 60초 정도로 두는 것이 안전합니다.
+env 파일을 쓰지 않는 경우에는 `--worker-url http://<pc2-private-ip>:9000`와
+`PI_AGENT_WORKER_TOKEN` 환경변수를 함께 사용합니다.
 
 자세한 절차는 [장비 분리 가이드](docs/two_machine_setup.ko.md)와
 [direct IP runbook](docs/direct_ip_access.md)에 있습니다.

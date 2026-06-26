@@ -4,7 +4,7 @@ set -euo pipefail
 usage() {
   cat <<'EOF'
 Usage:
-  deploy/pc2/quickstart-user-service.sh --bind-host <pc2-private-ip> --allowed-client <pc1-private-ip> [--start]
+  deploy/pc2/quickstart-user-service.sh --bind-host <pc2-private-ip> --allowed-client <pc1-private-ip> [--python-path /usr/bin/python3] [--start]
 
 What it does:
   1. Creates .runtime/worker.env with a generated worker token.
@@ -21,6 +21,7 @@ bind_host=""
 allowed_client=""
 runtime_dir=""
 user_systemd_dir=""
+python_path=""
 start_service=0
 dry_run_systemctl=0
 
@@ -44,6 +45,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --user-systemd-dir)
       user_systemd_dir="$2"
+      shift 2
+      ;;
+    --python-path)
+      python_path="$2"
       shift 2
       ;;
     --start)
@@ -87,6 +92,10 @@ fi
 
 if [[ -n "$user_systemd_dir" ]]; then
   args+=(--user-systemd-dir "$user_systemd_dir")
+fi
+
+if [[ -n "$python_path" ]]; then
+  args+=(--python-path "$python_path")
 fi
 
 if [[ "$start_service" == "1" ]]; then

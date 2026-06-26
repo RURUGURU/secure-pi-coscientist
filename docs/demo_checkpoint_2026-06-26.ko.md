@@ -1,0 +1,85 @@
+# Demo Checkpoint 2026-06-26
+
+이 문서는 private GitHub checkpoint에서 실제로 확인한 실행 상태를 기록합니다.
+목적은 성능 수치를 주장하는 것이 아니라, Secure PI Co-Scientist harness가
+반복 가능한 데모 형태로 준비됐는지 확인하는 것입니다.
+
+## 고정된 실행 형태
+
+```text
+PC1 MacBook Web UI
+-> direct numeric-IP secure worker
+-> PC2 user systemd worker
+-> PC2-local llama.cpp GPU server
+-> data analysis / local LLM proposal
+-> Sentinel + public release validator
+-> public report
+```
+
+## 확인한 항목
+
+| 항목 | 결과 |
+| --- | --- |
+| PC2 `llama.cpp` GPU server | `healthy` |
+| PC2 worker process | `systemctl --user` service `active` |
+| PC2 user linger | `Linger=yes` |
+| PC2 worker Python | `/usr/bin/python3` |
+| PC2 readiness | `pc2_readiness=ok` |
+| PC1 remote UI preflight | `remote_ui_demo_check=ok` |
+| PC1 -> PC2 direct check | `direct_ip=ok` |
+| deployment gate | `go_no_go_status=ready` |
+| local regression suite | `OK` |
+| frontend build | `OK` |
+
+## 중요한 보안 확인
+
+- Worker token은 `.runtime/worker.env`에만 있고 stdout에 출력하지 않는다.
+- PC1 Web UI는 worker endpoint를 raw URL로 렌더링하지 않고 endpoint kind만 보여준다.
+- PC1은 `manifest_id`, `metrics_id`, `artifact_id`, released evidence ref만 보낸다.
+- PC2는 private path, row-level record, token, raw LLM text를 public payload로 반환하지 않는다.
+- `run_remote_ui_demo.py --check-only`는 worker health, command count, registry count, LLM status만 출력한다.
+
+## 재현 명령
+
+PC2에서 worker service 준비:
+
+```bash
+PYTHONPATH=src python3 scripts/prepare_pc2_runtime.py \
+  --repo-dir "$PWD" \
+  --bind-host "<pc2-private-ip>" \
+  --allowed-client "<pc1-private-ip>" \
+  --python-path "$(command -v python3)" \
+  --generate-token \
+  --with-example-registry \
+  --overwrite-env \
+  --overwrite-service \
+  --start-user-service
+```
+
+PC1에서 remote UI 연결 확인:
+
+```bash
+PYTHONPATH=src python3 scripts/run_remote_ui_demo.py \
+  --worker-env-file ./pc2-worker.env \
+  --check-only
+```
+
+PC1에서 Web UI 실행:
+
+```bash
+export PI_AGENT_WEB_TOKEN='<web-session-token>'
+export PI_WORKER_TIMEOUT_SECONDS=60
+
+PYTHONPATH=src python3 scripts/run_remote_ui_demo.py \
+  --worker-env-file ./pc2-worker.env \
+  --host 127.0.0.1 \
+  --port 8765
+```
+
+## 아직 production-ready가 아닌 것
+
+- 실제 환자 데이터 연결
+- 병원망 보안 심의, TLS/mTLS, 장기 audit log
+- 실제 서버 재부팅 후 자동 복구 실측
+- 장시간 부하 테스트
+- 실제 안저영상 training 또는 SOTA 검증
