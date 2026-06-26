@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import getpass
 import os
 from pathlib import Path
 import subprocess
@@ -247,7 +248,8 @@ class PC2DeploymentTemplateTests(unittest.TestCase):
                 "echo 'container=/pi-agent-llama-gpu restart=unless-stopped state=running health=healthy'\n",
                 encoding="utf-8",
             )
-            (bin_dir / "who").write_text("#!/usr/bin/env bash\necho 'operator pts/1 2026-06-26'\n", encoding="utf-8")
+            current_user = getpass.getuser()
+            (bin_dir / "who").write_text(f"#!/usr/bin/env bash\necho '{current_user} pts/1 2026-06-26'\n", encoding="utf-8")
             for script in bin_dir.iterdir():
                 script.chmod(0o755)
             evidence = Path(temp_dir) / "reboot.json"
@@ -277,12 +279,17 @@ class PC2DeploymentTemplateTests(unittest.TestCase):
             self.assertIn("worker_service_active=active", result.stdout)
             self.assertIn("llama_container_restart=unless-stopped", result.stdout)
             self.assertIn("active_login_sessions_count=1", result.stdout)
+            self.assertIn("current_user_login_sessions_count=1", result.stdout)
+            self.assertIn("other_user_login_sessions_count=0", result.stdout)
+            self.assertIn("tmux_login_sessions_count=0", result.stdout)
             self.assertIn("reboot_safety=ready", result.stdout)
             self.assertIn("pc2_reboot_recovery=ok", result.stdout)
             self.assertNotIn("pts/1", result.stdout)
             payload = evidence.read_text(encoding="utf-8")
             self.assertIn('"overall_status": "ok"', payload)
             self.assertIn('"reboot_safety_status": "ready"', payload)
+            self.assertIn('"current_user_login_sessions_count": 1', payload)
+            self.assertIn('"other_user_login_sessions_count": 0', payload)
             self.assertNotIn("pts/1", payload)
 
     def test_pc2_reboot_recovery_check_reports_safety_without_failing_prerequisites(self) -> None:
@@ -302,9 +309,10 @@ class PC2DeploymentTemplateTests(unittest.TestCase):
                 "echo 'container=/pi-agent-llama-gpu restart=unless-stopped state=running health=healthy'\n",
                 encoding="utf-8",
             )
+            current_user = getpass.getuser()
             (bin_dir / "who").write_text(
                 "#!/usr/bin/env bash\n"
-                "echo 'operator pts/1 2026-06-26'\n"
+                f"echo '{current_user} pts/1 2026-06-26'\n"
                 "echo 'other pts/2 2026-06-26'\n",
                 encoding="utf-8",
             )
@@ -332,12 +340,17 @@ class PC2DeploymentTemplateTests(unittest.TestCase):
 
             self.assertEqual(0, result.returncode, msg=result.stdout + result.stderr)
             self.assertIn("active_login_sessions_count=2", result.stdout)
+            self.assertIn("current_user_login_sessions_count=1", result.stdout)
+            self.assertIn("other_user_login_sessions_count=1", result.stdout)
+            self.assertIn("tmux_login_sessions_count=0", result.stdout)
             self.assertIn("extra_login_sessions_present=true", result.stdout)
             self.assertIn("reboot_safety=not_ready", result.stdout)
             self.assertIn("pc2_reboot_recovery=ok", result.stdout)
             payload = evidence.read_text(encoding="utf-8")
             self.assertIn('"overall_status": "ok"', payload)
             self.assertIn('"reboot_safety_status": "not_ready"', payload)
+            self.assertIn('"current_user_login_sessions_count": 1', payload)
+            self.assertIn('"other_user_login_sessions_count": 1', payload)
             self.assertNotIn("pts/1", payload)
             self.assertNotIn("pts/2", payload)
 
@@ -358,10 +371,11 @@ class PC2DeploymentTemplateTests(unittest.TestCase):
                 "echo 'container=/pi-agent-llama-gpu restart=no state=running health=healthy'\n",
                 encoding="utf-8",
             )
+            current_user = getpass.getuser()
             (bin_dir / "who").write_text(
                 "#!/usr/bin/env bash\n"
-                "echo 'operator pts/1 2026-06-26'\n"
-                "echo 'other pts/2 2026-06-26'\n",
+                f"echo '{current_user} pts/1 2026-06-26'\n"
+                "echo 'other pts/2 2026-06-26 (tmux(5796).%0)'\n",
                 encoding="utf-8",
             )
             for script in bin_dir.iterdir():
@@ -387,11 +401,15 @@ class PC2DeploymentTemplateTests(unittest.TestCase):
             self.assertEqual(3, result.returncode, msg=result.stdout + result.stderr)
             self.assertIn("llama_container_restart=no", result.stdout)
             self.assertIn("active_login_sessions_count=2", result.stdout)
+            self.assertIn("current_user_login_sessions_count=1", result.stdout)
+            self.assertIn("other_user_login_sessions_count=1", result.stdout)
+            self.assertIn("tmux_login_sessions_count=1", result.stdout)
             self.assertIn("extra_login_sessions_present=true", result.stdout)
             self.assertIn("reboot_safety=not_ready", result.stdout)
             self.assertIn("pc2_reboot_recovery=not_ready", result.stdout)
             self.assertNotIn("pts/1", result.stdout)
             self.assertNotIn("pts/2", result.stdout)
+            self.assertNotIn("tmux(", result.stdout)
 
 
 if __name__ == "__main__":

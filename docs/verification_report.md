@@ -155,7 +155,10 @@ PYTHONPATH=src python3 scripts/check_pc2_reboot_recovery.py \
 
 Run `--fail-on-active-logins` immediately before an actual reboot. If extra
 login sessions are present, treat `reboot_safety=not_ready` as an
-operator-safety stop rather than a worker recovery failure.
+operator-safety stop rather than a worker recovery failure. The checker reports
+only public-safe counts such as `current_user_login_sessions_count`,
+`other_user_login_sessions_count`, and `tmux_login_sessions_count`; it does not
+print login usernames, tty names, remote hosts, tokens, or private paths.
 
 PC1 post-reboot worker smoke:
 

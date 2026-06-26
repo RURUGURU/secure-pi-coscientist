@@ -370,6 +370,9 @@ llama_container_restart=unless-stopped
 llama_container_state=running
 llama_container_health=healthy
 active_login_sessions_count=1
+current_user_login_sessions_count=1
+other_user_login_sessions_count=0
+tmux_login_sessions_count=0
 extra_login_sessions_present=false
 reboot_safety=ready
 pc2_reboot_recovery=ok
@@ -386,7 +389,8 @@ PYTHONPATH=src python3 scripts/check_pc2_reboot_recovery.py \
 `pc2_reboot_recovery=ok`는 자동복구 전제조건이 맞다는 뜻입니다. 실제 재부팅은
 `reboot_safety=ready`일 때만 진행합니다. `reboot_safety=not_ready` 또는
 `extra_login_sessions_present=true`는 자동복구 문제가 아니라 운영 안전 gate입니다.
-다른 세션이 정리된 뒤 재부팅을 진행합니다.
+`other_user_login_sessions_count`나 `tmux_login_sessions_count`가 0보다 크면 다른
+작업자를 끊을 수 있으므로, 해당 세션이 정리된 뒤 재부팅을 진행합니다.
 
 재부팅 또는 maintenance window가 끝난 뒤 PC1에서는 아래 명령으로 worker/UI/LLM
 복구를 한 번에 확인합니다.

@@ -56,11 +56,39 @@ def _docker_status(container: str) -> dict[str, str]:
     return fields
 
 
-def _active_login_count() -> int:
+def _login_summary() -> dict[str, int]:
     code, output = _run(["who"])
     if code != 0 or not output:
-        return 0
-    return len([line for line in output.splitlines() if line.strip()])
+        return {
+            "active_login_sessions_count": 0,
+            "current_user_login_sessions_count": 0,
+            "other_user_login_sessions_count": 0,
+            "tmux_login_sessions_count": 0,
+        }
+
+    current_user = getpass.getuser()
+    active_count = 0
+    current_user_count = 0
+    other_user_count = 0
+    tmux_count = 0
+    for line in output.splitlines():
+        if not line.strip():
+            continue
+        active_count += 1
+        user = line.split(maxsplit=1)[0]
+        if user == current_user:
+            current_user_count += 1
+        else:
+            other_user_count += 1
+        if "tmux(" in line:
+            tmux_count += 1
+
+    return {
+        "active_login_sessions_count": active_count,
+        "current_user_login_sessions_count": current_user_count,
+        "other_user_login_sessions_count": other_user_count,
+        "tmux_login_sessions_count": tmux_count,
+    }
 
 
 def _write_evidence(path: str | None, payload: dict[str, object]) -> None:
@@ -94,7 +122,8 @@ def main() -> int:
     service_enabled = _status_from_command(["systemctl", "--user", "is-enabled", args.service])
     service_active = _status_from_command(["systemctl", "--user", "is-active", args.service])
     docker = _docker_status(args.container)
-    login_count = _active_login_count()
+    login_summary = _login_summary()
+    login_count = login_summary["active_login_sessions_count"]
     has_extra_logins = login_count > 1
     reboot_safety_status = "not_ready" if has_extra_logins else "ready"
 
@@ -121,7 +150,7 @@ def main() -> int:
         },
         "llama_cpp": docker,
         "operator_safety": {
-            "active_login_sessions_count": login_count,
+            **login_summary,
             "extra_login_sessions_present": has_extra_logins,
             "reboot_safety_status": reboot_safety_status,
         },
@@ -135,6 +164,9 @@ def main() -> int:
     print(f"llama_container_state={docker['state']}")
     print(f"llama_container_health={docker['health']}")
     print(f"active_login_sessions_count={login_count}")
+    print(f"current_user_login_sessions_count={login_summary['current_user_login_sessions_count']}")
+    print(f"other_user_login_sessions_count={login_summary['other_user_login_sessions_count']}")
+    print(f"tmux_login_sessions_count={login_summary['tmux_login_sessions_count']}")
     print(f"extra_login_sessions_present={str(has_extra_logins).lower()}")
     print(f"reboot_safety={reboot_safety_status}")
     print(f"pc2_reboot_recovery={evidence['overall_status']}")
