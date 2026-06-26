@@ -131,6 +131,17 @@ Run `--fail-on-active-logins` immediately before an actual reboot. If extra
 login sessions are present, treat `not_ready` as an operator-safety stop rather
 than a worker recovery failure.
 
+PC1 post-reboot worker smoke:
+
+```bash
+PYTHONPATH=src python3 scripts/run_post_reboot_worker_smoke.py \
+  --worker-env-file ./pc2-worker.env \
+  --session-id post-reboot-smoke
+```
+
+This wraps `run_remote_ui_demo.py --check-only` and the full direct-worker
+contract check, then writes a direct-IP evidence file under `runs/`.
+
 ## QA/QC Status
 
 - Unit tests: Pass when the source validation command exits with `OK`.

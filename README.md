@@ -343,6 +343,21 @@ PYTHONPATH=src python3 scripts/check_pc2_reboot_recovery.py \
 restart policy가 재부팅 복구 가능한 상태입니다. `not_ready`이면 먼저 해당 항목을
 고친 뒤 재부팅합니다.
 
+재부팅 또는 maintenance window가 끝난 뒤 PC1에서는 아래 한 명령으로 remote UI
+preflight, worker data-analysis/report contract, local LLM proposal을 다시 확인할
+수 있습니다.
+
+```bash
+PYTHONPATH=src python3 scripts/run_post_reboot_worker_smoke.py \
+  --worker-env-file ./pc2-worker.env \
+  --session-id post-reboot-smoke
+```
+
+정상 출력에는 `remote_ui_demo_check=ok`, `worker_finalize_report=ok`,
+`worker_llm_propose=ok`, `post_reboot_worker_smoke=ok`가 포함됩니다. local LLM이
+아직 올라오지 않은 상태라면 `worker_llm_propose=waiting_for_llm`으로 보이며,
+이때는 PC2의 `llama.cpp` health를 먼저 복구합니다.
+
 PC1은 worker URL과 token만 알고 Web UI를 실행합니다. PC2의 `.runtime/worker.env`
 를 PC1에 안전하게 복사해 둔 경우에는 token을 화면에 출력하지 않고 바로 연결할 수
 있습니다.

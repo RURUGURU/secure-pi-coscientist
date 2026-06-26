@@ -577,6 +577,100 @@ class DirectIpCheckScriptTests(unittest.TestCase):
         self.assertIn("error=worker_url_not_private", result.stdout)
         self.assertNotIn("remote-ui-secret-token", result.stdout)
 
+    def test_post_reboot_worker_smoke_runs_public_safe_contract(self) -> None:
+        token = "post-reboot-secret-token"
+        with TemporaryDirectory() as temp_dir:
+            temp_path = Path(temp_dir)
+            manifest = temp_path / "manifest.csv"
+            manifest.write_text(
+                "patient_id,image_path,image_hash,split,label\n"
+                "P10001,/data/fundus/a.png,h1,train,0\n"
+                "P10002,/data/fundus/b.png,h2,train,1\n"
+                "P10003,/data/fundus/c.png,h3,val,0\n"
+                "P10004,/data/fundus/d.png,h4,val,1\n"
+                "P10005,/data/fundus/e.png,h5,test,0\n"
+                "P10006,/data/fundus/f.png,h6,test,1\n",
+                encoding="utf-8",
+            )
+            metrics = temp_path / "metrics.json"
+            metrics.write_text(
+                json.dumps({"auc": 0.731, "accuracy": 0.7, "sensitivity": 0.68, "specificity": 0.72}),
+                encoding="utf-8",
+            )
+            artifact = temp_path / "public_report.json"
+            artifact.write_text(
+                json.dumps({"status": "ok", "summary": "Aggregate public artifact."}),
+                encoding="utf-8",
+            )
+            server = ThreadingHTTPServer(
+                ("127.0.0.1", 0),
+                make_worker_handler(
+                    token=token,
+                    allowed_clients={"127.0.0.1"},
+                    dataset_manifests={"retinamnist-public": manifest},
+                    metrics_files={"baseline-metrics": metrics},
+                    public_artifacts={"pub-report-abc123": artifact},
+                ),
+            )
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            host, port = server.server_address
+            env_file = temp_path / "worker.env"
+            env_file.write_text(
+                "\n".join(
+                    [
+                        f"PI_AGENT_PC2_BIND_HOST={host}",
+                        f"PI_AGENT_WORKER_PORT={port}",
+                        f"PI_AGENT_WORKER_TOKEN={token}",
+                    ]
+                ),
+                encoding="utf-8",
+            )
+            evidence = temp_path / "post_reboot_direct.json"
+            try:
+                result = subprocess.run(
+                    [
+                        sys.executable,
+                        "scripts/run_post_reboot_worker_smoke.py",
+                        "--worker-env-file",
+                        str(env_file),
+                        "--session-id",
+                        "post-reboot-test",
+                        "--evidence-out",
+                        str(evidence),
+                    ],
+                    cwd=Path(__file__).resolve().parents[1],
+                    text=True,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    check=False,
+                    timeout=20,
+                )
+            finally:
+                server.shutdown()
+                server.server_close()
+                thread.join(timeout=5)
+
+            self.assertTrue(evidence.exists())
+
+        self.assertEqual(0, result.returncode, msg=result.stdout + result.stderr)
+        self.assertIn("post_reboot_worker_smoke=started", result.stdout)
+        self.assertIn("step=remote_ui_preflight", result.stdout)
+        self.assertIn("remote_ui_demo_check=ok", result.stdout)
+        self.assertIn("step=direct_worker_contract", result.stdout)
+        self.assertIn("worker_health=ok", result.stdout)
+        self.assertIn("worker_analyze_data=ok", result.stdout)
+        self.assertIn("worker_finalize_report=ok", result.stdout)
+        self.assertIn("worker_llm_propose=waiting_for_llm", result.stdout)
+        self.assertIn("public_payload_safe=True", result.stdout)
+        self.assertIn("post_reboot_worker_smoke=ok", result.stdout)
+        self.assertIn("evidence_out=post_reboot_direct.json", result.stdout)
+        self.assertNotIn(token, result.stdout)
+        self.assertNotIn("worker.env", result.stdout)
+        self.assertNotIn(temp_dir, result.stdout)
+        self.assertNotIn(f"http://{host}:{port}", result.stdout)
+        self.assertNotIn("/data/fundus", result.stdout)
+
     def test_check_direct_ip_does_not_echo_health_response_body(self) -> None:
         class SensitiveHealthHandler(BaseHTTPRequestHandler):
             def log_message(self, fmt: str, *args: object) -> None:

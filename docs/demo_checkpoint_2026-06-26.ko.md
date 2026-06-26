@@ -101,6 +101,14 @@ PYTHONPATH=src python3 scripts/check_pc2_reboot_recovery.py \
 실제 reboot는 실행하지 않았습니다. 이 판단은 작업 중인 사용자를 끊지 않기 위한
 운영 안전 기준입니다.
 
+재부팅 또는 maintenance window가 끝난 뒤 PC1 post-reboot smoke:
+
+```bash
+PYTHONPATH=src python3 scripts/run_post_reboot_worker_smoke.py \
+  --worker-env-file ./pc2-worker.env \
+  --session-id post-reboot-smoke
+```
+
 ## 아직 production-ready가 아닌 것
 
 - 실제 환자 데이터 연결

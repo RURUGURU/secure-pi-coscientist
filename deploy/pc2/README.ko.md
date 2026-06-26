@@ -364,6 +364,29 @@ PYTHONPATH=src python3 scripts/check_pc2_reboot_recovery.py \
 `extra_login_sessions_present=true`는 자동복구 문제가 아니라 운영 안전 gate입니다.
 다른 세션이 정리된 뒤 재부팅을 진행합니다.
 
+재부팅 또는 maintenance window가 끝난 뒤 PC1에서는 아래 명령으로 worker/UI/LLM
+복구를 한 번에 확인합니다.
+
+```bash
+PYTHONPATH=src python3 scripts/run_post_reboot_worker_smoke.py \
+  --worker-env-file ./pc2-worker.env \
+  --session-id post-reboot-smoke
+```
+
+정상 핵심 출력:
+
+```text
+remote_ui_demo_check=ok
+worker_health=ok
+worker_finalize_report=ok
+worker_llm_propose=ok
+post_reboot_worker_smoke=ok
+```
+
+`worker_llm_propose=waiting_for_llm`이면 worker와 data-analysis contract는
+살아있지만 PC2-local `llama.cpp`가 아직 준비되지 않은 상태입니다. 먼저
+`docker ps`, `curl http://127.0.0.1:8080/health`, `nvidia-smi`를 확인합니다.
+
 ## 11. worker token 회전
 
 demo 공유 전후에는 `PI_AGENT_WORKER_TOKEN`을 회전합니다. token 값은 shell
