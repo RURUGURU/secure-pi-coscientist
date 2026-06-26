@@ -133,8 +133,58 @@ class PC2DeploymentTemplateTests(unittest.TestCase):
             self.assertTrue(service_file.exists())
             self.assertIn("PI_AGENT_WORKER_TOKEN=<replace-with-random-session-token>", env_file.read_text())
             self.assertIn("run-worker-from-env.sh", service_file.read_text())
+            self.assertIn(str(self.root), env_file.read_text())
+            self.assertIn(str(runtime_dir / "worker.env"), service_file.read_text())
             self.assertNotIn("100.90.151.127", result.stdout)
             self.assertNotIn("leejg124", result.stdout)
+
+    def test_prepare_pc2_runtime_can_generate_private_env_without_printing_token(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            runtime_dir = Path(temp_dir) / "runtime"
+            systemd_dir = Path(temp_dir) / "systemd"
+
+            result = subprocess.run(
+                [
+                    "python3",
+                    str(self.root / "scripts" / "prepare_pc2_runtime.py"),
+                    "--repo-dir",
+                    str(self.root),
+                    "--runtime-dir",
+                    str(runtime_dir),
+                    "--user-systemd-dir",
+                    str(systemd_dir),
+                    "--bind-host",
+                    "100.64.0.20",
+                    "--allowed-client",
+                    "100.64.0.10",
+                    "--generate-token",
+                    "--with-example-registry",
+                    "--enable-user-service",
+                    "--dry-run-systemctl",
+                ],
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+
+            self.assertEqual(0, result.returncode, result.stderr)
+            self.assertIn("env_has_generated_token=true", result.stdout)
+            self.assertIn("env_has_example_registry=true", result.stdout)
+            self.assertIn("systemctl_daemon_reload=skipped_dry_run:systemctl --user daemon-reload", result.stdout)
+            self.assertIn("systemctl_enable=skipped_dry_run:systemctl --user enable pi-agent-worker.service", result.stdout)
+
+            env_file = runtime_dir / "worker.env"
+            env_text = env_file.read_text()
+            self.assertIn("PI_AGENT_PC2_BIND_HOST=100.64.0.20", env_text)
+            self.assertIn("PI_ALLOWED_CLIENTS=100.64.0.10", env_text)
+            self.assertIn("retinamnist-public=", env_text)
+            self.assertIn("baseline-metrics=", env_text)
+            self.assertNotIn("<replace-with-random-session-token>", env_text)
+
+            token_line = next(line for line in env_text.splitlines() if line.startswith("PI_AGENT_WORKER_TOKEN="))
+            generated_token = token_line.split("=", 1)[1]
+            self.assertGreaterEqual(len(generated_token), 32)
+            self.assertNotIn(generated_token, result.stdout)
 
 
 if __name__ == "__main__":

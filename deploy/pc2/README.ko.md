@@ -34,11 +34,23 @@ sudo 없이 user systemd 경로를 먼저 준비하려면 아래 명령을 사�
 를 만들고, 실제 secret 값은 사용자가 직접 편집하게 둡니다.
 
 ```bash
-PYTHONPATH=src python3 scripts/prepare_pc2_runtime.py --repo-dir "$PWD"
+PYTHONPATH=src python3 scripts/prepare_pc2_runtime.py \
+  --repo-dir "$PWD" \
+  --bind-host "<pc2-private-ip>" \
+  --allowed-client "<pc1-private-ip>" \
+  --generate-token \
+  --with-example-registry
 nano .runtime/worker.env
 systemctl --user daemon-reload
 systemctl --user enable --now pi-agent-worker.service
 ```
+
+`--generate-token`은 token을 `.runtime/worker.env`에만 기록하고 stdout에는 출력하지
+않습니다. `--with-example-registry`는 포함된 synthetic/RetinaMNIST 예시 파일을
+registry에 등록해 처음 실행할 때 바로 Web UI smoke를 할 수 있게 합니다.
+`--enable-user-service --dry-run-systemctl` 또는
+`--start-user-service --dry-run-systemctl`로 실제 systemd 명령 실행 전 어떤
+명령이 나갈지 먼저 확인할 수 있습니다.
 
 system-wide systemd로 고정하려면 아래 `/etc/secure-pi-coscientist` 경로를 사용합니다.
 

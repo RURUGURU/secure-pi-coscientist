@@ -376,6 +376,22 @@ PC2는 local LLM과 private registry를 가진 secure worker입니다.
 이 템플릿은 GPU `llama.cpp`를 Docker Compose로, secure worker를 systemd로
 고정합니다.
 
+PC2에서 repo를 받은 뒤 가장 작은 user-service 준비는 아래처럼 시작합니다.
+token은 `.runtime/worker.env`에만 생성되고 화면에는 출력되지 않습니다.
+
+```bash
+PYTHONPATH=src python3 scripts/prepare_pc2_runtime.py \
+  --repo-dir "$PWD" \
+  --bind-host "<pc2-private-ip>" \
+  --allowed-client "<pc1-private-ip>" \
+  --generate-token \
+  --with-example-registry
+
+nano .runtime/worker.env
+systemctl --user daemon-reload
+systemctl --user enable --now pi-agent-worker.service
+```
+
 PC2에서 local LLM을 GPU로 띄우려면 `llama.cpp` CUDA 빌드나 CUDA server
 컨테이너를 사용합니다. Docker NVIDIA runtime이 있는 서버에서는 아래처럼
 loopback에만 바인딩합니다.
@@ -390,7 +406,7 @@ docker run -d --name pi-agent-llama-gpu --gpus all --network host \
 ```
 
 native `llama-server`를 직접 쓸 때도 핵심은 `-ngl 99`처럼 GPU layer를
-offload하는 것입니다.
+offload하는 것입니다. 아래 방식은 systemd 고정 전 임시 실행용입니다.
 
 ```bash
 export PI_AGENT_WORKER_TOKEN='<random-session-token>'
