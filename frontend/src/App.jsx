@@ -471,7 +471,7 @@ export function App() {
   const contractVersion = contract?.event_contract?.version || "loading";
 
   return (
-    <main className="app-frame">
+    <main className="app-frame" data-testid="app-frame">
       <NavigationRail health={health} goal={goal} report={report} />
 
       <section className="workspace-shell">
@@ -502,7 +502,7 @@ export function App() {
 
         <RuntimeAlerts alerts={alerts} />
 
-        <section className="operator-grid">
+        <section className="operator-grid" data-testid="operator-grid">
           <ChatConsole
             goal={goal}
             events={events}
@@ -521,7 +521,7 @@ export function App() {
             onAutoContinue={continueGuidedFlow}
           />
 
-          <section className="panel stream-panel">
+          <section className="panel stream-panel" data-testid="agent-event-stream-panel">
             <div className="panel-title-row">
               <div>
                 <h2>Agent Event Stream</h2>
@@ -548,7 +548,7 @@ export function App() {
             </div>
           </section>
 
-          <aside className="side-rail">
+          <aside className="side-rail" data-testid="side-rail">
             <section className="panel compact-panel priority-panel">
               <div className="panel-title-row">
                 <div>
@@ -571,7 +571,7 @@ export function App() {
               />
             </section>
 
-            <section className="panel compact-panel">
+            <section className="panel compact-panel" data-testid="final-report-panel">
               <div className="panel-title-row">
                 <div>
                   <h2>Final Report</h2>
@@ -596,7 +596,7 @@ export function App() {
               />
             </section>
 
-            <section className="panel compact-panel">
+            <section className="panel compact-panel" data-testid="guided-flow-panel">
               <div className="panel-title-row">
                 <div>
                   <h2>Guided Flow</h2>
@@ -607,7 +607,7 @@ export function App() {
               <GuidedFlowPanel goal={goal} events={events} proposal={proposal} />
             </section>
 
-            <section className="panel compact-panel">
+            <section className="panel compact-panel" data-testid="operator-readiness-panel">
               <div className="panel-title-row">
                 <div>
                   <h2>Operator Next Step</h2>

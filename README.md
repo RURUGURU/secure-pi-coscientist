@@ -150,6 +150,19 @@ Final public report panel:
 
 <img src="docs/assets/screenshots/secure-pi-final-report-short.png" alt="Secure PI Co-Scientist final public report panel with source cards, sections, metrics, caveats, and export controls" width="420">
 
+README용 짧은 캡처를 다시 만들 때는 Web UI가 떠 있는 상태에서 아래 명령을
+사용합니다. 이 명령은 full-page 캡처가 아니라 고정 viewport/패널 clip만
+갱신합니다.
+
+```bash
+cd frontend
+PI_AGENT_UI_URL=http://127.0.0.1:8765 npm run capture:docs
+```
+
+`secure-pi-final-report-short.png`는 실제 final report가 표시될 때만
+갱신됩니다. local LLM이 준비되지 않아 대기 상태인 경우에는 실패하도록 두어,
+README가 성공 화면처럼 오해되는 캡처로 바뀌지 않게 합니다.
+
 상세 검증용 긴 캡처는 별도 파일로 보관합니다.
 
 - [원격 GPU secure worker 연결 화면](docs/assets/screenshots/secure-pi-remote-gpu-worker-smoke.png)

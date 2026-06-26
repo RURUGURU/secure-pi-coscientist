@@ -7,7 +7,8 @@
     "dev": "vite --host 127.0.0.1 --port 5173",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1 --port 4173",
-    "smoke:ui": "node e2e/pi-console-smoke.mjs"
+    "smoke:ui": "node e2e/pi-console-smoke.mjs",
+    "capture:docs": "node e2e/pi-console-doc-captures.mjs"
   },
   "dependencies": {
     "@vitejs/plugin-react": "^4.3.4",

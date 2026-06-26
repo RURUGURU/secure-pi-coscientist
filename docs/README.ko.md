@@ -42,6 +42,17 @@ PC2 readiness 패널:
 Final public report 패널:
 [secure-pi-final-report-short.png](assets/screenshots/secure-pi-final-report-short.png)
 
+README용 짧은 캡처를 갱신할 때는 Web UI를 먼저 띄운 뒤 아래 명령을 사용합니다.
+이 명령은 긴 full-page 캡처가 아니라 고정 viewport와 필요한 패널 영역만 저장합니다.
+
+```bash
+cd frontend
+PI_AGENT_UI_URL=http://127.0.0.1:8765 npm run capture:docs
+```
+
+Final report 캡처는 실제 report가 표시될 때만 갱신됩니다. local LLM이 준비되지
+않은 상태를 성공 화면처럼 저장하지 않기 위한 의도적인 제한입니다.
+
 ```text
 Run Guided Demo
 -> Final Report 확인

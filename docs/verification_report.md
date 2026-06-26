@@ -48,6 +48,9 @@ Live target verification:
 - Raw evidence files remain under `runs/` and are intentionally not committed.
 - Public UI screenshot is committed at
   `docs/assets/screenshots/secure-pi-remote-gpu-worker-smoke.png`.
+- README-facing short screenshots are regenerated with
+  `cd frontend && PI_AGENT_UI_URL=http://127.0.0.1:8765 npm run capture:docs`;
+  the capture script uses viewport/panel clips instead of full-page screenshots.
 
 Data scope:
 
@@ -106,6 +109,7 @@ Run before release:
 ```bash
 PYTHONPATH=src python3 -m unittest discover -s tests -v
 PYTHONPATH=src python3 scripts/check_plan_consistency.py
+cd frontend && npm run build
 ```
 
 Current local source result:
