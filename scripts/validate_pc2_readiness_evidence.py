@@ -26,6 +26,7 @@ def _validate_evidence(
     *,
     require_direct_bind: bool,
     require_llm_ready: bool,
+    require_source_traceable: bool = False,
 ) -> tuple[int, str]:
     if payload.get("schema_version") != 1:
         return 2, "evidence_status=invalid_schema"
@@ -64,6 +65,10 @@ def _validate_evidence(
     checks = payload.get("checks")
     if not isinstance(checks, dict):
         return 2, "evidence_status=invalid_checks"
+    source = payload.get("source") if isinstance(payload.get("source"), dict) else {}
+    if require_source_traceable:
+        if checks.get("source") != "ok" or source.get("traceable") is not True:
+            return 6, "evidence_status=source_not_traceable"
     for check_name in ("dataset_manifests", "metrics_files", "public_artifacts"):
         if checks.get(check_name) not in ALLOWED_REGISTRY_STATUSES:
             return 3, f"evidence_status=missing_ok_check:{check_name}"
@@ -82,6 +87,7 @@ def main() -> int:
     parser.add_argument("evidence_json")
     parser.add_argument("--require-direct-bind", action="store_true")
     parser.add_argument("--require-llm-ready", action="store_true")
+    parser.add_argument("--require-source-traceable", action="store_true")
     args = parser.parse_args()
 
     try:
@@ -94,6 +100,7 @@ def main() -> int:
         payload,
         require_direct_bind=args.require_direct_bind,
         require_llm_ready=args.require_llm_ready,
+        require_source_traceable=args.require_source_traceable,
     )
     print(message)
     return status

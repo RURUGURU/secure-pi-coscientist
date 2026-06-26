@@ -5,6 +5,7 @@ NEXT_STEP_BY_DEPLOYMENT_STATUS = {
     "pc2_not_direct_bind": "rerun_pc2_readiness_with_direct_host",
     "pc2_missing_allow_clients": "set_pc2_allow_client_and_rerun_readiness",
     "pc2_llm_not_ready": "start_pc2_llama_cpp_and_rerun_readiness",
+    "pc2_source_not_traceable": "use_clean_git_checkout_and_rerun_pc2_readiness",
     "not_two_machine": "rerun_direct_ip_check_against_pc2_private_ip",
     "worker_llm_not_ready": "start_pc2_llama_cpp_and_rerun_direct_ip_llm_check",
     "evidence_mismatch": "rerun_both_evidence_with_same_session_host_port",

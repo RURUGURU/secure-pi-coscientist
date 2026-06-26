@@ -238,9 +238,15 @@ PYTHONPATH=src python3 scripts/check_pc2_readiness.py \
   --evidence-out runs/direct_ip_check/<pc2>_readiness.json
 ```
 
+For release or reboot-recovery evidence, add `--require-git-source`. This
+requires PC2 to run from a clean git checkout instead of an untraceable copied
+folder.
+
 Expected output for a fully prepared PC2 includes:
 
 ```text
+source_git=present
+source_dirty=false
 worker_token=present
 bind=direct_ip
 allow_clients=present
@@ -264,7 +270,17 @@ PYTHONPATH=src python3 scripts/validate_pc2_readiness_evidence.py \
   --require-llm-ready
 ```
 
-`evidence_status=not_direct_bind` means the PC2 preflight was run in loopback mode and cannot prove the planned split-PC bind. `evidence_status=missing_bind_host`, `evidence_status=missing_bind_port`, or `evidence_status=missing_worker_identity` means the evidence is stale, legacy, or incomplete and cannot be matched against PC1 direct-IP evidence. `evidence_status=missing_allow_clients` means direct-IP mode is not protected by a recorded PC1 allowlist and cannot be used for final go/no-go. `evidence_status=llm_not_ready` means `llama.cpp` is still missing or unreachable on PC2.
+Strict source-traceable validation:
+
+```bash
+PYTHONPATH=src python3 scripts/validate_pc2_readiness_evidence.py \
+  runs/direct_ip_check/<pc2>_readiness.json \
+  --require-direct-bind \
+  --require-llm-ready \
+  --require-source-traceable
+```
+
+`evidence_status=not_direct_bind` means the PC2 preflight was run in loopback mode and cannot prove the planned split-PC bind. `evidence_status=missing_bind_host`, `evidence_status=missing_bind_port`, or `evidence_status=missing_worker_identity` means the evidence is stale, legacy, or incomplete and cannot be matched against PC1 direct-IP evidence. `evidence_status=missing_allow_clients` means direct-IP mode is not protected by a recorded PC1 allowlist and cannot be used for final go/no-go. `evidence_status=llm_not_ready` means `llama.cpp` is still missing or unreachable on PC2. `evidence_status=source_not_traceable` means PC2 was not running from a clean git checkout.
 
 On PC1, after the PC2 worker exists:
 
@@ -348,6 +364,16 @@ PYTHONPATH=src python3 scripts/validate_deployment_evidence.py \
   --direct-ip runs/direct_ip_check/<pc1>_to_<pc2>_with_llm.json
 ```
 
+Use the strict source gate when the evidence must prove reproducibility across
+restarts or another operator:
+
+```bash
+PYTHONPATH=src python3 scripts/validate_deployment_evidence.py \
+  --pc2-readiness runs/direct_ip_check/<pc2>_readiness.json \
+  --direct-ip runs/direct_ip_check/<pc1>_to_<pc2>_with_llm.json \
+  --require-source-traceable
+```
+
 `deployment_evidence_status=ok` is the minimal completion proof for the PC1/PC2 infrastructure. It requires PC2 readiness evidence to pass `--require-direct-bind --require-llm-ready` with `allow_clients=present`, direct-IP evidence to pass `--require-non-loopback --require-llm-ready`, the two files to share the same token-HMAC `worker_identity`, the two files to share the same non-empty `session_id`, and both `generated_at_utc` timestamps to be within the 24-hour freshness window. If the two evidence files point at different workers or sessions, the validator returns `deployment_evidence_status=evidence_mismatch` without printing the raw IP, port, worker identity, or session id. If either file is too old or has a missing/invalid timestamp, it returns `deployment_evidence_status=evidence_stale` without printing the raw timestamp.
 
 For non-ready bundle states, `validate_deployment_evidence.py` also prints a fixed public-safe `next_step=<code>` hint. This keeps the lower-level validator actionable when an operator runs it before the full go/no-go command. If either evidence file is invalid JSON, the bundle validator cannot safely identify which side is stale, so it prints both `next_step=run_pc2_readiness` and `next_step=run_direct_ip_check` without printing either local path.
@@ -358,6 +384,15 @@ For the final operator go/no-go gate, run:
 PYTHONPATH=src python3 scripts/pi_agent_go_no_go.py \
   --pc2-readiness runs/direct_ip_check/<pc2>_readiness.json \
   --direct-ip runs/direct_ip_check/<pc1>_to_<pc2>_with_llm.json
+```
+
+Strict source-traceable go/no-go:
+
+```bash
+PYTHONPATH=src python3 scripts/pi_agent_go_no_go.py \
+  --pc2-readiness runs/direct_ip_check/<pc2>_readiness.json \
+  --direct-ip runs/direct_ip_check/<pc1>_to_<pc2>_with_llm.json \
+  --require-source-traceable
 ```
 
 Expected completion output:

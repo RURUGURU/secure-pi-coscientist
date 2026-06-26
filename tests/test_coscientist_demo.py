@@ -2205,18 +2205,23 @@ class PC2ReadinessScriptTests(unittest.TestCase):
             check=False,
         )
 
+    def _write_registry_files(self, temp_dir: str) -> tuple[Path, Path, Path]:
+        temp_path = Path(temp_dir)
+        manifest = temp_path / "manifest.csv"
+        manifest.write_text(
+            "patient_id,image_path,image_hash,split,label\n"
+            "P10001,/data/fundus/a.png,h1,train,0\n",
+            encoding="utf-8",
+        )
+        metrics = temp_path / "metrics.json"
+        metrics.write_text(json.dumps({"auc": 0.7}), encoding="utf-8")
+        artifact = temp_path / "artifact.json"
+        artifact.write_text(json.dumps({"status": "ok", "summary": "Aggregate public artifact."}), encoding="utf-8")
+        return manifest, metrics, artifact
+
     def test_pc2_readiness_validates_inputs_without_printing_paths_or_token(self) -> None:
         with TemporaryDirectory() as temp_dir:
-            manifest = Path(temp_dir) / "manifest.csv"
-            manifest.write_text(
-                "patient_id,image_path,image_hash,split,label\n"
-                "P10001,/data/fundus/a.png,h1,train,0\n",
-                encoding="utf-8",
-            )
-            metrics = Path(temp_dir) / "metrics.json"
-            metrics.write_text(json.dumps({"auc": 0.7}), encoding="utf-8")
-            artifact = Path(temp_dir) / "artifact.json"
-            artifact.write_text(json.dumps({"status": "ok", "summary": "Aggregate public artifact."}), encoding="utf-8")
+            manifest, metrics, artifact = self._write_registry_files(temp_dir)
 
             result = self._run_readiness_script(
                 [
@@ -2246,16 +2251,7 @@ class PC2ReadinessScriptTests(unittest.TestCase):
 
     def test_pc2_readiness_accepts_registry_env_without_cli_path_args(self) -> None:
         with TemporaryDirectory() as temp_dir:
-            manifest = Path(temp_dir) / "manifest.csv"
-            manifest.write_text(
-                "patient_id,image_path,image_hash,split,label\n"
-                "P10001,/data/fundus/a.png,h1,train,0\n",
-                encoding="utf-8",
-            )
-            metrics = Path(temp_dir) / "metrics.json"
-            metrics.write_text(json.dumps({"auc": 0.7}), encoding="utf-8")
-            artifact = Path(temp_dir) / "artifact.json"
-            artifact.write_text(json.dumps({"status": "ok", "summary": "Aggregate public artifact."}), encoding="utf-8")
+            manifest, metrics, artifact = self._write_registry_files(temp_dir)
 
             result = self._run_readiness_script(
                 ["--host", "127.0.0.1", "--token", "worker-token"],
@@ -2277,16 +2273,7 @@ class PC2ReadinessScriptTests(unittest.TestCase):
 
     def test_pc2_readiness_writes_public_evidence_without_paths_or_token(self) -> None:
         with TemporaryDirectory() as temp_dir:
-            manifest = Path(temp_dir) / "manifest.csv"
-            manifest.write_text(
-                "patient_id,image_path,image_hash,split,label\n"
-                "P10001,/data/fundus/a.png,h1,train,0\n",
-                encoding="utf-8",
-            )
-            metrics = Path(temp_dir) / "metrics.json"
-            metrics.write_text(json.dumps({"auc": 0.7}), encoding="utf-8")
-            artifact = Path(temp_dir) / "artifact.json"
-            artifact.write_text(json.dumps({"status": "ok", "summary": "Aggregate public artifact."}), encoding="utf-8")
+            manifest, metrics, artifact = self._write_registry_files(temp_dir)
             evidence_path = Path(temp_dir) / "pc2_readiness.json"
 
             result = self._run_readiness_script(
@@ -2318,6 +2305,9 @@ class PC2ReadinessScriptTests(unittest.TestCase):
         self.assertEqual("ok", evidence["checks"]["dataset_manifests"])
         self.assertEqual("ok", evidence["checks"]["public_artifacts"])
         self.assertEqual("skipped", evidence["checks"]["llama_cpp"])
+        self.assertIn(evidence["checks"]["source"], {"ok", "not_traceable"})
+        self.assertIn(evidence["source"]["git"], {"present", "missing"})
+        self.assertIn("revision", evidence["source"])
         self.assertTrue(evidence["public_payload_safe"])
         self.assertNotIn("worker-token", json.dumps(evidence))
         self.assertNotIn(temp_dir, json.dumps(evidence))
@@ -2327,16 +2317,7 @@ class PC2ReadinessScriptTests(unittest.TestCase):
 
     def test_pc2_readiness_evidence_records_worker_identity_without_endpoint_leak(self) -> None:
         with TemporaryDirectory() as temp_dir:
-            manifest = Path(temp_dir) / "manifest.csv"
-            manifest.write_text(
-                "patient_id,image_path,image_hash,split,label\n"
-                "P10001,/data/fundus/a.png,h1,train,0\n",
-                encoding="utf-8",
-            )
-            metrics = Path(temp_dir) / "metrics.json"
-            metrics.write_text(json.dumps({"auc": 0.7}), encoding="utf-8")
-            artifact = Path(temp_dir) / "artifact.json"
-            artifact.write_text(json.dumps({"status": "ok", "summary": "Aggregate public artifact."}), encoding="utf-8")
+            manifest, metrics, artifact = self._write_registry_files(temp_dir)
             evidence_path = Path(temp_dir) / "pc2_readiness.json"
 
             result = self._run_readiness_script(
@@ -2372,6 +2353,73 @@ class PC2ReadinessScriptTests(unittest.TestCase):
         self.assertNotIn("worker-token", json.dumps(evidence))
         self.assertNotIn("192.168.56.20", result.stdout)
         self.assertNotIn("demo-session-001", result.stdout)
+
+    def test_pc2_readiness_reports_untraceable_source_without_failing_by_default(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            manifest, metrics, artifact = self._write_registry_files(temp_dir)
+            source_dir = Path(temp_dir) / "copied-source-without-git"
+            source_dir.mkdir()
+            evidence_path = Path(temp_dir) / "pc2_readiness.json"
+
+            result = self._run_readiness_script(
+                [
+                    "--host",
+                    "127.0.0.1",
+                    "--token",
+                    "worker-token",
+                    "--source-dir",
+                    str(source_dir),
+                    "--dataset-manifest",
+                    f"synthetic-demo={manifest}",
+                    "--metrics-file",
+                    f"baseline-metrics={metrics}",
+                    "--public-artifact",
+                    f"pub-report-abc123={artifact}",
+                    "--evidence-out",
+                    str(evidence_path),
+                ]
+            )
+            evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
+
+        self.assertEqual(0, result.returncode, msg=result.stdout + result.stderr)
+        self.assertIn("source_git=missing", result.stdout)
+        self.assertIn("source_revision=unknown", result.stdout)
+        self.assertIn("pc2_readiness=ok", result.stdout)
+        self.assertEqual("not_traceable", evidence["checks"]["source"])
+        self.assertEqual("missing", evidence["source"]["git"])
+        self.assertIs(False, evidence["source"]["traceable"])
+        self.assertNotIn(temp_dir, result.stdout)
+        self.assertNotIn(temp_dir, json.dumps(evidence))
+        self.assertNotIn("worker-token", result.stdout)
+
+    def test_pc2_readiness_require_git_source_rejects_no_git_source_without_path_leak(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            source_dir = Path(temp_dir) / "copied-source-without-git"
+            source_dir.mkdir()
+            evidence_path = Path(temp_dir) / "pc2_readiness.json"
+            result = self._run_readiness_script(
+                [
+                    "--host",
+                    "127.0.0.1",
+                    "--token",
+                    "worker-token",
+                    "--source-dir",
+                    str(source_dir),
+                    "--require-git-source",
+                    "--evidence-out",
+                    str(evidence_path),
+                ]
+            )
+            evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
+
+        self.assertEqual(2, result.returncode)
+        self.assertIn("pc2_readiness=failed", result.stdout)
+        self.assertIn("error=source_not_traceable", result.stdout)
+        self.assertEqual("failed", evidence["overall_status"])
+        self.assertEqual("not_traceable", evidence["checks"]["source"])
+        self.assertNotIn(temp_dir, result.stdout)
+        self.assertNotIn(temp_dir, json.dumps(evidence))
+        self.assertNotIn("worker-token", result.stdout)
 
     def test_pc2_readiness_rejects_invalid_session_id_without_writing_evidence(self) -> None:
         with TemporaryDirectory() as temp_dir:
@@ -2644,6 +2692,61 @@ class PC2ReadinessScriptTests(unittest.TestCase):
 
         self.assertEqual(5, result.returncode)
         self.assertIn("evidence_status=llm_not_ready", result.stdout)
+
+    def test_validate_pc2_readiness_evidence_rejects_untraceable_source_when_required(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            evidence_path = Path(temp_dir) / "pc2_readiness.json"
+            evidence_path.write_text(
+                json.dumps(
+                    {
+                        "schema_version": 1,
+                        "overall_status": "ok",
+                        "worker": {
+                            "bind": "direct_ip",
+                            "bind_host": "192.168.56.20",
+                            "bind_port": 9000,
+                            "allow_clients": "present",
+                            "auth": "present",
+                        },
+                        "inputs": {"dataset_manifests_count": 1, "metrics_files_count": 1, "public_artifacts_count": 1},
+                        "checks": {
+                            "source": "not_traceable",
+                            "dataset_manifests": "ok",
+                            "metrics_files": "ok",
+                            "public_artifacts": "ok",
+                            "llama_cpp": "ok",
+                        },
+                        "source": {
+                            "git": "missing",
+                            "revision": "unknown",
+                            "dirty": "unknown",
+                            "changed_files_count": 0,
+                            "traceable": False,
+                        },
+                        "public_payload_safe": True,
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "scripts/validate_pc2_readiness_evidence.py",
+                    str(evidence_path),
+                    "--require-direct-bind",
+                    "--require-llm-ready",
+                    "--require-source-traceable",
+                ],
+                cwd=Path(__file__).resolve().parents[1],
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                check=False,
+            )
+
+        self.assertEqual(6, result.returncode)
+        self.assertIn("evidence_status=source_not_traceable", result.stdout)
 
     def test_validate_pc2_readiness_evidence_accepts_direct_llm_ready_evidence(self) -> None:
         with TemporaryDirectory() as temp_dir:
@@ -2961,6 +3064,7 @@ class DeploymentEvidenceBundleTests(unittest.TestCase):
         allow_clients: str = "present",
         worker_identity: str | None = None,
         include_raw_endpoint: bool = True,
+        source_traceable: bool | None = None,
     ) -> None:
         generated_at_utc = generated_at_utc or datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
         worker_payload = {
@@ -2973,26 +3077,32 @@ class DeploymentEvidenceBundleTests(unittest.TestCase):
         if include_raw_endpoint:
             worker_payload["bind_host"] = bind_host
             worker_payload["bind_port"] = bind_port
-        path.write_text(
-            json.dumps(
-                {
-                    "schema_version": 1,
-                    "session_id": session_id,
-                    "generated_at_utc": generated_at_utc,
-                    "overall_status": "ok",
-                    "worker": worker_payload,
-                    "inputs": {"dataset_manifests_count": 1, "metrics_files_count": 1, "public_artifacts_count": 1},
-                    "checks": {
-                        "dataset_manifests": "ok",
-                        "metrics_files": "ok",
-                        "public_artifacts": "ok",
-                        "llama_cpp": llama_cpp,
-                    },
-                    "public_payload_safe": True,
-                }
-            ),
-            encoding="utf-8",
-        )
+        checks = {
+            "dataset_manifests": "ok",
+            "metrics_files": "ok",
+            "public_artifacts": "ok",
+            "llama_cpp": llama_cpp,
+        }
+        payload = {
+            "schema_version": 1,
+            "session_id": session_id,
+            "generated_at_utc": generated_at_utc,
+            "overall_status": "ok",
+            "worker": worker_payload,
+            "inputs": {"dataset_manifests_count": 1, "metrics_files_count": 1, "public_artifacts_count": 1},
+            "checks": checks,
+            "public_payload_safe": True,
+        }
+        if source_traceable is not None:
+            checks["source"] = "ok" if source_traceable else "not_traceable"
+            payload["source"] = {
+                "git": "present" if source_traceable else "missing",
+                "revision": "abcdef123456" if source_traceable else "unknown",
+                "dirty": False if source_traceable else "unknown",
+                "changed_files_count": 0,
+                "traceable": source_traceable,
+            }
+        path.write_text(json.dumps(payload), encoding="utf-8")
 
     def _write_direct_ip_evidence(
         self,
@@ -3033,7 +3143,7 @@ class DeploymentEvidenceBundleTests(unittest.TestCase):
             encoding="utf-8",
         )
 
-    def _run_bundle_validator(self, pc2_path: Path, direct_ip_path: Path) -> subprocess.CompletedProcess[str]:
+    def _run_bundle_validator(self, pc2_path: Path, direct_ip_path: Path, *extra_args: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             [
                 sys.executable,
@@ -3042,6 +3152,7 @@ class DeploymentEvidenceBundleTests(unittest.TestCase):
                 str(pc2_path),
                 "--direct-ip",
                 str(direct_ip_path),
+                *extra_args,
             ],
             cwd=Path(__file__).resolve().parents[1],
             text=True,
@@ -3071,6 +3182,19 @@ class DeploymentEvidenceBundleTests(unittest.TestCase):
 
         self.assertEqual(0, result.returncode, msg=result.stdout + result.stderr)
         self.assertIn("deployment_evidence_status=ok", result.stdout)
+
+    def test_deployment_evidence_rejects_untraceable_pc2_source_when_required(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            pc2_path = Path(temp_dir) / "pc2.json"
+            direct_ip_path = Path(temp_dir) / "direct_ip.json"
+            self._write_pc2_evidence(pc2_path, source_traceable=False)
+            self._write_direct_ip_evidence(direct_ip_path)
+
+            result = self._run_bundle_validator(pc2_path, direct_ip_path, "--require-source-traceable")
+
+        self.assertEqual(6, result.returncode)
+        self.assertIn("deployment_evidence_status=pc2_source_not_traceable", result.stdout)
+        self.assertIn("next_step=use_clean_git_checkout_and_rerun_pc2_readiness", result.stdout)
 
     def test_deployment_evidence_accepts_matching_worker_identity_without_raw_endpoint(self) -> None:
         with TemporaryDirectory() as temp_dir:
@@ -3350,6 +3474,27 @@ class DeploymentEvidenceBundleTests(unittest.TestCase):
         self.assertIn("direct_ip=ok", result.stdout)
         self.assertIn("deployment_evidence_status=ok", result.stdout)
         self.assertIn("go_no_go_status=ready", result.stdout)
+
+    def test_go_no_go_rejects_untraceable_pc2_source_when_required(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            pc2_path = Path(temp_dir) / "pc2.json"
+            direct_ip_path = Path(temp_dir) / "direct_ip.json"
+            self._write_pc2_evidence(pc2_path, source_traceable=False)
+            self._write_direct_ip_evidence(direct_ip_path)
+
+            result = self._run_go_no_go(
+                "--pc2-readiness",
+                str(pc2_path),
+                "--direct-ip",
+                str(direct_ip_path),
+                "--require-source-traceable",
+            )
+
+        self.assertEqual(6, result.returncode)
+        self.assertIn("pc2_readiness=source_not_traceable", result.stdout)
+        self.assertIn("deployment_evidence_status=pc2_source_not_traceable", result.stdout)
+        self.assertIn("next_step=use_clean_git_checkout_and_rerun_pc2_readiness", result.stdout)
+        self.assertIn("go_no_go_status=not_ready:pc2_source_not_traceable", result.stdout)
 
     def test_go_no_go_rejects_mismatched_pc2_bind_host_and_worker_url(self) -> None:
         with TemporaryDirectory() as temp_dir:

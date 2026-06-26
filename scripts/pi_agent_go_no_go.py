@@ -125,6 +125,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Run PI Agent direct-IP demo go/no-go checks.")
     parser.add_argument("--pc2-readiness", help="PC2-local readiness evidence JSON from check_pc2_readiness.py.")
     parser.add_argument("--direct-ip", help="PC1-to-PC2 direct-IP evidence JSON from check_direct_ip.py.")
+    parser.add_argument("--require-source-traceable", action="store_true", help="Require PC2 readiness evidence from a clean git checkout.")
     args = parser.parse_args()
 
     plan_status = check_plan_consistency.main()
@@ -150,6 +151,7 @@ def main() -> int:
                 pc2_payload,
                 require_direct_bind=True,
                 require_llm_ready=True,
+                require_source_traceable=args.require_source_traceable,
             )
         if direct_load_status == 0:
             _, direct_load_message = _validate_direct_ip_evidence(
@@ -174,6 +176,7 @@ def main() -> int:
         pc2_payload,
         require_direct_bind=True,
         require_llm_ready=True,
+        require_source_traceable=args.require_source_traceable,
     )
     direct_status, direct_message = _validate_direct_ip_evidence(
         direct_payload,

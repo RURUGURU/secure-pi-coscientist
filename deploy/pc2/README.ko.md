@@ -176,9 +176,29 @@ PYTHONPATH=src .venv/bin/python scripts/check_pc2_readiness.py \
   --evidence-out runs/direct_ip_check/pc2_readiness.json
 ```
 
+최종 발표/재부팅 복구 검증처럼 같은 코드를 내일도 반복해야 하는 경우에는
+PC2 source가 clean git checkout인지도 같이 확인합니다.
+
+```bash
+PYTHONPATH=src .venv/bin/python scripts/check_pc2_readiness.py \
+  --host "$PI_AGENT_PC2_BIND_HOST" \
+  --port "$PI_AGENT_WORKER_PORT" \
+  --require-llm \
+  --require-git-source \
+  --session-id demo-session-001 \
+  --evidence-out runs/direct_ip_check/pc2_readiness.json
+```
+
+`source_git=missing` 또는 `source_dirty=true`이면 smoke 자체는 가능하더라도
+어떤 commit으로 실행했는지 추적할 수 없습니다. 이때는 PC2를 GitHub private
+repo에서 clone/pull한 clean checkout으로 맞춘 뒤 readiness를 다시 실행합니다.
+
 정상 핵심 출력:
 
 ```text
+source_git=present
+source_revision=<commit>
+source_dirty=false
 worker_token=present
 bind=direct_ip
 allow_clients=present

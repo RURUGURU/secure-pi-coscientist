@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 
 from evidence_common import is_optional_public_session_id, worker_identity_for_endpoint
@@ -50,6 +51,47 @@ def _check_llama_cpp(base_url: str, model: str) -> bool:
     return True
 
 
+def _repo_root() -> Path:
+    return Path(__file__).resolve().parents[1]
+
+
+def _run_git(source_dir: Path, args: list[str]) -> tuple[int, str]:
+    result = subprocess.run(
+        ["git", "-C", str(source_dir), *args],
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
+    return result.returncode, (result.stdout or "").strip()
+
+
+def _source_provenance(source_dir: Path) -> dict[str, object]:
+    """Return public-safe source revision details without local paths or remotes."""
+
+    code, output = _run_git(source_dir, ["rev-parse", "--is-inside-work-tree"])
+    if code != 0 or output.splitlines()[:1] != ["true"]:
+        return {
+            "git": "missing",
+            "revision": "unknown",
+            "dirty": "unknown",
+            "changed_files_count": 0,
+            "traceable": False,
+        }
+
+    revision_code, revision = _run_git(source_dir, ["rev-parse", "--short=12", "HEAD"])
+    status_code, status_output = _run_git(source_dir, ["status", "--porcelain", "--untracked-files=all"])
+    changed_count = len([line for line in status_output.splitlines() if line.strip()]) if status_code == 0 else 0
+    dirty: bool | str = changed_count > 0 if status_code == 0 else "unknown"
+    return {
+        "git": "present",
+        "revision": revision if revision_code == 0 and revision else "unknown",
+        "dirty": dirty,
+        "changed_files_count": changed_count,
+        "traceable": revision_code == 0 and bool(revision) and dirty is False,
+    }
+
+
 def _write_evidence(path: str | None, evidence: dict[str, object]) -> None:
     if not path:
         return
@@ -73,6 +115,12 @@ def main() -> int:
     parser.add_argument("--require-llm", action="store_true", help="Fail unless local llama.cpp is reachable.")
     parser.add_argument("--llama-base-url", default=os.environ.get("LLAMA_CPP_BASE_URL", "http://127.0.0.1:8080"))
     parser.add_argument("--llama-model", default=os.environ.get("LLAMA_CPP_MODEL", "qwen3.5-4b"))
+    parser.add_argument("--source-dir", default=str(_repo_root()), help="Source checkout directory to summarize without printing paths.")
+    parser.add_argument(
+        "--require-git-source",
+        action="store_true",
+        help="Fail unless --source-dir is a clean git checkout with a readable commit revision.",
+    )
     parser.add_argument("--session-id", default=os.environ.get("PI_AGENT_SESSION_ID", ""), help="Public run session id recorded in evidence only.")
     parser.add_argument("--evidence-out", help="Write a public PC2 readiness evidence JSON file.")
     args = parser.parse_args()
@@ -105,13 +153,35 @@ def main() -> int:
             "public_artifacts_count": 0,
         },
         "checks": {
+            "source": "not_run",
             "dataset_manifests": "not_run",
             "metrics_files": "not_run",
             "public_artifacts": "not_run",
             "llama_cpp": "not_run",
         },
+        "source": {
+            "git": "unknown",
+            "revision": "unknown",
+            "dirty": "unknown",
+            "changed_files_count": 0,
+            "traceable": False,
+        },
         "public_payload_safe": True,
     }
+
+    source = _source_provenance(Path(args.source_dir).expanduser())
+    evidence["source"] = source
+    evidence["checks"]["source"] = "ok" if source.get("traceable") is True else "not_traceable"  # type: ignore[index]
+    print(f"source_git={source['git']}")
+    print(f"source_revision={source['revision']}")
+    print(f"source_dirty={str(source['dirty']).lower()}")
+    print(f"source_changed_files_count={source['changed_files_count']}")
+    if args.require_git_source and source.get("traceable") is not True:
+        evidence["overall_status"] = "failed"
+        print("pc2_readiness=failed")
+        print("error=source_not_traceable")
+        _write_evidence(args.evidence_out, evidence)
+        return 2
 
     print(f"worker_token={token_status}")
     if not args.token:
@@ -183,6 +253,7 @@ def main() -> int:
         "public_artifacts_count": len(public_artifacts),
     }
     evidence["checks"] = {
+        "source": "ok" if source.get("traceable") is True else "not_traceable",
         "dataset_manifests": "ok" if dataset_manifests else "not_configured",
         "metrics_files": "ok" if metrics_files else "not_configured",
         "public_artifacts": "ok" if public_artifacts else "not_configured",

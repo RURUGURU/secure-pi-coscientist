@@ -80,6 +80,13 @@ PYTHONPATH=src python3 scripts/validate_pc2_readiness_evidence.py \
   --require-direct-bind \
   --require-llm-ready
 
+# Optional strict release gate: require PC2 evidence from a clean git checkout.
+PYTHONPATH=src python3 scripts/validate_pc2_readiness_evidence.py \
+  runs/direct_ip_check/<pc2>_readiness.json \
+  --require-direct-bind \
+  --require-llm-ready \
+  --require-source-traceable
+
 PYTHONPATH=src python3 scripts/validate_direct_ip_evidence.py \
   runs/direct_ip_check/<pc1>_to_<pc2>_with_llm.json \
   --require-non-loopback \
@@ -89,9 +96,19 @@ PYTHONPATH=src python3 scripts/validate_deployment_evidence.py \
   --pc2-readiness runs/direct_ip_check/<pc2>_readiness.json \
   --direct-ip runs/direct_ip_check/<pc1>_to_<pc2>_with_llm.json
 
+PYTHONPATH=src python3 scripts/validate_deployment_evidence.py \
+  --pc2-readiness runs/direct_ip_check/<pc2>_readiness.json \
+  --direct-ip runs/direct_ip_check/<pc1>_to_<pc2>_with_llm.json \
+  --require-source-traceable
+
 PYTHONPATH=src python3 scripts/pi_agent_go_no_go.py \
   --pc2-readiness runs/direct_ip_check/<pc2>_readiness.json \
   --direct-ip runs/direct_ip_check/<pc1>_to_<pc2>_with_llm.json
+
+PYTHONPATH=src python3 scripts/pi_agent_go_no_go.py \
+  --pc2-readiness runs/direct_ip_check/<pc2>_readiness.json \
+  --direct-ip runs/direct_ip_check/<pc1>_to_<pc2>_with_llm.json \
+  --require-source-traceable
 ```
 
 Ready output:

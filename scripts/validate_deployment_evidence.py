@@ -20,6 +20,8 @@ def _map_pc2_status(message: str) -> str:
         return "deployment_evidence_status=pc2_missing_allow_clients"
     if message == "evidence_status=llm_not_ready":
         return "deployment_evidence_status=pc2_llm_not_ready"
+    if message == "evidence_status=source_not_traceable":
+        return "deployment_evidence_status=pc2_source_not_traceable"
     return f"deployment_evidence_status=pc2_invalid:{message.removeprefix('evidence_status=')}"
 
 
@@ -104,6 +106,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Validate complete PI Agent split-PC direct-IP deployment evidence.")
     parser.add_argument("--pc2-readiness", required=True, help="PC2-local readiness evidence JSON.")
     parser.add_argument("--direct-ip", required=True, help="PC1-to-PC2 direct-IP check evidence JSON.")
+    parser.add_argument("--require-source-traceable", action="store_true", help="Require PC2 readiness evidence from a clean git checkout.")
     args = parser.parse_args()
 
     try:
@@ -119,6 +122,7 @@ def main() -> int:
         pc2_payload,
         require_direct_bind=True,
         require_llm_ready=True,
+        require_source_traceable=args.require_source_traceable,
     )
     if pc2_status != 0:
         mapped = _map_pc2_status(pc2_message)
