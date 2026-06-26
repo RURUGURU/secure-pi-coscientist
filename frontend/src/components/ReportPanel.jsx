@@ -1,9 +1,23 @@
-import { FileText } from "lucide-react";
-import { newestReport } from "../lib/eventModel.js";
-import { StatusPill } from "./Primitives.jsx";
+import { BarChart3, FileCheck2, FileText, ListChecks, ShieldCheck } from "lucide-react";
+import { formatMetricValue, newestReport, reportMetricRows, reportOverview } from "../lib/eventModel.js";
+import { IconBadge, StatusPill } from "./Primitives.jsx";
+
+function ReportStat({ icon, label, value }) {
+  return (
+    <div className="report-stat">
+      <IconBadge icon={icon} />
+      <span>
+        <strong>{value}</strong>
+        <small>{label}</small>
+      </span>
+    </div>
+  );
+}
 
 export function ReportPanel({ events }) {
   const report = newestReport(events);
+  const overview = reportOverview(events);
+  const metricRows = reportMetricRows(events);
   if (!report) {
     return (
       <div className="report-empty">
@@ -19,6 +33,45 @@ export function ReportPanel({ events }) {
         <StatusPill tone={report.status === "ok" ? "success" : "warning"}>{report.status || "ready"}</StatusPill>
       </div>
       <p>{report.summary}</p>
+
+      <div className="report-overview-grid" aria-label="Public report summary">
+        <ReportStat icon={FileCheck2} label="public source cards" value={overview.sourceCards} />
+        <ReportStat icon={ListChecks} label="report sections" value={overview.sections} />
+        <ReportStat icon={BarChart3} label="public metrics" value={overview.metrics} />
+        <ReportStat icon={ShieldCheck} label="caveats" value={overview.caveats} />
+      </div>
+
+      {metricRows.length > 0 ? (
+        <div className="report-metric-table">
+          <div className="report-subhead">
+            <strong>Public Metric Summary</strong>
+            <span>validator-approved report fields only</span>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Source</th>
+                <th>Metric</th>
+                <th>Value</th>
+              </tr>
+            </thead>
+            <tbody>
+              {metricRows.map((row) => (
+                <tr key={`${row.source}-${row.metric}`}>
+                  <td>{row.source}</td>
+                  <td>{row.metric}</td>
+                  <td>{formatMetricValue(row.value)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+
+      <div className="report-subhead">
+        <strong>Report Sections</strong>
+        <span>public-safe evidence returned from the secure worker</span>
+      </div>
       <div className="report-section-list">
         {(report.sections || []).map((section, index) => (
           <div className="report-section" key={`${section.card_id || "section"}-${index}`}>

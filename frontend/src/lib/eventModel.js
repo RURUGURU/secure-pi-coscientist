@@ -165,6 +165,60 @@ export function newestReport(events) {
   return event ? eventPayload(event).public_report || null : null;
 }
 
+const SENSITIVE_REPORT_KEY_PATTERN = /patient|token|secret|path|endpoint|url|authorization/i;
+
+export function reportSections(events) {
+  const report = newestReport(events);
+  return Array.isArray(report?.sections) ? report.sections : [];
+}
+
+export function reportOverview(events) {
+  const report = newestReport(events);
+  const sections = reportSections(events);
+  const sourceCardCount = Array.isArray(report?.source_card_ids) ? report.source_card_ids.length : 0;
+  const metricCount = sections.reduce((count, section) => {
+    const metrics = section?.metrics || {};
+    return count + Object.keys(metrics).filter((key) => !SENSITIVE_REPORT_KEY_PATTERN.test(key)).length;
+  }, 0);
+  return {
+    sections: sections.length,
+    sourceCards: sourceCardCount,
+    metrics: metricCount,
+    caveats: Array.isArray(report?.caveats) ? report.caveats.length : 0,
+  };
+}
+
+export function reportMetricRows(events, limit = 8) {
+  const rows = [];
+  for (const section of reportSections(events)) {
+    const metrics = section?.metrics || {};
+    for (const [metric, value] of Object.entries(metrics)) {
+      // [SECURITY][Risk:Major][Scope:public_report_ui]
+      // The report renderer is PC1-facing. It only summarizes validator-approved
+      // public report sections and drops obviously sensitive key names so future
+      // report extensions do not accidentally surface raw identifiers or endpoints.
+      if (SENSITIVE_REPORT_KEY_PATTERN.test(metric)) continue;
+      if (value && typeof value === "object") continue;
+      rows.push({
+        source: section.title || section.card_id || "Public section",
+        metric,
+        value,
+      });
+      if (rows.length >= limit) return rows;
+    }
+  }
+  return rows;
+}
+
+export function formatMetricValue(value) {
+  if (typeof value === "number") {
+    return new Intl.NumberFormat("en-US", { maximumFractionDigits: 4 }).format(value);
+  }
+  if (typeof value === "boolean") return value ? "true" : "false";
+  if (value === null || value === undefined || value === "") return "-";
+  return String(value);
+}
+
 export function hasFinalReport(events) {
   return Boolean(newestReport(events));
 }

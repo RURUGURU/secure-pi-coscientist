@@ -32,6 +32,7 @@ Run Guided Demo
 - `Auto Continue`가 필요하면 현재 상태에 맞춰 실행, review 승인, local LLM 재시도, report finalize 중 한 단계를 고른다.
 - `Guided Flow`에서 `Dataset preflight -> Class balance -> Metric analysis -> Error analysis -> Model-card summary -> Local GPU LLM proposal -> Public report` 진행 상태를 확인한다.
 - `Agent Event Stream`에서 PI, Human Gate, secure worker, local LLM, reporter의 public event 흐름을 확인한다.
+- `Final Report`에서 public source card 수, report section 수, 공개 metric 요약, caveat 수를 먼저 확인한다.
 - `Approval Queue`에서 실행 전 step 승인과 특별 review 승인을 확인한다.
 - PI role이 `analyze_data {"manifest_id":"retinamnist-public"}` step을 제안한다.
 - 사용자가 승인해야만 worker가 실행된다.

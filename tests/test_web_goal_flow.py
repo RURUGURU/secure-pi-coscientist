@@ -368,6 +368,10 @@ class WebGoalFlowTests(unittest.TestCase):
         self.assertIn("Run Guided Demo", ui_source)
         self.assertIn("Reset Demo", ui_source)
         self.assertIn("Download Evidence Summary", ui_source)
+        self.assertIn("Public Metric Summary", ui_source)
+        self.assertIn("Public report summary", ui_source)
+        self.assertIn("reportMetricRows", ui_source)
+        self.assertIn("reportOverview", ui_source)
         self.assertIn("nextOperatorAction", ui_source)
         self.assertIn("OperatorReadiness", ui_source)
         self.assertIn("approveConsoleStep", app)
@@ -387,6 +391,17 @@ class WebGoalFlowTests(unittest.TestCase):
         self.assertNotIn("Run Trace Demo", ui_source)
         self.assertNotIn("caseSelect", ui_source)
         self.assertNotIn("runDemo", ui_source)
+
+    def test_report_panel_summarizes_only_public_report_fields(self) -> None:
+        ui_source = self._frontend_source("frontend/src/components/ReportPanel.jsx", "frontend/src/lib/eventModel.js")
+
+        self.assertIn("const SENSITIVE_REPORT_KEY_PATTERN", ui_source)
+        self.assertIn("reportSections(events)", ui_source)
+        self.assertIn("reportMetricRows(events)", ui_source)
+        self.assertIn("formatMetricValue(row.value)", ui_source)
+        self.assertIn("validator-approved report fields only", ui_source)
+        self.assertNotIn("manifest_path", ui_source)
+        self.assertNotIn("metrics_path", ui_source)
 
     def test_goal_ui_allows_command_specific_args_for_data_analysis_addons(self) -> None:
         event_model = self._frontend_source("frontend/src/lib/eventModel.js")

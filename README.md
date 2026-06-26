@@ -145,6 +145,10 @@ data preflight, class balance, metric analysis, error analysis, model-card summa
 
 <img src="docs/assets/screenshots/secure-pi-remote-gpu-worker-smoke.png" alt="Secure PI Co-Scientist Web UI connected to a remote GPU secure worker without exposing raw endpoint or token" width="100%">
 
+`Final Report` 패널은 public source card 수, report section 수, 공개 metric 요약,
+caveat 수를 먼저 보여줍니다. 이 값들은 worker가 release validator를 통과해
+반환한 public report section에서만 계산됩니다.
+
 디자인 콘셉트는 [operator-console-concept.png](docs/assets/design/operator-console-concept.png)에 보관했습니다.
 
 `Operator Next Step` 패널은 현재 연결 상태와 goal phase를 보고 다음에 해야 할
