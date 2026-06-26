@@ -26,6 +26,8 @@ PC1 MacBook Web UI
 | PC2 `llama.cpp` container restart policy | `unless-stopped` |
 | PC2 reboot recovery prerequisites | `pc2_reboot_recovery=ok` |
 | PC2 reboot safety with active login gate | `not_ready` because extra login sessions were present |
+| PC2 non-destructive restart drill | worker restart `active`, llama.cpp restart `healthy` |
+| PC1 post-restart smoke | `post_reboot_worker_smoke=ok` |
 | PC2 worker Python | `/usr/bin/python3` |
 | PC2 readiness | `pc2_readiness=ok` |
 | PC1 remote UI preflight | `remote_ui_demo_check=ok` |
@@ -101,6 +103,17 @@ PYTHONPATH=src python3 scripts/check_pc2_reboot_recovery.py \
 실제 reboot는 실행하지 않았습니다. 이 판단은 작업 중인 사용자를 끊지 않기 위한
 운영 안전 기준입니다.
 
+대신 사용자 세션을 끊지 않는 범위에서 demo 전용 worker service와 `llama.cpp`
+container만 재시작하는 restart drill은 통과했습니다.
+
+```text
+before_worker=active
+before_llama=restart=unless-stopped state=running health=healthy
+after_worker=active
+after_llama=restart=unless-stopped state=running health=healthy
+pc2_readiness=ok
+```
+
 재부팅 또는 maintenance window가 끝난 뒤 PC1 post-reboot smoke:
 
 ```bash
@@ -113,6 +126,7 @@ PYTHONPATH=src python3 scripts/run_post_reboot_worker_smoke.py \
 
 - 실제 환자 데이터 연결
 - 병원망 보안 심의, TLS/mTLS, 장기 audit log
-- 실제 서버 재부팅 후 자동 복구 실측
+- 실제 서버 재부팅 후 자동 복구 실측. 현재는 active login 세션 때문에 실제 reboot
+  대신 비파괴 restart drill까지만 검증함.
 - 장시간 부하 테스트
 - 실제 안저영상 training 또는 SOTA 검증

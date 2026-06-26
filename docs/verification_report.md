@@ -39,6 +39,10 @@ Live target verification:
   GPU `llama.cpp` container restart policy was set to `unless-stopped`.
 - An actual PC2 reboot was not performed in the checkpoint because active login
   sessions were present; the active-login gate correctly reported `not_ready`.
+- A non-destructive recovery drill was performed: the demo worker user service
+  was restarted, the demo `llama.cpp` container was restarted, PC2 readiness
+  returned `ok`, PC1 post-reboot smoke returned `ok`, and go/no-go returned
+  `ready`.
 - `pi_agent_go_no_go.py` returned `go_no_go_status=ready`.
 - Raw evidence files remain under `runs/` and are intentionally not committed.
 - Public UI screenshot is committed at
@@ -153,6 +157,7 @@ contract check, then writes a direct-IP evidence file under `runs/`.
 - Local model weights in git: should be excluded by `.gitignore`.
 - Split-PC direct-IP evidence: Pass on the 2026-06-26 target run; rerun per target network.
 - PC2 reboot recovery prerequisites: Pass on the 2026-06-26 target run.
+- PC2 non-destructive restart recovery drill: Pass on the 2026-06-26 target run.
 - Actual PC2 reboot recovery: Not run because active login sessions were present.
 
 ## Residual Risk
