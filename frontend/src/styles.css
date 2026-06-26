@@ -800,6 +800,29 @@ p {
   font-size: 12px;
 }
 
+.llm-step-result {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+  border: 1px solid #c9d8ef;
+  border-radius: 8px;
+  background: #f6f9ff;
+  padding: 10px;
+  overflow-wrap: anywhere;
+}
+
+.llm-step-result strong {
+  color: var(--blue-strong);
+  font-size: 13px;
+}
+
+.llm-step-result span,
+.llm-step-result small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
 code {
   overflow-wrap: anywhere;
   color: var(--blue-strong);

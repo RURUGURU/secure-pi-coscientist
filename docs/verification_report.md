@@ -46,9 +46,8 @@ Live target verification:
   `ready`.
 - `pi_agent_go_no_go.py` returned `go_no_go_status=ready`.
 - Raw evidence files remain under `runs/` and are intentionally not committed.
-- Public UI screenshot is committed at
-  `docs/assets/screenshots/secure-pi-remote-gpu-worker-smoke.png`.
-- README-facing short screenshots are regenerated with
+- README-facing short screenshots are committed under `docs/assets/screenshots/*-short.png`
+  and regenerated with
   `cd frontend && PI_AGENT_UI_URL=http://127.0.0.1:8765 npm run capture:docs`;
   the capture script uses viewport/panel clips instead of full-page screenshots.
 
@@ -103,11 +102,17 @@ PYTHONPATH=src python3 scripts/validate_deployment_evidence.py \
 
 PYTHONPATH=src python3 scripts/pi_agent_go_no_go.py \
   --pc2-readiness runs/direct_ip_check/<pc2>_readiness.json \
-  --direct-ip runs/direct_ip_check/<pc1>_to_<pc2>_with_llm.json
+  --direct-ip runs/direct_ip_check/<pc1>_to_<pc2>_with_llm.json \
+  --reboot-recovery runs/direct_ip_check/<pc2>_reboot_recovery.json \
+  --post-reboot-direct-ip runs/direct_ip_check/<pc1>_post_reboot_direct.json \
+  --require-reboot-recovery
 
 PYTHONPATH=src python3 scripts/pi_agent_go_no_go.py \
   --pc2-readiness runs/direct_ip_check/<pc2>_readiness.json \
   --direct-ip runs/direct_ip_check/<pc1>_to_<pc2>_with_llm.json \
+  --reboot-recovery runs/direct_ip_check/<pc2>_reboot_recovery.json \
+  --post-reboot-direct-ip runs/direct_ip_check/<pc1>_post_reboot_direct.json \
+  --require-reboot-recovery \
   --require-source-traceable
 ```
 
@@ -127,6 +132,8 @@ Run before release:
 PYTHONPATH=src python3 -m unittest discover -s tests -v
 PYTHONPATH=src python3 scripts/check_plan_consistency.py
 cd frontend && npm run build
+PI_AGENT_UI_URL=http://127.0.0.1:8765 npm run smoke:ui
+PI_AGENT_UI_URL=http://127.0.0.1:8765 npm run capture:docs
 ```
 
 Current local source result:
@@ -160,16 +167,16 @@ only public-safe counts such as `current_user_login_sessions_count`,
 `other_user_login_sessions_count`, and `tmux_login_sessions_count`; it does not
 print login usernames, tty names, remote hosts, tokens, or private paths.
 
-PC1 post-reboot worker smoke:
+PC1 post-reboot target-network evidence:
 
 ```bash
 PYTHONPATH=src python3 scripts/run_post_reboot_worker_smoke.py \
-  --worker-env-file ./pc2-worker.env \
+  --connection-env-file ./pc1-connection.env \
   --session-id post-reboot-smoke
 ```
 
-This wraps `run_remote_ui_demo.py --check-only` and the full direct-worker
-contract check, then writes a direct-IP evidence file under `runs/`.
+This wraps `run_remote_ui_demo.py --check-only` and the full target-network
+worker contract check, then writes post-reboot evidence under `runs/`.
 
 ## QA/QC Status
 
@@ -183,15 +190,18 @@ contract check, then writes a direct-IP evidence file under `runs/`.
 - Split-PC direct-IP evidence: Pass on the 2026-06-26 target run; rerun per target network.
 - PC2 reboot recovery prerequisites: Pass on the 2026-06-26 target run.
 - PC2 non-destructive restart recovery drill: Pass on the 2026-06-26 target run.
-- Actual PC2 reboot recovery: Not run because active login sessions were present.
+- Actual PC2 reboot recovery: required for target release evidence through
+  `--require-reboot-recovery`; do not claim release-ready if post-reboot smoke
+  evidence is missing or stale.
 
 ## Residual Risk
 
 - Regex and schema guardrails are not a substitute for a hospital privacy review.
 - A private GitHub repository still should not contain tokens, generated
   evidence, model weights, real endpoint transcripts, or patient-adjacent data.
-- Plain HTTP direct-IP runs need TLS/mTLS or an SSH tunnel before
-  patient-adjacent use.
+- Plain HTTP direct-IP runs are blocked by default in PC1 tooling. Prefer SSH
+  tunnel loopback or TLS/mTLS; use `--allow-insecure-http` only for reviewed
+  synthetic diagnostics.
 - Small-cell suppression protects the included public card formats; future
   public output types need their own complement and red-team tests.
 - Local `llama.cpp` model behavior is not clinically evaluated.

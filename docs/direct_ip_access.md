@@ -13,7 +13,7 @@ Patient data, local file paths, raw images, row-level tables, and private traces
 
 ```text
 PC1 browser / CLI
-  -> http://<pc2-ip>:9000
+  -> http://127.0.0.1:19000
   -> PC2 secure worker
   -> http://127.0.0.1:8080
   -> PC2 llama.cpp
@@ -58,17 +58,26 @@ For PC1 Web UI sessions that call a local LLM through PC2, set
 The default is 10 seconds, which can be too short for the first llama.cpp
 request on small or cold systems.
 
-`--worker-url` and `PI_WORKER_URL` are base URLs only. Use `http://<pc2-direct-ip>:9000`, not `/api/health`, `/api/worker/step`, query strings, fragments, DNS names, public IPs, or URL userinfo. This keeps worker tokens out of URLs and keeps direct-IP evidence public-safe enough for operator review.
+`--worker-url` and `PI_WORKER_URL` are base URLs only. Prefer an SSH tunnel
+loopback URL such as `http://127.0.0.1:19000` or an HTTPS/TLS worker endpoint.
+Do not include `/api/health`, `/api/worker/step`, query strings, fragments, DNS
+names, public IPs, or URL userinfo. This keeps worker tokens out of URLs and
+keeps direct-IP evidence public-safe enough for operator review.
 
 Guidance mode without `--worker-url` may print local IP candidates to help the operator pick an address. Once `--worker-url` is supplied for a health check or contract check, `check_direct_ip.py` does not echo the raw worker URL, host, port, local candidate list, raw `/api/health` response body, or raw worker-step failure payloads; evidence stores only the token-HMAC `worker_identity`.
 
-Plain HTTP over direct IP is acceptable only for synthetic examples or an isolated lab network with no PHI. For real patient-adjacent work, use TLS/mTLS or an SSH tunnel over the direct IP. Do not compensate for missing transport protection by sending raw patient data to PC1; raw patient data still stays on PC2.
+Plain HTTP over a non-loopback numeric IP is blocked by default in PC1 tooling.
+Use TLS/mTLS or an SSH tunnel over the direct IP. If an isolated synthetic lab
+diagnostic truly needs raw HTTP, pass `--allow-insecure-http` explicitly and do
+not use that evidence as a patient-adjacent release gate. Do not compensate for
+missing transport protection by sending raw patient data to PC1; raw patient
+data still stays on PC2.
 
 ## SSH Tunnel Option
 
-When transport protection matters more than final split-network evidence, run
-the worker on PC2 loopback and forward it over SSH. In this mode PC1 talks to a
-local forwarded port, and PC2 still keeps `llama.cpp` on loopback.
+Preferred PC1 access uses an SSH tunnel. In this mode PC1 talks to a local
+forwarded port, the tunnel target is still the numeric PC2 IP, and PC2 keeps
+`llama.cpp` on loopback.
 
 PC2 loopback worker:
 
@@ -285,7 +294,7 @@ PYTHONPATH=src python3 scripts/validate_pc2_readiness_evidence.py \
 On PC1, after the PC2 worker exists:
 
 ```bash
-PYTHONPATH=src python3 scripts/check_direct_ip.py --worker-url http://<pc2-ip>:9000
+PYTHONPATH=src python3 scripts/check_direct_ip.py --worker-url http://127.0.0.1:19000
 ```
 
 `<pc2-ip>` must be an RFC1918 private LAN IP or a numeric private overlay IP in `100.64.0.0/10` for PC1/PC2 direct-IP runs. Public IPs, DNS hostnames, and URL userinfo are rejected before worker-token transmission or evidence writing. Use `127.0.0.1` only for loopback contract checks.
@@ -294,7 +303,7 @@ Full PC1-to-PC2 synthetic contract check:
 
 ```bash
 PYTHONPATH=src python3 scripts/check_direct_ip.py \
-  --worker-url http://<pc2-ip>:9000 \
+  --worker-url http://127.0.0.1:19000 \
   --run-check \
   --manifest-id synthetic-demo \
   --artifact-id pub-report-abc123 \
@@ -316,7 +325,7 @@ Add local LLM readiness to the same public evidence file when PC2 is expected to
 
 ```bash
 PYTHONPATH=src python3 scripts/check_direct_ip.py \
-  --worker-url http://<pc2-ip>:9000 \
+  --worker-url http://127.0.0.1:19000 \
   --run-check \
   --check-llm \
   --manifest-id synthetic-demo \
@@ -509,7 +518,7 @@ Current worker command example:
 ```bash
 export PI_AGENT_WORKER_TOKEN='<random-session-token>'
 
-curl -fsS -X POST "http://<pc2-ip>:9000/api/worker/step" \
+curl -fsS -X POST "http://127.0.0.1:19000/api/worker/step" \
   -H "Authorization: Bearer ${PI_AGENT_WORKER_TOKEN}" \
   -H "Content-Type: application/json" \
   -d '{"command":"analyze_data","payload":{"manifest_id":"synthetic-demo"}}'
@@ -518,17 +527,17 @@ curl -fsS -X POST "http://<pc2-ip>:9000/api/worker/step" \
 Additional deterministic data-analysis commands:
 
 ```bash
-curl -fsS -X POST "http://<pc2-ip>:9000/api/worker/step" \
+curl -fsS -X POST "http://127.0.0.1:19000/api/worker/step" \
   -H "Authorization: Bearer ${PI_AGENT_WORKER_TOKEN}" \
   -H "Content-Type: application/json" \
   -d '{"command":"check_split_leakage","payload":{"manifest_id":"synthetic-demo"}}'
 
-curl -fsS -X POST "http://<pc2-ip>:9000/api/worker/step" \
+curl -fsS -X POST "http://127.0.0.1:19000/api/worker/step" \
   -H "Authorization: Bearer ${PI_AGENT_WORKER_TOKEN}" \
   -H "Content-Type: application/json" \
   -d '{"command":"analyze_metrics","payload":{"metrics_id":"baseline-metrics"}}'
 
-curl -fsS -X POST "http://<pc2-ip>:9000/api/worker/step" \
+curl -fsS -X POST "http://127.0.0.1:19000/api/worker/step" \
   -H "Authorization: Bearer ${PI_AGENT_WORKER_TOKEN}" \
   -H "Content-Type: application/json" \
   -d '{"command":"analyze_errors","payload":{"false_positive_count":8,"false_negative_count":6}}'
@@ -537,7 +546,7 @@ curl -fsS -X POST "http://<pc2-ip>:9000/api/worker/step" \
 Final public report assembly uses validated public cards only:
 
 ```bash
-curl -fsS -X POST "http://<pc2-ip>:9000/api/worker/step" \
+curl -fsS -X POST "http://127.0.0.1:19000/api/worker/step" \
   -H "Authorization: Bearer ${PI_AGENT_WORKER_TOKEN}" \
   -H "Content-Type: application/json" \
   -d '{"command":"finalize_report","payload":{"title":"Fundus preflight report","cards":[{"card_id":"dataset-preflight","title":"Dataset preflight","analysis_type":"dataset_preflight","status":"ok","summary":"Dataset preflight passed aggregate checks.","metrics":{"n_rows":10},"tables":[{"name":"split_counts","rows":[{"split":"suppressed","n":"suppressed"}]}],"caveats":["Small cells are suppressed before release."],"suppression_applied":true}]}}'
@@ -565,7 +574,7 @@ real project paths.
 PC1 fetches by opaque ID only:
 
 ```bash
-curl -fsS "http://<pc2-ip>:9000/api/artifacts/pub-report-abc123" \
+curl -fsS "http://127.0.0.1:19000/api/artifacts/pub-report-abc123" \
   -H "Authorization: Bearer ${PI_AGENT_WORKER_TOKEN}"
 ```
 
@@ -578,7 +587,7 @@ import os
 
 from pi_agent.remote.client import RemoteWorkerClient
 
-client = RemoteWorkerClient("http://<pc2-ip>:9000", token=os.environ["PI_AGENT_WORKER_TOKEN"])
+client = RemoteWorkerClient("http://127.0.0.1:19000", token=os.environ["PI_AGENT_WORKER_TOKEN"])
 result = client.run_step("analyze_data", {"manifest_id": "synthetic-demo"})
 ```
 
@@ -602,7 +611,7 @@ Start the PC1 web UI with the worker location and shared worker token:
 export PI_AGENT_WEB_TOKEN='<web-session-token>'
 export PI_AGENT_WORKER_TOKEN='<worker-session-token>'
 PYTHONPATH=src python3 scripts/run_remote_ui_demo.py \
-  --worker-url 'http://<pc2-ip>:9000' \
+  --worker-url 'http://127.0.0.1:19000' \
   --host 127.0.0.1 \
   --port 8765
 ```

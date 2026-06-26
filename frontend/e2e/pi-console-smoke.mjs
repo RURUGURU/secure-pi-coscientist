@@ -59,13 +59,13 @@ async function run() {
     await waitForVisibleText(page, "Run Progress", 5_000);
     log("run_progress", "visible");
 
-    const checkPc2Button = page.getByRole("button", { name: /Check PC2/i });
+    const checkPc2Button = page.getByRole("button", { name: /Check Worker/i });
     await checkPc2Button.waitFor({ state: "visible", timeout: 5_000 });
     await checkPc2Button.click();
     await waitForVisibleText(page, "Worker Health", 10_000);
     await waitForVisibleText(page, "llama.cpp", 10_000);
     await waitForVisibleText(page, "readiness", 10_000);
-    log("pc2_one_click_check", "ok");
+    log("worker_readiness_check", "ok");
 
     const registryMismatch = await page.getByText("registry mismatch", { exact: false }).first().isVisible().catch(() => false);
     if (registryMismatch) {
@@ -83,10 +83,10 @@ async function run() {
       return;
     }
 
-    await page.getByRole("button", { name: /Run Guided Demo/i }).click();
+    await page.getByRole("button", { name: /Run Example Flow/i }).click();
     log("goal_created", "ok");
     log("guided_demo_run", "ok");
-    await waitForVisibleText(page, "좋습니다. 이 연구 질문을 goal session", timeoutMs);
+    await waitForVisibleText(page, "좋습니다. 이 연구 질문을 goal로", timeoutMs);
     await waitForVisibleText(page, "public event #", timeoutMs);
     log("chat_transcript", "conversational");
 

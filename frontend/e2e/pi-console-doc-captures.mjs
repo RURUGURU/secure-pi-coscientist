@@ -108,12 +108,12 @@ async function run() {
     await captureViewport(mobilePage, "secure-pi-console-mobile-short.png");
     await mobilePage.close();
 
-    await page.getByRole("button", { name: /Check PC2/i }).click();
+    await page.getByRole("button", { name: /Check Worker/i }).click();
     await page.getByText("Worker Health", { exact: false }).first().waitFor({ state: "visible", timeout: 15_000 });
     await page.getByText("llama.cpp", { exact: false }).first().waitFor({ state: "visible", timeout: 15_000 });
     await captureBoundedLocator(page, '[data-testid="operator-readiness-panel"]', "secure-pi-pc2-readiness-short.png", 788);
 
-    await page.getByRole("button", { name: /Run Guided Demo/i }).click();
+    await page.getByRole("button", { name: /Run Example Flow/i }).click();
     const terminalState = await waitForEitherVisibleText(page, "Final public report from", "PC2 local llama.cpp 준비", timeoutMs);
     if (terminalState.includes("llama.cpp")) {
       log("final_report", "waiting_for_llm");

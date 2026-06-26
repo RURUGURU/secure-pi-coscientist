@@ -12,34 +12,34 @@
 PYTHONPATH=src python3 scripts/run_local_user_flow.py
 ```
 
-브라우저에서 터미널에 출력된 `web_url`을 열면 `PI Chat Console`이 먼저
-보입니다. 처음에는 `Demo Mode`에서 아래 순서대로 누릅니다.
+브라우저에서 터미널에 출력된 `web_url`을 열면 `Research Console`이 먼저
+보입니다. 처음에는 `Example Flow`에서 아래 순서대로 누릅니다.
 
 ```text
-Run Guided Demo
+Run Example Flow
 -> Final Report 확인
 -> Download Evidence Summary
 ```
 
 이 흐름에서 확인하는 것은 다음입니다.
 
-- `Run Guided Demo`가 공개 RetinaMNIST 예시 goal을 만들고 승인/실행/report 생성 흐름을 끝까지 진행한다.
-- `New Demo Session`은 새 public goal session을 만들고, `Reset Demo`는 현재 브라우저 화면만 초기화한다.
+- `Run Example Flow`가 포함된 공개 예시 goal을 만들고 승인/실행/report 생성 흐름을 끝까지 진행한다.
+- `New Session`은 새 public goal session을 만들고, `Reset`은 현재 브라우저 화면만 초기화한다.
 - `Download Evidence Summary`는 raw payload가 아니라 public event 요약만 JSON으로 저장한다.
-- `Start Goal Session`은 입력창의 질문을 goal objective로 만들고 첫 step proposal을 처리한다.
-- `Approval Queue`에서 proposal_hash, command, args를 보고 `Approve proposal`로 승인한다.
-- `Run approved step`이 승인된 proposal_hash와 같은 step만 PC2 secure worker에 보낸다.
-- `Auto Continue`가 필요하면 현재 상태에 맞춰 실행, review 승인, local LLM 재시도, report finalize 중 한 단계를 고른다.
+- `Start Goal`은 입력창의 질문을 goal objective로 만들고 첫 step proposal을 처리한다.
+- `Review & Approve`에서 proposal_hash, command, args를 보고 `Approve Step`으로 승인한다.
+- `Run Step`이 승인된 proposal_hash와 같은 step만 secure worker에 보낸다.
+- `Continue`가 필요하면 현재 상태에 맞춰 실행, review 승인, local LLM 재시도, report finalize 중 한 단계를 고른다.
 - `Run Progress`에서 현재 실행/대기/완료 상태를 대화창 안에서 확인한다.
-- `Guided Flow`에서 `Dataset preflight -> Class balance -> Split leakage detail -> Metric analysis -> Error analysis -> Subgroup metrics -> Model-card summary -> Local GPU LLM proposal -> Public report` 진행 상태를 확인한다.
+- `Research Flow`에서 `Dataset preflight -> Class balance -> Split leakage detail -> Metric analysis -> Error analysis -> Subgroup metrics -> Model-card summary -> Local LLM proposal -> Public report` 진행 상태를 확인한다.
 - `Agent Event Stream`에서 PI, Human Gate, secure worker, local LLM, reporter의 public event 흐름을 확인한다.
 - `Final Report`에서 public source card 수, report section 수, 공개 metric 요약, caveat 수를 먼저 확인한다.
 - `Final Report`는 JSON뿐 아니라 Markdown, HTML, browser print/PDF로 내보낼 수 있다.
-- `Operator Next Step`의 `Check PC2`로 worker health, registry count, llama.cpp/GPU hint를 한 번에 확인한다.
-- `Approval Queue`에서 실행 전 step 승인과 특별 review 승인을 확인한다.
+- `Next Step`의 `Check Worker`로 worker health, registry count, llama.cpp/GPU hint를 한 번에 확인한다.
+- `Review & Approve`에서 실행 전 step 승인과 특별 review 승인을 확인한다.
 - PI role이 `analyze_data {"manifest_id":"retinamnist-public"}` step을 제안한다.
 - 사용자가 승인해야만 worker가 실행된다.
-- worker는 PC2 registry에 등록된 공개 smoke manifest를 로컬에서 읽고 public `DataAnalysisCard`만 반환한다.
+- worker는 secure registry에 등록된 공개 예시 manifest를 로컬에서 읽고 public `DataAnalysisCard`만 반환한다.
 - class balance와 model-card summary도 raw row/path 없이 aggregate public card로만 반환한다.
 - local `llama.cpp`가 준비되어 있으면 released public evidence만 근거로 LLM proposal public event가 생성된다.
 - 최종 report에는 private row/path/patient-like identifier가 들어가지 않는다.
@@ -97,7 +97,7 @@ phi_leak -> blocked_by_sentinel_v1
 export PI_WORKER_TIMEOUT_SECONDS=60
 
 PYTHONPATH=src python3 scripts/run_remote_ui_demo.py \
-  --worker-env-file ./pc2-worker.env \
+  --connection-env-file ./pc1-connection.env \
   --host 127.0.0.1 \
   --port 8765
 ```
@@ -113,7 +113,7 @@ http://127.0.0.1:8765
 ```bash
 export PI_AGENT_WEB_TOKEN='<random-session-token>'
 PYTHONPATH=src python3 scripts/run_remote_ui_demo.py \
-  --worker-env-file ./pc2-worker.env \
+  --connection-env-file ./pc1-connection.env \
   --host 127.0.0.1 \
   --port 8765
 ```
@@ -126,10 +126,21 @@ bind를 시도하면 서버는 시작하지 않고 `web_token_required_for_non_l
 브라우저 UI는 token을 현재 탭 session에만 저장합니다. 공유 브라우저 프로필,
 화면 녹화, 원격 지원 세션에서는 사용 후 탭을 닫고 token을 재사용하지 마세요.
 
-`pc2-worker.env`는 PC2의 `.runtime/worker.env`를 PC1으로 안전하게 복사한 파일입니다.
-이 파일에는 worker token이 들어 있으므로 Git에 커밋하지 말고, 화면 공유 중에는
-열어두지 않습니다. env 파일을 쓰지 않는 경우에는 `--worker-url
-http://<pc2-private-ip>:9000`와 `PI_AGENT_WORKER_TOKEN` 환경변수를 함께 사용합니다.
+`pc1-connection.env`는 PC1 전용 파일입니다. 아래 키만 둡니다.
+
+```bash
+PI_WORKER_URL=http://127.0.0.1:19000
+PI_AGENT_WORKER_TOKEN=<random-session-token>
+PI_WORKER_TIMEOUT_SECONDS=60
+```
+
+PC2의 `.runtime/worker.env` 또는 `/etc/secure-pi-coscientist/pc2-worker.env`는
+private registry, local LLM endpoint, PC2 path를 포함할 수 있으므로 PC1으로
+복사하지 않습니다. env 파일을 쓰지 않는 경우에는 SSH tunnel의
+`--worker-url http://127.0.0.1:19000`와 `PI_AGENT_WORKER_TOKEN` 환경변수를 함께
+사용합니다. raw direct HTTP 숫자 IP는 기본 차단되며, 별도 진단이 필요할 때만
+`--allow-insecure-http`를 명시합니다. 발표/공유용 go/no-go evidence에는
+SSH tunnel loopback 또는 HTTPS evidence만 사용합니다.
 
 주의: `run_web_demo.py`는 Web UI만 띄우는 낮은 수준의 명령입니다. PC2 worker까지
 붙여 사용하는 일반 흐름은 `run_remote_ui_demo.py`가 더 안전합니다.

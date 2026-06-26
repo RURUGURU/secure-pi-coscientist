@@ -118,11 +118,11 @@ examples/synthetic_metrics.json
 이 metric은 public report와 metric-analysis 흐름을 확인하기 위한 합성
 숫자입니다. 실제 SOTA 또는 임상 성능 주장이 아닙니다.
 
-## 6. 공개 RetinaMNIST smoke
+## 6. 공개 RetinaMNIST 예시
 
 PC2에서 공개 fundus benchmark인 MedMNIST RetinaMNIST `.npz`를 내려받고,
 처음 25개 train/val/test sample로 public-safe manifest를 만들 수 있습니다.
-이 데이터는 실제 환자 데이터가 아니라 공개 benchmark smoke용입니다.
+이 데이터는 실제 환자 데이터가 아니라 공개 benchmark 예시용입니다.
 
 근거:
 
@@ -155,7 +155,7 @@ PC1에서 direct-IP 실행 확인:
 
 ```bash
 PYTHONPATH=src python3 scripts/check_direct_ip.py \
-  --worker-url http://<pc2-private-ip>:9100 \
+  --worker-url http://127.0.0.1:19000 \
   --run-check \
   --full-analysis \
   --check-llm \

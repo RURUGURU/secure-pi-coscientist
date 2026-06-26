@@ -93,16 +93,16 @@ function nextOperatorAction(health, goal, events, proposal) {
       return "PC1 Web UI에 PI_AGENT_WORKER_TOKEN을 설정한 뒤 서버를 다시 시작합니다.";
     }
     if (!health?.worker_url_configured && health?.worker_auth_configured) {
-      return "PC1 Web UI에 PI_WORKER_URL=http://<pc2-ip>:9000 값을 설정합니다.";
+      return "PC1 Web UI에 SSH tunnel URL PI_WORKER_URL=http://127.0.0.1:19000 값을 설정합니다.";
     }
-    return "PC2에서 GPU llama.cpp와 secure worker를 띄운 뒤 PC1 Web UI를 worker env와 함께 시작합니다.";
+    return "Secure worker에서 GPU llama.cpp와 worker를 띄운 뒤 PI Web UI를 pc1-connection.env와 함께 시작합니다.";
   }
-  if (events.length === 0) return "Start Goal Session을 눌러 첫 data preflight proposal을 만듭니다.";
-  if (goal?.phase === "waiting_approval") return "Approval Queue에서 proposal_hash를 확인하고 Approve proposal을 누릅니다.";
-  if (goal?.phase === "running" && proposal) return "승인된 step을 Run approved step으로 PC2 secure worker에 보냅니다.";
-  if (goal?.phase === "waiting_for_llm") return "PC2의 llama.cpp health를 확인한 뒤 Run approved step으로 같은 step을 재시도합니다.";
-  if (latestUnacknowledgedReview(events)) return "Data preflight review 항목을 확인하고 Acknowledge Review를 누릅니다.";
-  if (!hasFinalReport(events)) return "Send to PI로 다음 step을 제안받거나 Auto Continue로 guided flow를 진행합니다.";
+  if (events.length === 0) return "Start Goal을 눌러 첫 data preflight proposal을 만듭니다.";
+  if (goal?.phase === "waiting_approval") return "승인 항목에서 proposal_hash를 확인하고 Approve Step을 누릅니다.";
+  if (goal?.phase === "running" && proposal) return "승인된 step을 Run Step으로 secure worker에 보냅니다.";
+  if (goal?.phase === "waiting_for_llm") return "Secure worker의 llama.cpp health를 확인한 뒤 Run Step으로 같은 step을 재시도합니다.";
+  if (latestUnacknowledgedReview(events)) return "Data preflight review 항목을 확인하고 Confirm Review를 누릅니다.";
+  if (!hasFinalReport(events)) return "Ask PI로 다음 step을 제안받거나 Continue로 example flow를 진행합니다.";
   return "Public report가 준비되었습니다. 필요한 경우 새 session으로 다음 연구 질문을 시작합니다.";
 }
 
@@ -156,10 +156,10 @@ export function OperatorReadiness({
       </div>
       <div className={`worker-check-card ${workerCheck?.status === "ok" ? "success" : workerCheck?.status ? "warning" : ""}`}>
         <div>
-          <strong>PC2 One-Click Check</strong>
+          <strong>Worker Readiness Check</strong>
           <small>
             {workerCheckBusy || activeOperation === "worker-check"
-              ? "PC2 readiness를 확인하는 중입니다."
+              ? "Worker readiness를 확인하는 중입니다."
               : workerCheck?.status
                 ? friendlyErrorMessage(workerCheck.status)
                 : "worker health, registry count, local LLM hint를 확인합니다."}
@@ -167,7 +167,7 @@ export function OperatorReadiness({
         </div>
         <button type="button" onClick={onCheckWorker} disabled={workerCheckBusy}>
           <RefreshCw size={15} />
-          {workerCheckBusy ? "Checking" : "Check PC2"}
+          {workerCheckBusy ? "Checking" : "Check Worker"}
         </button>
       </div>
       <div className={`readiness-score ${readiness.tone}`}>
@@ -175,7 +175,7 @@ export function OperatorReadiness({
           <strong>{readiness.label}</strong>
           <span>{readiness.score}% readiness</span>
         </div>
-        <div className="readiness-track" aria-label="PC2 readiness score">
+        <div className="readiness-track" aria-label="Worker readiness score">
           <div style={{ width: `${readiness.score}%` }} />
         </div>
         <ul>
@@ -223,7 +223,7 @@ export function TimelineStrip({ events }) {
     return (
       <div className="timeline-empty">
         <ListChecks size={18} />
-        <span>아직 공개 event가 없습니다. Start Goal Session으로 첫 proposal을 생성합니다.</span>
+        <span>아직 공개 event가 없습니다. Start Goal로 첫 proposal을 생성합니다.</span>
       </div>
     );
   }

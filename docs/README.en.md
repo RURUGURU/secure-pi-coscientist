@@ -5,9 +5,9 @@ hospital/research-lab intranets where private data and local LLM execution must
 stay inside the secure worker side.
 
 The project is not a performance claim. Its main purpose is harness
-engineering: PC1 manages the research goal, approval, and report review, while
-PC2 owns private data, local `llama.cpp`, data analysis, Sentinel checks, and
-artifact release.
+engineering: the PI role manages the research goal, approval, and report
+review, while the secure worker role owns private data, local `llama.cpp`, data
+analysis, Sentinel checks, and artifact release.
 
 It implements this operational pattern:
 
@@ -35,7 +35,7 @@ Core rules:
 | Persistent goal mode | Implemented |
 | Human approval gate | Implemented |
 | PC2 secure worker | Implemented |
-| Direct numeric-IP PC1/PC2 verification scripts | Implemented |
+| Optional split-machine verification scripts | Implemented |
 | Loopback worker/client/report contract check | Implemented |
 | Local `llama.cpp` backend | Implemented |
 | PI Agent capability execution model | Implemented |
@@ -70,7 +70,7 @@ flowchart LR
   PC1 --> Goal["Goal Store"]
   Goal --> Approval["Approval Gate"]
   Approval --> Client["RemoteWorkerClient"]
-  Client -->|"http://<pc2-private-ip>:9000"| Worker["PC2 Secure Worker"]
+  Client -->|"http://127.0.0.1:19000"| Worker["PC2 Secure Worker"]
 
   subgraph PC2["PC2 Private Boundary"]
     Worker --> Commands["Command Registry"]
@@ -94,21 +94,21 @@ together:
 PYTHONPATH=src python3 scripts/run_local_user_flow.py
 ```
 
-Open the printed `web_url`. The `PI Chat Console` appears first. Use
-`Demo Mode` for the first run:
+Open the printed `web_url`. The `Research Console` appears first. Use
+`Example Flow` for the first run:
 
 ```text
-Run Guided Demo
+Run Example Flow
 -> review Final Report
 -> Download Evidence Summary
 ```
 
-`Run Guided Demo` creates the public RetinaMNIST smoke goal and advances the
+`Run Example Flow` creates the included public example goal and advances the
 approval, secure worker, local LLM, and final report flow inside the same Web UI.
 `Agent Conversation` renders PI, Human Gate, secure worker, local LLM, and
-reporter public events as a readable flow. `Approval Queue` still separates
+reporter public events as a readable flow. `Review & Approve` still separates
 normal step approval from special review acknowledgements when you step through
-the demo manually.
+the flow manually.
 
 This is the user-facing path. `python3 -m unittest` and
 `run_loopback_contract_check.py` are developer/verification commands.
@@ -180,7 +180,7 @@ phi_leak -> blocked_by_sentinel_v1
 
 ```bash
 PYTHONPATH=src python3 scripts/run_remote_ui_demo.py \
-  --worker-env-file ./pc2-worker.env \
+  --connection-env-file ./pc1-connection.env \
   --host 127.0.0.1 \
   --port 8765
 ```
@@ -196,10 +196,16 @@ For a shared or remote-access machine, enable an API token:
 ```bash
 export PI_AGENT_WEB_TOKEN='<random-session-token>'
 PYTHONPATH=src python3 scripts/run_remote_ui_demo.py \
-  --worker-env-file ./pc2-worker.env \
+  --connection-env-file ./pc1-connection.env \
   --host 127.0.0.1 \
   --port 8765
 ```
+
+`pc1-connection.env` is a PI-role file. It should contain only
+`PI_WORKER_URL`, `PI_AGENT_WORKER_TOKEN`, `PI_WORKER_TIMEOUT_SECONDS`, and, for
+SSH tunnel evidence, `PI_WORKER_IDENTITY_HOST` / `PI_WORKER_IDENTITY_PORT`.
+Do not copy PC2 `.runtime/worker.env` or
+`/etc/secure-pi-coscientist/pc2-worker.env` to PC1.
 
 ## Optional PC1/PC2 Direct-IP Run
 
@@ -207,7 +213,7 @@ Start the worker on PC2:
 
 ```bash
 export PI_AGENT_WORKER_TOKEN='<random-session-token>'
-export PI_ALLOWED_CLIENTS='<pc1-private-ip>'
+export PI_ALLOWED_CLIENTS='<pc1-private-ip>,<pc2-private-ip>'
 export PI_DATASET_MANIFESTS='synthetic-demo=/absolute/path/on/pc2/manifest.csv'
 export PI_METRICS_FILES='baseline-metrics=/absolute/path/on/pc2/metrics.json'
 export PI_PUBLIC_ARTIFACTS='pub-report-abc123=/absolute/path/on/pc2/public_report.json'
@@ -222,7 +228,9 @@ PYTHONPATH=src python3 scripts/run_secure_worker.py \
 Check the worker from PC1:
 
 ```bash
-export PI_WORKER_URL='http://<pc2-private-ip>:9000'
+ssh -N -L 127.0.0.1:19000:<pc2-private-ip>:9000 <pc2-user>@<pc2-private-ip>
+
+export PI_WORKER_URL='http://127.0.0.1:19000'
 export PI_AGENT_WORKER_TOKEN='<same-random-session-token>'
 export PI_WORKER_TIMEOUT_SECONDS=60
 
@@ -234,6 +242,14 @@ PYTHONPATH=src python3 scripts/check_direct_ip.py \
   --artifact-id pub-report-abc123 \
   --session-id demo-session-001
 ```
+
+Prefer SSH tunnel loopback or HTTPS/TLS. Raw non-loopback HTTP numeric IPs are
+blocked by the release gate. Use explicit `--allow-insecure-http` only for
+reviewed diagnostic runs, not for presentation or shareable go/no-go evidence.
+
+When the SSH tunnel forwards to `<pc2-private-ip>:9000`, the worker sees the
+PC2 tunnel egress address as the client. Keep both `<pc1-private-ip>` and
+`<pc2-private-ip>` in `PI_ALLOWED_CLIENTS`.
 
 Set `PI_WORKER_TIMEOUT_SECONDS` on PC1 when local LLM calls can take longer
 than the default 10 seconds.

@@ -42,7 +42,6 @@ def finalize_artifacts(
         "backend": context.backend_name,
         "blocked_terms": blocked_terms or [],
         "capabilities": context.capability_statuses,
-        "artifact_paths": context.artifact_paths,
         "artifact_paths_public": public_paths,
         "event_count": len(events),
     }

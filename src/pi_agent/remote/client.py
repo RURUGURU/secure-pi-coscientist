@@ -41,10 +41,17 @@ def _timeout_from_env() -> float:
 class RemoteWorkerClient:
     """Small PC1 client for calling the PC2 secure worker over direct IP."""
 
-    def __init__(self, base_url: str, *, token: str, timeout_seconds: float | None = None) -> None:
+    def __init__(
+        self,
+        base_url: str,
+        *,
+        token: str,
+        timeout_seconds: float | None = None,
+        allow_insecure_http: bool | None = None,
+    ) -> None:
         if not base_url.startswith(("http://", "https://")):
             raise ValueError(f"worker base_url must be absolute HTTP(S), got: {base_url}")
-        validate_worker_url(base_url)
+        validate_worker_url(base_url, allow_insecure_http=allow_insecure_http)
         if not token:
             raise ValueError("worker token is required")
         self.base_url = base_url.rstrip("/")

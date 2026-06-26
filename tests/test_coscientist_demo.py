@@ -79,6 +79,13 @@ class CoScientistDemoTests(unittest.TestCase):
             self.assertTrue(Path(result.artifact_paths["report_html"]).exists())
             self.assertEqual(result.artifact_paths_public["summary"], f"{result.trace_id}/summary.json")
             self.assertNotIn(temp_dir, str(result.artifact_paths_public))
+            summary_text = Path(result.artifact_paths["summary"]).read_text(encoding="utf-8")
+            report_html = Path(result.artifact_paths["report_html"]).read_text(encoding="utf-8")
+            self.assertNotIn(temp_dir, trace_text)
+            self.assertNotIn(temp_dir, summary_text)
+            self.assertNotIn(temp_dir, report_html)
+            self.assertNotIn('"artifact_paths"', summary_text)
+            self.assertIn('"artifact_paths_public"', summary_text)
 
     def test_phi_leak_is_blocked_before_runner(self) -> None:
         with TemporaryDirectory() as temp_dir:
@@ -395,23 +402,28 @@ class DirectIpCheckScriptTests(unittest.TestCase):
         self.assertIn("two_machine_runbook=direct_ip", result.stdout)
         self.assertIn("step=1 pc2_readiness", result.stdout)
         self.assertIn("step=2 pc2_worker", result.stdout)
-        self.assertIn("step=3 pc1_direct_ip_check", result.stdout)
+        self.assertIn("step=3 pc1_target_network_evidence", result.stdout)
         self.assertIn("step=4 pc1_web_goal_loop", result.stdout)
-        self.assertIn("step=5 final_go_no_go", result.stdout)
-        self.assertIn("step=6 optional_post_reboot_smoke", result.stdout)
+        self.assertIn("step=5 pc2_reboot_recovery_evidence", result.stdout)
+        self.assertIn("step=6 post_reboot_target_network_evidence", result.stdout)
+        self.assertIn("step=7 final_go_no_go", result.stdout)
         self.assertIn('export PI_AGENT_SESSION_ID="demo-session-001"', result.stdout)
         self.assertIn("$env:PI_AGENT_SESSION_ID = \"demo-session-001\"", result.stdout)
         self.assertIn("python3 scripts/check_pc2_readiness.py", result.stdout)
         self.assertIn("py -3 scripts/check_direct_ip.py", result.stdout)
         self.assertIn("scripts/run_remote_ui_demo.py", result.stdout)
+        self.assertIn("python3 scripts/check_pc2_reboot_recovery.py", result.stdout)
         self.assertIn("py -3 scripts/pi_agent_go_no_go.py", result.stdout)
         self.assertIn("py -3 scripts/run_post_reboot_worker_smoke.py", result.stdout)
-        self.assertIn('--worker-url "http://<pc2-private-ip>:9000"', result.stdout)
+        self.assertIn('--worker-url "http://127.0.0.1:19000"', result.stdout)
+        self.assertIn("ssh -N -L 127.0.0.1:19000:<pc2-private-ip>:9000", result.stdout)
+        self.assertIn('--worker-identity-host "<pc2-private-ip>" --worker-identity-port 9000', result.stdout)
+        self.assertNotIn("--allow-insecure-http", result.stdout)
         self.assertIn('--allow-client "<pc1-private-ip>"', result.stdout)
         self.assertIn('export PI_AGENT_WORKER_TOKEN="<random-session-token>"', result.stdout)
         self.assertIn('$env:PI_AGENT_WORKER_TOKEN = "<random-session-token>"', result.stdout)
         self.assertNotIn("--token", result.stdout)
-        self.assertNotIn("--worker-url http://<pc2-private-ip>:9000", result.stdout)
+        self.assertIn("--require-reboot-recovery", result.stdout)
         self.assertIn("--require-llm", result.stdout)
         self.assertIn("--full-analysis", result.stdout)
         self.assertIn("--manifest-id retinamnist-public", result.stdout)
@@ -509,12 +521,11 @@ class DirectIpCheckScriptTests(unittest.TestCase):
         host, port = server.server_address
         try:
             with TemporaryDirectory() as temp_dir:
-                env_file = Path(temp_dir) / "worker.env"
+                env_file = Path(temp_dir) / "pc1-connection.env"
                 env_file.write_text(
                     "\n".join(
                         [
-                            f"PI_AGENT_PC2_BIND_HOST={host}",
-                            f"PI_AGENT_WORKER_PORT={port}",
+                            f"PI_WORKER_URL=http://{host}:{port}",
                             f"PI_AGENT_WORKER_TOKEN={token}",
                         ]
                     ),
@@ -527,7 +538,7 @@ class DirectIpCheckScriptTests(unittest.TestCase):
                     [
                         sys.executable,
                         "scripts/run_remote_ui_demo.py",
-                        "--worker-env-file",
+                        "--connection-env-file",
                         str(env_file),
                         "--check-only",
                     ],
@@ -553,7 +564,43 @@ class DirectIpCheckScriptTests(unittest.TestCase):
         self.assertNotIn(token, result.stdout)
         self.assertNotIn("stale-parent-token", result.stdout)
         self.assertNotIn("PI_AGENT_WORKER_TOKEN", result.stdout)
-        self.assertNotIn("worker.env", result.stdout)
+        self.assertNotIn("pc1-connection.env", result.stdout)
+
+    def test_run_remote_ui_demo_rejects_pc2_worker_env_without_path_leak(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            env_file = Path(temp_dir) / "pc2-worker.env"
+            env_file.write_text(
+                "\n".join(
+                    [
+                        "PI_WORKER_URL=http://127.0.0.1:9000",
+                        "PI_AGENT_WORKER_TOKEN=remote-ui-secret-token",
+                        "PI_DATASET_MANIFESTS=synthetic-demo=/data/fundus/private.csv",
+                    ]
+                ),
+                encoding="utf-8",
+            )
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "scripts/run_remote_ui_demo.py",
+                    "--connection-env-file",
+                    str(env_file),
+                    "--check-only",
+                ],
+                cwd=Path(__file__).resolve().parents[1],
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                check=False,
+                timeout=10,
+            )
+
+        self.assertEqual(2, result.returncode)
+        self.assertIn("remote_ui_demo=failed", result.stdout)
+        self.assertIn("error=pc2_worker_env_not_allowed", result.stdout)
+        self.assertNotIn("remote-ui-secret-token", result.stdout)
+        self.assertNotIn("/data/fundus", result.stdout)
+        self.assertNotIn(temp_dir, result.stdout)
 
     def test_run_remote_ui_demo_rejects_public_worker_url_without_token_leak(self) -> None:
         result = subprocess.run(
@@ -617,12 +664,11 @@ class DirectIpCheckScriptTests(unittest.TestCase):
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()
             host, port = server.server_address
-            env_file = temp_path / "worker.env"
+            env_file = temp_path / "pc1-connection.env"
             env_file.write_text(
                 "\n".join(
                     [
-                        f"PI_AGENT_PC2_BIND_HOST={host}",
-                        f"PI_AGENT_WORKER_PORT={port}",
+                        f"PI_WORKER_URL=http://{host}:{port}",
                         f"PI_AGENT_WORKER_TOKEN={token}",
                     ]
                 ),
@@ -634,7 +680,7 @@ class DirectIpCheckScriptTests(unittest.TestCase):
                     [
                         sys.executable,
                         "scripts/run_post_reboot_worker_smoke.py",
-                        "--worker-env-file",
+                        "--connection-env-file",
                         str(env_file),
                         "--session-id",
                         "post-reboot-test",
@@ -668,7 +714,7 @@ class DirectIpCheckScriptTests(unittest.TestCase):
         self.assertIn("post_reboot_worker_smoke=ok", result.stdout)
         self.assertIn("evidence_out=post_reboot_direct.json", result.stdout)
         self.assertNotIn(token, result.stdout)
-        self.assertNotIn("worker.env", result.stdout)
+        self.assertNotIn("pc1-connection.env", result.stdout)
         self.assertNotIn(temp_dir, result.stdout)
         self.assertNotIn(f"http://{host}:{port}", result.stdout)
         self.assertNotIn("/data/fundus", result.stdout)
@@ -896,6 +942,183 @@ class DirectIpCheckScriptTests(unittest.TestCase):
         self.assertIn("error=invalid_artifact_id", result.stdout)
         self.assertNotIn("private-artifact-123", result.stdout)
 
+    def test_ui_and_release_manifest_scripts_write_public_safe_hash_records(self) -> None:
+        runs_dir = Path(__file__).resolve().parents[1] / "runs"
+        runs_dir.mkdir(exist_ok=True)
+        with TemporaryDirectory(dir=runs_dir) as temp_dir:
+            temp_path = Path(temp_dir)
+            screenshots = temp_path / "screenshots"
+            screenshots.mkdir()
+            (screenshots / "secure-pi-console-overview-short.png").write_bytes(b"fake-png")
+            smoke_log = temp_path / "smoke.log"
+            smoke_log.write_text("ui_smoke=ok\nfinal_report=ok\n", encoding="utf-8")
+            capture_log = temp_path / "capture.log"
+            capture_log.write_text("doc_captures=ok\nfinal_report=ok\n", encoding="utf-8")
+            ui_manifest = temp_path / "ui_manifest.json"
+            release_manifest = temp_path / "release_manifest.json"
+            session_id = "manifest-session-001"
+            worker_identity = _expected_worker_identity("192.168.56.20", 9000, "worker-token")
+            generated_at_utc = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+            pc2_readiness = temp_path / "pc2_readiness.json"
+            direct_ip = temp_path / "direct_ip.json"
+            reboot_recovery = temp_path / "reboot_recovery.json"
+            post_reboot_direct = temp_path / "post_reboot_direct.json"
+            pc2_readiness.write_text(
+                json.dumps(
+                    {
+                        "schema_version": 1,
+                        "session_id": session_id,
+                        "generated_at_utc": generated_at_utc,
+                        "overall_status": "ok",
+                        "worker": {
+                            "auth": "present",
+                            "bind": "direct_ip",
+                            "bind_host": "192.168.56.20",
+                            "bind_port": 9000,
+                            "allow_clients": "present",
+                            "worker_identity": worker_identity,
+                        },
+                        "checks": {
+                            "dataset_manifests": "ok",
+                            "metrics_files": "ok",
+                            "public_artifacts": "ok",
+                            "llama_cpp": "ok",
+                        },
+                        "public_payload_safe": True,
+                    }
+                ),
+                encoding="utf-8",
+            )
+            direct_payload = {
+                "schema_version": 1,
+                "session_id": session_id,
+                "generated_at_utc": generated_at_utc,
+                "overall_status": "ok",
+                "worker_identity": worker_identity,
+                "network": {"is_loopback": False, "transport": "ssh_tunnel_loopback"},
+                "checks": {
+                    "health": "ok",
+                    "analyze_data": "ok",
+                    "finalize_report": "ok",
+                    "artifact": "ok",
+                    "llm_propose": "ok",
+                },
+                "public_payload_safe": True,
+            }
+            direct_ip.write_text(json.dumps(direct_payload), encoding="utf-8")
+            post_reboot_direct.write_text(json.dumps(direct_payload), encoding="utf-8")
+            reboot_recovery.write_text(
+                json.dumps(
+                    {
+                        "schema_version": 1,
+                        "session_id": session_id,
+                        "generated_at_utc": generated_at_utc,
+                        "overall_status": "ok",
+                        "checks": {
+                            "linger": True,
+                            "worker_service_enabled": True,
+                            "worker_service_active": True,
+                            "llama_restart_policy": True,
+                            "llama_container_running": True,
+                            "llama_container_healthy": True,
+                            "active_login_policy": True,
+                        },
+                        "operator_safety": {"reboot_safety_status": "ready"},
+                        "public_payload_safe": True,
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            ui_result = subprocess.run(
+                [
+                    sys.executable,
+                    "scripts/write_ui_evidence_manifest.py",
+                    "--smoke-log",
+                    str(smoke_log),
+                    "--capture-log",
+                    str(capture_log),
+                    "--screenshot-dir",
+                    str(screenshots),
+                    "--out",
+                    str(ui_manifest),
+                ],
+                cwd=Path(__file__).resolve().parents[1],
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                check=False,
+            )
+            missing_release_result = subprocess.run(
+                [
+                    sys.executable,
+                    "scripts/write_release_bundle_manifest.py",
+                    "--ui-manifest",
+                    str(ui_manifest),
+                    "--source-tests",
+                    "unittest:ok",
+                    "--plan-consistency",
+                    "ok",
+                    "--frontend-build",
+                    "ok",
+                    "--out",
+                    str(release_manifest),
+                ],
+                cwd=Path(__file__).resolve().parents[1],
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                check=False,
+            )
+            release_result = subprocess.run(
+                [
+                    sys.executable,
+                    "scripts/write_release_bundle_manifest.py",
+                    "--ui-manifest",
+                    str(ui_manifest),
+                    "--pc2-readiness",
+                    str(pc2_readiness),
+                    "--direct-ip",
+                    str(direct_ip),
+                    "--reboot-recovery",
+                    str(reboot_recovery),
+                    "--post-reboot-direct-ip",
+                    str(post_reboot_direct),
+                    "--source-tests",
+                    "unittest:ok",
+                    "--plan-consistency",
+                    "ok",
+                    "--frontend-build",
+                    "ok",
+                    "--out",
+                    str(release_manifest),
+                ],
+                cwd=Path(__file__).resolve().parents[1],
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                check=False,
+            )
+
+            ui_payload = json.loads(ui_manifest.read_text(encoding="utf-8"))
+            release_payload = json.loads(release_manifest.read_text(encoding="utf-8"))
+
+        self.assertEqual(0, ui_result.returncode, msg=ui_result.stdout + ui_result.stderr)
+        self.assertEqual(2, missing_release_result.returncode)
+        self.assertIn("release_bundle_manifest=failed", missing_release_result.stdout)
+        self.assertIn("error=missing_release_artifact:pc2_readiness", missing_release_result.stdout)
+        self.assertEqual(0, release_result.returncode, msg=release_result.stdout + release_result.stderr)
+        self.assertEqual("ok", ui_payload["ui_smoke_status"])
+        self.assertEqual("ok", ui_payload["doc_capture_status"])
+        self.assertEqual(1, len(ui_payload["screenshots"]))
+        self.assertIn("sha256", ui_payload["screenshots"][0])
+        self.assertEqual("release_bundle", release_payload["manifest_type"])
+        self.assertTrue(release_payload["release_gate"]["requires_reboot_recovery"])
+        self.assertEqual(5, len(release_payload["artifacts"]))
+        serialized = json.dumps(release_payload)
+        self.assertNotIn(temp_dir, serialized)
+        self.assertNotIn("PI_AGENT_WORKER_TOKEN", serialized)
+
     def test_check_direct_ip_rejects_public_worker_url_without_writing_evidence(self) -> None:
         with TemporaryDirectory() as temp_dir:
             evidence_path = Path(temp_dir) / "direct_ip_evidence.json"
@@ -924,13 +1147,14 @@ class DirectIpCheckScriptTests(unittest.TestCase):
         self.assertNotIn("8.8.8.8", result.stdout)
         self.assertNotIn("script-token", result.stdout)
 
-    def test_check_direct_ip_accepts_numeric_private_overlay_worker_url(self) -> None:
+    def test_check_direct_ip_accepts_numeric_private_overlay_worker_url_with_http_opt_in(self) -> None:
         result = subprocess.run(
             [
                 sys.executable,
                 "scripts/check_direct_ip.py",
                 "--worker-url",
                 "http://100.64.0.10:9000",
+                "--allow-insecure-http",
                 "--token",
                 "script-token",
                 "--timeout",
@@ -945,6 +1169,29 @@ class DirectIpCheckScriptTests(unittest.TestCase):
 
         self.assertNotEqual(2, result.returncode, msg=result.stdout + result.stderr)
         self.assertNotIn("error=worker_url_not_private", result.stdout)
+        self.assertNotIn("error=worker_url_insecure_http", result.stdout)
+        self.assertNotIn("100.64.0.10", result.stdout)
+        self.assertNotIn("script-token", result.stdout)
+
+    def test_check_direct_ip_rejects_plain_http_private_worker_url_without_opt_in(self) -> None:
+        result = subprocess.run(
+            [
+                sys.executable,
+                "scripts/check_direct_ip.py",
+                "--worker-url",
+                "http://100.64.0.10:9000",
+                "--token",
+                "script-token",
+            ],
+            cwd=Path(__file__).resolve().parents[1],
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
+        )
+
+        self.assertEqual(2, result.returncode, msg=result.stdout + result.stderr)
+        self.assertIn("error=worker_url_insecure_http", result.stdout)
         self.assertNotIn("100.64.0.10", result.stdout)
         self.assertNotIn("script-token", result.stdout)
 
@@ -1403,8 +1650,8 @@ class DirectIpCheckScriptTests(unittest.TestCase):
                     {
                         "schema_version": 1,
                         "overall_status": "ok",
-                        "worker_url": "http://192.168.56.20:9000",
-                        "network": {"is_loopback": False},
+                        "worker_url": "https://192.168.56.20:9000",
+                        "network": {"is_loopback": False, "transport": "https_private"},
                         "checks": {
                             "health": "ok",
                             "analyze_data": "ok",
@@ -1434,6 +1681,47 @@ class DirectIpCheckScriptTests(unittest.TestCase):
         self.assertEqual(0, result.returncode, msg=result.stdout + result.stderr)
         self.assertIn("evidence_status=ok", result.stdout)
 
+    def test_validate_direct_ip_evidence_rejects_plain_http_when_secure_transport_required(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            evidence_path = Path(temp_dir) / "direct_ip_evidence.json"
+            evidence_path.write_text(
+                json.dumps(
+                    {
+                        "schema_version": 1,
+                        "overall_status": "ok",
+                        "worker_url": "http://192.168.56.20:9000",
+                        "network": {"is_loopback": False, "transport": "plain_http_private"},
+                        "checks": {
+                            "health": "ok",
+                            "analyze_data": "ok",
+                            "finalize_report": "ok",
+                            "artifact": "ok",
+                        },
+                        "public_payload_safe": True,
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "scripts/validate_direct_ip_evidence.py",
+                    str(evidence_path),
+                    "--require-non-loopback",
+                    "--allow-insecure-http",
+                    "--require-secure-transport",
+                ],
+                cwd=Path(__file__).resolve().parents[1],
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                check=False,
+            )
+
+        self.assertEqual(4, result.returncode)
+        self.assertIn("evidence_status=insecure_transport", result.stdout)
+
     def test_validate_direct_ip_evidence_accepts_numeric_private_overlay_url(self) -> None:
         with TemporaryDirectory() as temp_dir:
             evidence_path = Path(temp_dir) / "direct_ip_evidence.json"
@@ -1442,7 +1730,46 @@ class DirectIpCheckScriptTests(unittest.TestCase):
                     {
                         "schema_version": 1,
                         "overall_status": "ok",
-                        "worker_url": "http://100.64.0.10:9000",
+                        "worker_url": "https://100.64.0.10:9000",
+                        "network": {"is_loopback": False, "transport": "ssh_tunnel_loopback"},
+                        "checks": {
+                            "health": "ok",
+                            "analyze_data": "ok",
+                            "finalize_report": "ok",
+                            "artifact": "ok",
+                        },
+                        "public_payload_safe": True,
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "scripts/validate_direct_ip_evidence.py",
+                    str(evidence_path),
+                    "--require-non-loopback",
+                ],
+                cwd=Path(__file__).resolve().parents[1],
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                check=False,
+            )
+
+        self.assertEqual(0, result.returncode, msg=result.stdout + result.stderr)
+        self.assertIn("evidence_status=ok", result.stdout)
+
+    def test_validate_direct_ip_evidence_rejects_plain_http_private_url_without_opt_in(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            evidence_path = Path(temp_dir) / "direct_ip_evidence.json"
+            evidence_path.write_text(
+                json.dumps(
+                    {
+                        "schema_version": 1,
+                        "overall_status": "ok",
+                        "worker_url": "http://192.168.56.20:9000",
                         "network": {"is_loopback": False},
                         "checks": {
                             "health": "ok",
@@ -1462,6 +1789,46 @@ class DirectIpCheckScriptTests(unittest.TestCase):
                     "scripts/validate_direct_ip_evidence.py",
                     str(evidence_path),
                     "--require-non-loopback",
+                ],
+                cwd=Path(__file__).resolve().parents[1],
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                check=False,
+            )
+
+        self.assertEqual(4, result.returncode)
+        self.assertIn("evidence_status=worker_url_insecure_http", result.stdout)
+
+    def test_validate_direct_ip_evidence_accepts_plain_http_private_url_with_opt_in(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            evidence_path = Path(temp_dir) / "direct_ip_evidence.json"
+            evidence_path.write_text(
+                json.dumps(
+                    {
+                        "schema_version": 1,
+                        "overall_status": "ok",
+                        "worker_url": "https://192.168.56.20:9000",
+                        "network": {"is_loopback": False},
+                        "checks": {
+                            "health": "ok",
+                            "analyze_data": "ok",
+                            "finalize_report": "ok",
+                            "artifact": "ok",
+                        },
+                        "public_payload_safe": True,
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "scripts/validate_direct_ip_evidence.py",
+                    str(evidence_path),
+                    "--require-non-loopback",
+                    "--allow-insecure-http",
                 ],
                 cwd=Path(__file__).resolve().parents[1],
                 text=True,
@@ -1647,7 +2014,7 @@ class DirectIpCheckScriptTests(unittest.TestCase):
                     {
                         "schema_version": 1,
                         "overall_status": "ok",
-                        "worker_url": "http://192.168.56.20:9000",
+                        "worker_url": "https://192.168.56.20:9000",
                         "network": {"is_loopback": False},
                         "checks": {
                             "health": "ok",
@@ -1688,7 +2055,7 @@ class DirectIpCheckScriptTests(unittest.TestCase):
                     {
                         "schema_version": 1,
                         "overall_status": "ok",
-                        "worker_url": "http://192.168.56.20:9000",
+                        "worker_url": "https://192.168.56.20:9000",
                         "network": {"is_loopback": False},
                         "checks": {
                             "health": "ok",
@@ -2106,6 +2473,23 @@ class SecureWorkerStartupPreflightTests(unittest.TestCase):
         self.assertIn("error=registered_path_not_found", result.stdout)
         self.assertNotIn("/path/that/does/not/exist.csv", result.stdout)
 
+    def test_worker_startup_rejects_registered_directory_without_path_leak(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            result = self._run_worker_script(
+                [
+                    "--host",
+                    "127.0.0.1",
+                    "--token",
+                    "token",
+                    "--dataset-manifest",
+                    f"synthetic-demo={temp_dir}",
+                ]
+            )
+
+        self.assertEqual(2, result.returncode)
+        self.assertIn("error=registered_path_not_found", result.stdout)
+        self.assertNotIn(temp_dir, result.stdout)
+
     def test_worker_registry_env_supports_semicolon_separated_mappings(self) -> None:
         worker_script = self._load_worker_script()
         with TemporaryDirectory() as temp_dir:
@@ -2248,6 +2632,31 @@ class PC2ReadinessScriptTests(unittest.TestCase):
         self.assertNotIn("worker-token", result.stdout)
         self.assertNotIn(temp_dir, result.stdout)
         self.assertNotIn("/data/fundus", result.stdout)
+
+    def test_pc2_readiness_rejects_registered_directory_without_path_leak(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            evidence_path = Path(temp_dir) / "pc2_readiness.json"
+            result = self._run_readiness_script(
+                [
+                    "--host",
+                    "127.0.0.1",
+                    "--token",
+                    "worker-token",
+                    "--dataset-manifest",
+                    f"synthetic-demo={temp_dir}",
+                    "--evidence-out",
+                    str(evidence_path),
+                ]
+            )
+            evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
+
+        self.assertEqual(2, result.returncode)
+        self.assertIn("pc2_readiness=failed", result.stdout)
+        self.assertIn("error=registered_path_not_found", result.stdout)
+        self.assertEqual("failed", evidence["overall_status"])
+        self.assertNotIn(temp_dir, result.stdout)
+        self.assertNotIn(temp_dir, json.dumps(evidence))
+        self.assertNotIn("worker-token", result.stdout)
 
     def test_pc2_readiness_accepts_registry_env_without_cli_path_args(self) -> None:
         with TemporaryDirectory() as temp_dir:
@@ -3116,6 +3525,7 @@ class DeploymentEvidenceBundleTests(unittest.TestCase):
         worker_url: str | None = None,
         worker_identity: str | None = None,
         include_worker_url: bool = True,
+        transport: str = "https_private",
     ) -> None:
         generated_at_utc = generated_at_utc or datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
         payload = {
@@ -3123,7 +3533,7 @@ class DeploymentEvidenceBundleTests(unittest.TestCase):
             "session_id": session_id,
             "generated_at_utc": generated_at_utc,
             "overall_status": "ok",
-            "network": {"is_loopback": is_loopback},
+            "network": {"is_loopback": is_loopback, "transport": transport},
             "inputs": {"manifest_id": "synthetic-demo", "artifact_id": "pub-report-abc123"},
             "checks": {
                 "health": "ok",
@@ -3135,13 +3545,57 @@ class DeploymentEvidenceBundleTests(unittest.TestCase):
             "public_payload_safe": True,
         }
         if include_worker_url:
-            payload["worker_url"] = worker_url or f"http://192.168.56.20:{worker_port}"
+            payload["worker_url"] = worker_url or f"https://192.168.56.20:{worker_port}"
         if worker_identity is not None:
             payload["worker_identity"] = worker_identity
         path.write_text(
             json.dumps(payload),
             encoding="utf-8",
         )
+
+    def _write_reboot_recovery_evidence(
+        self,
+        path: Path,
+        *,
+        session_id: str = "demo-session-001",
+        overall_status: str = "ok",
+        reboot_safety_status: str = "ready",
+        worker_service_active: bool = True,
+        generated_at_utc: str | None = None,
+    ) -> None:
+        generated_at_utc = generated_at_utc or datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+        checks = {
+            "linger": True,
+            "worker_service_enabled": True,
+            "worker_service_active": worker_service_active,
+            "llama_restart_policy": True,
+            "llama_container_running": True,
+            "llama_container_healthy": True,
+            "active_login_policy": reboot_safety_status == "ready",
+        }
+        payload = {
+            "schema_version": 1,
+            "session_id": session_id,
+            "generated_at_utc": generated_at_utc,
+            "overall_status": overall_status,
+            "checks": checks,
+            "worker": {
+                "linger": "yes",
+                "service_enabled": "enabled",
+                "service_active": "active" if worker_service_active else "failed",
+            },
+            "llama_cpp": {"restart": "unless-stopped", "state": "running", "health": "healthy"},
+            "operator_safety": {
+                "active_login_sessions_count": 1,
+                "current_user_login_sessions_count": 1,
+                "other_user_login_sessions_count": 0,
+                "tmux_login_sessions_count": 0,
+                "extra_login_sessions_present": reboot_safety_status != "ready",
+                "reboot_safety_status": reboot_safety_status,
+            },
+            "public_payload_safe": True,
+        }
+        path.write_text(json.dumps(payload), encoding="utf-8")
 
     def _run_bundle_validator(self, pc2_path: Path, direct_ip_path: Path, *extra_args: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
@@ -3182,6 +3636,22 @@ class DeploymentEvidenceBundleTests(unittest.TestCase):
 
         self.assertEqual(0, result.returncode, msg=result.stdout + result.stderr)
         self.assertIn("deployment_evidence_status=ok", result.stdout)
+
+    def test_deployment_evidence_rejects_raw_http_even_with_deprecated_opt_in(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            pc2_path = Path(temp_dir) / "pc2.json"
+            direct_ip_path = Path(temp_dir) / "direct_ip.json"
+            self._write_pc2_evidence(pc2_path)
+            self._write_direct_ip_evidence(
+                direct_ip_path,
+                worker_url="http://192.168.56.20:9000",
+                transport="plain_http_private",
+            )
+
+            result = self._run_bundle_validator(pc2_path, direct_ip_path, "--allow-insecure-http")
+
+        self.assertEqual(4, result.returncode)
+        self.assertIn("deployment_evidence_status=direct_ip_invalid:insecure_transport", result.stdout)
 
     def test_deployment_evidence_rejects_untraceable_pc2_source_when_required(self) -> None:
         with TemporaryDirectory() as temp_dir:
@@ -3368,6 +3838,120 @@ class DeploymentEvidenceBundleTests(unittest.TestCase):
         self.assertIn("go_no_go_status=missing_evidence", result.stdout)
         self.assertNotIn(str(Path(__file__).resolve().parents[1]), result.stdout)
 
+    def test_go_no_go_requires_reboot_evidence_when_release_gate_enabled(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            pc2_path = Path(temp_dir) / "pc2.json"
+            direct_ip_path = Path(temp_dir) / "direct_ip.json"
+            self._write_pc2_evidence(pc2_path)
+            self._write_direct_ip_evidence(direct_ip_path)
+
+            result = self._run_go_no_go(
+                "--pc2-readiness",
+                str(pc2_path),
+                "--direct-ip",
+                str(direct_ip_path),
+                "--require-reboot-recovery",
+            )
+
+        self.assertEqual(4, result.returncode)
+        self.assertIn("reboot_recovery=missing", result.stdout)
+        self.assertIn("post_reboot_direct_ip=missing", result.stdout)
+        self.assertIn("next_step=run_pc2_reboot_recovery_and_post_reboot_direct_check", result.stdout)
+        self.assertIn("go_no_go_status=missing_evidence", result.stdout)
+        self.assertNotIn(temp_dir, result.stdout)
+
+    def test_go_no_go_rejects_partial_reboot_evidence_without_recollecting_valid_inputs(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            pc2_path = Path(temp_dir) / "pc2.json"
+            direct_ip_path = Path(temp_dir) / "direct_ip.json"
+            reboot_path = Path(temp_dir) / "reboot.json"
+            self._write_pc2_evidence(pc2_path)
+            self._write_direct_ip_evidence(direct_ip_path)
+            self._write_reboot_recovery_evidence(reboot_path)
+
+            result = self._run_go_no_go(
+                "--pc2-readiness",
+                str(pc2_path),
+                "--direct-ip",
+                str(direct_ip_path),
+                "--reboot-recovery",
+                str(reboot_path),
+            )
+
+        self.assertEqual(4, result.returncode)
+        self.assertIn("reboot_recovery=provided", result.stdout)
+        self.assertIn("post_reboot_direct_ip=missing", result.stdout)
+        self.assertIn("next_step=run_pc2_reboot_recovery_and_post_reboot_direct_check", result.stdout)
+        self.assertIn("go_no_go_status=missing_evidence", result.stdout)
+        self.assertNotIn("next_step=run_pc2_readiness", result.stdout)
+        self.assertNotIn("next_step=run_direct_ip_check", result.stdout)
+
+    def test_go_no_go_accepts_reboot_recovery_release_evidence(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            pc2_path = Path(temp_dir) / "pc2.json"
+            direct_ip_path = Path(temp_dir) / "direct_ip.json"
+            reboot_path = Path(temp_dir) / "reboot.json"
+            post_reboot_path = Path(temp_dir) / "post_reboot.json"
+            self._write_pc2_evidence(pc2_path, session_id="demo-session-001")
+            self._write_direct_ip_evidence(direct_ip_path, session_id="demo-session-001")
+            self._write_reboot_recovery_evidence(reboot_path, session_id="demo-session-001")
+            self._write_direct_ip_evidence(post_reboot_path, session_id="demo-session-001")
+
+            result = self._run_go_no_go(
+                "--pc2-readiness",
+                str(pc2_path),
+                "--direct-ip",
+                str(direct_ip_path),
+                "--reboot-recovery",
+                str(reboot_path),
+                "--post-reboot-direct-ip",
+                str(post_reboot_path),
+                "--require-reboot-recovery",
+            )
+
+        self.assertEqual(0, result.returncode, msg=result.stdout + result.stderr)
+        self.assertIn("pc2_readiness=ok", result.stdout)
+        self.assertIn("direct_ip=ok", result.stdout)
+        self.assertIn("reboot_recovery=ok", result.stdout)
+        self.assertIn("post_reboot_direct_ip=ok", result.stdout)
+        self.assertIn("deployment_evidence_status=ok", result.stdout)
+        self.assertIn("go_no_go_status=ready", result.stdout)
+        self.assertNotIn(temp_dir, result.stdout)
+
+    def test_go_no_go_rejects_reboot_recovery_not_ready(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            pc2_path = Path(temp_dir) / "pc2.json"
+            direct_ip_path = Path(temp_dir) / "direct_ip.json"
+            reboot_path = Path(temp_dir) / "reboot.json"
+            post_reboot_path = Path(temp_dir) / "post_reboot.json"
+            self._write_pc2_evidence(pc2_path)
+            self._write_direct_ip_evidence(direct_ip_path)
+            self._write_reboot_recovery_evidence(
+                reboot_path,
+                overall_status="not_ready",
+                reboot_safety_status="not_ready",
+            )
+            self._write_direct_ip_evidence(post_reboot_path)
+
+            result = self._run_go_no_go(
+                "--pc2-readiness",
+                str(pc2_path),
+                "--direct-ip",
+                str(direct_ip_path),
+                "--reboot-recovery",
+                str(reboot_path),
+                "--post-reboot-direct-ip",
+                str(post_reboot_path),
+                "--require-reboot-recovery",
+            )
+
+        self.assertEqual(6, result.returncode)
+        self.assertIn("reboot_recovery=not_ready", result.stdout)
+        self.assertIn("deployment_evidence_status=reboot_recovery_not_ready", result.stdout)
+        self.assertIn("next_step=fix_pc2_reboot_recovery_and_rerun", result.stdout)
+        self.assertIn("go_no_go_status=not_ready:reboot_recovery_not_ready", result.stdout)
+        self.assertNotIn(temp_dir, result.stdout)
+
     def test_go_no_go_invalid_pc2_evidence_points_to_pc2_readiness_without_leaking_path(self) -> None:
         with TemporaryDirectory() as temp_dir:
             pc2_path = Path(temp_dir) / "pc2.json"
@@ -3474,6 +4058,30 @@ class DeploymentEvidenceBundleTests(unittest.TestCase):
         self.assertIn("direct_ip=ok", result.stdout)
         self.assertIn("deployment_evidence_status=ok", result.stdout)
         self.assertIn("go_no_go_status=ready", result.stdout)
+
+    def test_go_no_go_rejects_raw_http_even_with_deprecated_opt_in(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            pc2_path = Path(temp_dir) / "pc2.json"
+            direct_ip_path = Path(temp_dir) / "direct_ip.json"
+            self._write_pc2_evidence(pc2_path)
+            self._write_direct_ip_evidence(
+                direct_ip_path,
+                worker_url="http://192.168.56.20:9000",
+                transport="plain_http_private",
+            )
+
+            result = self._run_go_no_go(
+                "--pc2-readiness",
+                str(pc2_path),
+                "--direct-ip",
+                str(direct_ip_path),
+                "--allow-insecure-http",
+            )
+
+        self.assertEqual(4, result.returncode)
+        self.assertIn("direct_ip=insecure_transport", result.stdout)
+        self.assertIn("deployment_evidence_status=direct_ip_invalid:insecure_transport", result.stdout)
+        self.assertIn("go_no_go_status=not_ready:direct_ip_invalid:insecure_transport", result.stdout)
 
     def test_go_no_go_rejects_untraceable_pc2_source_when_required(self) -> None:
         with TemporaryDirectory() as temp_dir:

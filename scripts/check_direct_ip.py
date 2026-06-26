@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 from datetime import datetime, timezone
+import ipaddress
 import json
 import os
 import platform
@@ -15,7 +16,7 @@ import urllib.request
 
 from evidence_common import is_optional_public_session_id, worker_identity_for_endpoint
 from pi_agent.contracts.release import is_public_artifact_id
-from pi_agent.network import validate_worker_url
+from pi_agent.network import allow_insecure_worker_http_from_env, is_allowed_worker_host, validate_worker_url
 
 
 def _local_ipv4_candidates() -> list[str]:
@@ -64,12 +65,47 @@ def _is_loopback_worker_url(worker_url: str | None) -> bool:
     return host == "localhost" or host == "::1" or host.startswith("127.")
 
 
-def _worker_identity(worker_url: str | None, token: str | None) -> str:
+def _is_loopback_host(host: str) -> bool:
+    if host.lower() == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def _target_is_loopback(worker_url: str | None, identity_host: str = "") -> bool:
+    if identity_host:
+        return _is_loopback_host(identity_host)
+    return _is_loopback_worker_url(worker_url)
+
+
+def _transport_kind(worker_url: str | None, identity_host: str = "") -> str:
     if not worker_url:
-        return ""
+        return "not_checked"
     parsed = urllib.parse.urlparse(worker_url)
     host = parsed.hostname or ""
-    port = parsed.port or (443 if parsed.scheme == "https" else 80)
+    if parsed.scheme == "https":
+        return "https_loopback" if _is_loopback_host(host) else "https_private"
+    if parsed.scheme == "http" and _is_loopback_host(host):
+        if identity_host and not _is_loopback_host(identity_host):
+            return "ssh_tunnel_loopback"
+        return "loopback_http"
+    if parsed.scheme == "http":
+        return "plain_http_private"
+    return "unknown"
+
+
+def _worker_identity(worker_url: str | None, token: str | None, identity_host: str = "", identity_port: int = 0) -> str:
+    if not worker_url:
+        return ""
+    if identity_host:
+        host = identity_host
+        port = identity_port
+    else:
+        parsed = urllib.parse.urlparse(worker_url)
+        host = parsed.hostname or ""
+        port = parsed.port or (443 if parsed.scheme == "https" else 80)
     return worker_identity_for_endpoint(host, port, token)
 
 
@@ -202,14 +238,16 @@ def _base_evidence(
     check_llm: bool = False,
     full_analysis: bool = False,
     session_id: str = "",
+    identity_host: str = "",
+    identity_port: int = 0,
 ) -> dict[str, object]:
     return {
         "schema_version": 1,
         "session_id": session_id,
         "generated_at_utc": datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
         "overall_status": "not_run",
-        "worker_identity": _worker_identity(worker_url, os.environ.get("PI_AGENT_WORKER_TOKEN")),
-        "network": {"is_loopback": _is_loopback_worker_url(worker_url)},
+        "worker_identity": _worker_identity(worker_url, os.environ.get("PI_AGENT_WORKER_TOKEN"), identity_host, identity_port),
+        "network": {"is_loopback": _target_is_loopback(worker_url, identity_host), "transport": _transport_kind(worker_url, identity_host)},
         "inputs": {
             "manifest_id": manifest_id,
             "metrics_id": metrics_id if full_analysis else "",
@@ -423,7 +461,23 @@ def _python_command(platform_name: str) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Check direct-IP access for a PI Agent secure worker.")
-    parser.add_argument("--worker-url", help="PC2 worker base URL, for example http://192.168.0.20:9000")
+    parser.add_argument("--worker-url", help="PC2 worker base URL, for example SSH tunnel http://127.0.0.1:19000")
+    parser.add_argument(
+        "--worker-identity-host",
+        default="",
+        help="Private PC2 target host used only for public-safe worker identity matching when --worker-url is an SSH tunnel.",
+    )
+    parser.add_argument(
+        "--worker-identity-port",
+        type=int,
+        default=0,
+        help="Private PC2 target port used with --worker-identity-host.",
+    )
+    parser.add_argument(
+        "--allow-insecure-http",
+        action="store_true",
+        help="Permit non-loopback plain HTTP worker URLs. Prefer SSH tunnel loopback or HTTPS/TLS.",
+    )
     parser.add_argument("--port", type=int, default=9000, help="Expected PC2 worker port for printed examples.")
     parser.add_argument("--token", default=os.environ.get("PI_AGENT_WORKER_TOKEN"), help="Optional worker API token.")
     parser.add_argument("--timeout", type=float, default=2.0)
@@ -460,9 +514,21 @@ def main() -> int:
         return 2
     if args.worker_url:
         try:
-            validate_worker_url(args.worker_url)
-        except ValueError:
-            print("error=worker_url_not_private")
+            validate_worker_url(
+                args.worker_url,
+                allow_insecure_http=args.allow_insecure_http or allow_insecure_worker_http_from_env(),
+            )
+        except ValueError as exc:
+            print(f"error={exc}")
+            return 2
+    identity_host = args.worker_identity_host.strip()
+    identity_port = int(args.worker_identity_port or 0)
+    if identity_host:
+        if not is_allowed_worker_host(identity_host):
+            print("error=worker_identity_host_not_private")
+            return 2
+        if not (1 <= identity_port <= 65535):
+            print("error=invalid_worker_identity_port")
             return 2
     evidence = _base_evidence(
         args.worker_url,
@@ -472,8 +538,10 @@ def main() -> int:
         check_llm=args.check_llm,
         full_analysis=args.full_analysis,
         session_id=args.session_id,
+        identity_host=identity_host,
+        identity_port=identity_port,
     )
-    evidence["worker_identity"] = _worker_identity(args.worker_url, args.token)
+    evidence["worker_identity"] = _worker_identity(args.worker_url, args.token, identity_host, identity_port)
 
     print("direct_ip_mode=enabled")
 
@@ -481,13 +549,17 @@ def main() -> int:
         candidates = _local_ipv4_candidates()
         if candidates:
             print(f"local_ipv4_candidates={','.join(candidates)}")
-            print(f"example_worker_url=http://{candidates[0]}:{args.port}")
+            print(f"ssh_tunnel_example=ssh -N -L 127.0.0.1:19000:{candidates[0]}:{args.port} <pc2-user>@{candidates[0]}")
         else:
             print("local_ipv4_candidates=unavailable")
-            print(f"example_worker_url=http://<pc2-ip>:{args.port}")
+            print(f"ssh_tunnel_example=ssh -N -L 127.0.0.1:19000:<pc2-ip>:{args.port} <pc2-user>@<pc2-ip>")
         print("worker_health=not_checked")
         python_cmd = _python_command(args.platform)
-        print(f"check_command={python_cmd} scripts/check_direct_ip.py --worker-url http://<pc2-ip>:{args.port}")
+        print(f"check_command={python_cmd} scripts/check_direct_ip.py --worker-url http://127.0.0.1:19000")
+        print(
+            f"raw_http_opt_in_command={python_cmd} scripts/check_direct_ip.py "
+            f"--worker-url http://<pc2-ip>:{args.port} --allow-insecure-http"
+        )
         evidence["overall_status"] = "not_checked"
         _write_evidence(args.evidence_out, evidence)
         return 0

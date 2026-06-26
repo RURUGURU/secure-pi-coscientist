@@ -3,6 +3,7 @@ from __future__ import annotations
 import html
 import json
 from pathlib import Path
+from typing import Any
 
 from pi_agent.schemas.messages import SentinelResult, ToyExperimentResult
 
@@ -54,12 +55,33 @@ def write_summary_json(output_dir: str | Path, summary: dict[str, object]) -> st
     return str(path)
 
 
+def _public_safe_payload(value: Any) -> Any:
+    """Return a display copy that does not expose local filesystem paths.
+
+    The full trace JSONL may remain on the local machine for debugging, but the
+    standalone HTML report is routinely shared in demos. Path-bearing fields are
+    therefore converted to basename/public-reference form before rendering.
+    """
+
+    if isinstance(value, dict):
+        sanitized: dict[str, Any] = {}
+        for key, child in value.items():
+            if str(key) in {"artifact_path", "trace_path"} and isinstance(child, str):
+                sanitized[f"{key}_ref"] = Path(child).name
+            else:
+                sanitized[str(key)] = _public_safe_payload(child)
+        return sanitized
+    if isinstance(value, list):
+        return [_public_safe_payload(item) for item in value]
+    return value
+
+
 def write_report_html(output_dir: str | Path, title: str, report: str, events: list[dict[str, object]]) -> str:
     """Write a simple standalone HTML report for demo review."""
 
     event_items = "\n".join(
         f"<li><strong>{html.escape(str(event.get('event_type', 'event')))}</strong>"
-        f"<pre>{html.escape(json.dumps(event.get('payload', {}), ensure_ascii=False, indent=2))}</pre></li>"
+        f"<pre>{html.escape(json.dumps(_public_safe_payload(event.get('payload', {})), ensure_ascii=False, indent=2))}</pre></li>"
         for event in events
     )
     page = f"""<!doctype html>

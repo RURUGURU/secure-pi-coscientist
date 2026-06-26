@@ -39,7 +39,7 @@
 ## 무엇인가
 
 **Secure PI Co-Scientist**는 병원/연구실 내부망을 위한 local LLM 기반
-secure co-scientist 실행 하네스입니다.
+secure co-scientist 실행 환경입니다.
 
 연구자가 묻는 질문은 PI role에서 goal과 approval로 관리하고, private data와
 local `llama.cpp`는 secure worker role 안에서만 사용합니다. 두 역할은 한
@@ -128,7 +128,7 @@ PI role은 `manifest_id`, `artifact_id`, `evidence_ref` 같은 안전한 ID만
 
 ## 실제 Web UI 캡처
 
-아래 화면은 Web UI에서 공개 RetinaMNIST smoke goal을 만들고, approval gate를 거쳐
+아래 화면은 Web UI에서 포함된 공개 예시 goal을 만들고, approval gate를 거쳐
 data preflight, class balance, split leakage detail, metric analysis, error analysis,
 subgroup metrics, model-card summary, local LLM proposal, public report를
 확인하는 흐름입니다. 마지막 화면에서는 raw LLM 출력이 아니라 release validator를
@@ -142,9 +142,9 @@ subgroup metrics, model-card summary, local LLM proposal, public report를
 
 <img src="docs/assets/screenshots/secure-pi-console-mobile-short.png" alt="Secure PI Co-Scientist mobile operator console first viewport" width="360">
 
-PC2 readiness panel:
+Worker readiness panel:
 
-<img src="docs/assets/screenshots/secure-pi-pc2-readiness-short.png" alt="Secure PI Co-Scientist PC2 readiness panel with worker, registry, llama.cpp, and GPU status" width="420">
+<img src="docs/assets/screenshots/secure-pi-pc2-readiness-short.png" alt="Secure PI Co-Scientist worker readiness panel with worker, registry, llama.cpp, and GPU status" width="420">
 
 Final public report panel:
 
@@ -163,11 +163,6 @@ PI_AGENT_UI_URL=http://127.0.0.1:8765 npm run capture:docs
 갱신됩니다. local LLM이 준비되지 않아 대기 상태인 경우에는 실패하도록 두어,
 README가 성공 화면처럼 오해되는 캡처로 바뀌지 않게 합니다.
 
-상세 검증용 긴 캡처는 별도 파일로 보관합니다.
-
-- [원격 GPU secure worker 연결 화면](docs/assets/screenshots/secure-pi-remote-gpu-worker-smoke.png)
-- [PC1/PC2 worker registry mismatch 화면](docs/assets/screenshots/secure-pi-worker-registry-mismatch.png)
-
 `Final Report` 패널은 public source card 수, report section 수, 공개 metric 요약,
 caveat 수를 먼저 보여줍니다. 이 값들은 worker가 release validator를 통과해
 반환한 public report section에서만 계산됩니다. 보고서는 JSON, Markdown, HTML,
@@ -175,16 +170,16 @@ browser print/PDF 형태로 내보낼 수 있습니다.
 
 디자인 콘셉트는 [operator-console-concept.png](docs/assets/design/operator-console-concept.png)에 보관했습니다.
 
-`Operator Next Step` 패널은 현재 연결 상태와 goal phase를 보고 다음에 해야 할
+`Next Step` 패널은 현재 연결 상태와 goal phase를 보고 다음에 해야 할
 작업을 직접 보여줍니다. PC2 worker URL이나 token은 화면에 표시하지 않고,
 `loopback`, `private_overlay_ipv4`, `remote_worker` 같은 분류만 표시합니다.
-`Check PC2` 버튼은 worker health, registry count, llama.cpp/GPU hint를 raw
+`Check Worker` 버튼은 worker health, registry count, llama.cpp/GPU hint를 raw
 endpoint 없이 확인합니다.
 
 ## 3분 실행
 
 처음에는 실제 환자 데이터나 병원 registry를 붙이지 않습니다. 포함된 공개
-RetinaMNIST smoke manifest로 Web UI, goal, approval, secure worker, public
+예시 manifest로 Web UI, goal, approval, secure worker, public
 report 흐름을 한 번에 확인합니다.
 
 ```bash
@@ -198,15 +193,15 @@ PYTHONPATH=src python3 scripts/run_local_user_flow.py
 화면에서 가장 짧은 흐름은 아래입니다.
 
 ```text
-Run Guided Demo
+Run Example Flow
 -> Final Report 확인
 -> Download Evidence Summary
 ```
 
 이 버튼 하나가 공개 예시 goal을 만들고, approval gate, worker 실행, released
 evidence 기반 LLM proposal, final report 생성을 같은 UI 흐름 안에서 끝까지
-진행합니다. 각 단계를 직접 보고 싶으면 `New Demo Session`을 누른 뒤
-`Start Goal Session`, `Approve proposal`, `Run approved step`, `Auto Continue`
+진행합니다. 각 단계를 직접 보고 싶으면 `New Session`을 누른 뒤
+`Start Goal`, `Approve Step`, `Run Step`, `Continue`
 를 순서대로 사용합니다.
 
 사용자가 실제로 보는 흐름은 CLI 테스트가 아니라 아래 루프입니다.
@@ -277,7 +272,7 @@ PYTHONPATH=src python3 scripts/run_loopback_contract_check.py --session-id local
 checkout 안에서 Python compile, plan consistency, local user flow self-check를
 실행합니다.
 
-## PC1/PC2로 나누어 실행
+## 선택: 역할을 두 장비로 나누어 실행
 
 PC2는 local LLM과 private registry를 가진 secure worker입니다.
 
@@ -294,6 +289,7 @@ PYTHONPATH=src python3 scripts/prepare_pc2_runtime.py \
   --repo-dir "$PWD" \
   --bind-host "<pc2-private-ip>" \
   --allowed-client "<pc1-private-ip>" \
+  --allowed-client "<pc2-private-ip>" \
   --python-path "$(command -v python3)" \
   --generate-token \
   --with-example-registry
@@ -363,36 +359,51 @@ preflight, worker data-analysis/report contract, local LLM proposal을 다시 �
 
 ```bash
 PYTHONPATH=src python3 scripts/run_post_reboot_worker_smoke.py \
-  --worker-env-file ./pc2-worker.env \
+  --connection-env-file ./pc1-connection.env \
   --session-id post-reboot-smoke
 ```
 
 PC1에 `PI_AGENT_WORKER_TOKEN`이 이미 설정되어 있으면 env-file 없이
-`--worker-url http://<pc2-private-ip>:9000`로도 실행할 수 있습니다.
+SSH tunnel의 `--worker-url http://127.0.0.1:19000` 또는 HTTPS endpoint로도
+실행할 수 있습니다. non-loopback plain HTTP 숫자 IP는 release gate에서
+통과시키지 않습니다. 꼭 필요한 경우에만 별도 진단 명령에서
+`--allow-insecure-http`를 사용하고, 발표/공유용 evidence에는 쓰지 않습니다.
 
 정상 출력에는 `remote_ui_demo_check=ok`, `worker_finalize_report=ok`,
 `worker_llm_propose=ok`, `post_reboot_worker_smoke=ok`가 포함됩니다. local LLM이
 아직 올라오지 않은 상태라면 `worker_llm_propose=waiting_for_llm`으로 보이며,
 이때는 PC2의 `llama.cpp` health를 먼저 복구합니다.
 
-PC1은 worker URL과 token만 알고 Web UI를 실행합니다. PC2의 `.runtime/worker.env`
-를 PC1에 안전하게 복사해 둔 경우에는 token을 화면에 출력하지 않고 바로 연결할 수
-있습니다.
+PC1은 worker URL과 token만 알고 Web UI를 실행합니다. PC2의
+`.runtime/worker.env` 또는 `/etc/secure-pi-coscientist/pc2-worker.env`를 PC1으로
+복사하지 않습니다. PC1에는 아래처럼 최소 연결 정보만 담은 `pc1-connection.env`를
+따로 만듭니다.
 
 ```bash
+umask 077
+cat > pc1-connection.env <<'EOF'
+PI_WORKER_URL=http://127.0.0.1:19000
+PI_AGENT_WORKER_TOKEN=<random-session-token>
+PI_WORKER_TIMEOUT_SECONDS=60
+PI_WORKER_IDENTITY_HOST=<pc2-private-ip>
+PI_WORKER_IDENTITY_PORT=9000
+EOF
+
 export PI_AGENT_WEB_TOKEN='<web-session-token>'
-export PI_WORKER_TIMEOUT_SECONDS=60
 
 PYTHONPATH=src python3 scripts/run_remote_ui_demo.py \
-  --worker-env-file ./pc2-worker.env \
+  --connection-env-file ./pc1-connection.env \
   --host 127.0.0.1 \
   --port 8765
 ```
 
 `PI_WORKER_TIMEOUT_SECONDS`는 PC1 Web UI가 PC2 worker 응답을 기다리는 시간입니다.
 local LLM 첫 호출이 10초를 넘는 환경에서는 60초 정도로 두는 것이 안전합니다.
-env 파일을 쓰지 않는 경우에는 `--worker-url http://<pc2-private-ip>:9000`와
-`PI_AGENT_WORKER_TOKEN` 환경변수를 함께 사용합니다.
+env 파일을 쓰지 않는 경우에는 `--worker-url http://127.0.0.1:19000`와
+`PI_AGENT_WORKER_TOKEN` 환경변수를 함께 사용합니다. SSH tunnel은 PC2의 bind IP로
+다시 접속하므로 PC2 worker allowlist에는 PC1 IP와 PC2 bind IP를 모두 넣습니다.
+raw direct HTTP 숫자 IP는 개발 진단 전용이며 최종 go/no-go evidence로 쓰지
+않습니다.
 
 자세한 절차는 [장비 분리 가이드](docs/two_machine_setup.ko.md)와
 [direct IP runbook](docs/direct_ip_access.md)에 있습니다.
@@ -472,7 +483,7 @@ src/pi_agent/
   web/          Python API/static server and built React UI
   worker/       PC2 secure worker
 
-frontend/       React/Vite PI Chat Console source
+frontend/       React/Vite Research Console source
 scripts/        runbooks, preflights, contract checks, validators
 docs/           한국어/영어 문서, architecture, threat model, audit docs
 examples/       synthetic manifests, metrics, public artifacts

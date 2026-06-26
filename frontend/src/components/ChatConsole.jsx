@@ -33,7 +33,7 @@ function ChatTranscript({ events, goal, message, busy, activeOperation, operatio
     <div className="chat-log">
       <div className="system-note">
         <ShieldCheck size={17} />
-        <span>PC1은 질문/승인/report만 다루고, private data 접근은 PC2 secure worker에서 처리합니다.</span>
+        <span>PI role은 질문/승인/report만 다루고, private data 접근은 secure worker에서 처리합니다.</span>
       </div>
       <div className="chat-message user">
         <strong>Researcher</strong>
@@ -88,7 +88,7 @@ export function ChatConsole({
     <section className="panel chat-panel">
       <div className="panel-title-row">
         <div>
-          <h2>PI Chat Console</h2>
+          <h2>Research Console</h2>
           <p>연구 질문을 보내면 PI가 다음 실행 step을 제안하고 승인 대기 상태로 둡니다.</p>
         </div>
         <StatusPill tone={goal?.status === "completed" ? "success" : goal?.status === "blocked" ? "danger" : "neutral"}>
@@ -115,20 +115,20 @@ export function ChatConsole({
       <div className="composer">
         <div className="demo-mode-panel">
           <div>
-            <strong>Demo Mode</strong>
+            <strong>Example Flow</strong>
             <span>{report ? "report ready" : goal?.goal_id ? "session active" : "ready"}</span>
           </div>
           <button type="button" onClick={onStartNewDemoSession} disabled={busy}>
             <Sparkles size={16} />
-            New Demo Session
+            New Session
           </button>
           <button type="button" className="primary" onClick={onRunGuidedDemo} disabled={busy}>
             <RefreshCw size={16} />
-            Run Guided Demo
+            Run Example Flow
           </button>
           <button type="button" onClick={onResetDemoSession} disabled={busy}>
             <RefreshCw size={16} />
-            Reset Demo
+            Reset
           </button>
           <button type="button" onClick={onDownloadEvidenceSummary} disabled={!events.length}>
             <Download size={16} />
@@ -142,21 +142,21 @@ export function ChatConsole({
         <div className="composer-actions">
           <button type="button" className="primary" onClick={onStartGoalSession} disabled={busy}>
             <Sparkles size={17} />
-            Start Goal Session
+            Start Goal
           </button>
           <button type="button" onClick={onSendToPi} disabled={busy}>
             <Send size={17} />
-            Send to PI
+            Ask PI
           </button>
           <button type="button" onClick={onAutoContinue} disabled={busy}>
             <RefreshCw size={17} />
-            Auto Continue
+            Continue
           </button>
         </div>
         <div className="operator-action-guide">
           <span>1. 질문을 goal로 시작</span>
-          <span>2. Approval Queue에서 승인</span>
-          <span>3. Run approved step 실행</span>
+          <span>2. 승인 항목 확인</span>
+          <span>3. 승인된 step 실행</span>
           <span>4. Final Report 확인</span>
         </div>
       </div>

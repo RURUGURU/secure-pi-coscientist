@@ -107,6 +107,11 @@ def main() -> int:
     parser.add_argument("--pc2-readiness", required=True, help="PC2-local readiness evidence JSON.")
     parser.add_argument("--direct-ip", required=True, help="PC1-to-PC2 direct-IP check evidence JSON.")
     parser.add_argument("--require-source-traceable", action="store_true", help="Require PC2 readiness evidence from a clean git checkout.")
+    parser.add_argument(
+        "--allow-insecure-http",
+        action="store_true",
+        help="Deprecated diagnostic flag. Release evidence still requires SSH tunnel loopback or HTTPS/TLS.",
+    )
     args = parser.parse_args()
 
     try:
@@ -134,6 +139,8 @@ def main() -> int:
         direct_ip_payload,
         require_non_loopback=True,
         require_llm_ready=True,
+        allow_insecure_http=False,
+        require_secure_transport=True,
     )
     if direct_status != 0:
         mapped = _map_direct_ip_status(direct_message)

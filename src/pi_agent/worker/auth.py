@@ -1,16 +1,27 @@
 from __future__ import annotations
 
 from http.client import HTTPMessage
+import ipaddress
+
+
+def _normalize_ip(value: str) -> str:
+    try:
+        address = ipaddress.ip_address(value)
+    except ValueError:
+        return value.strip()
+    if getattr(address, "ipv4_mapped", None) is not None:
+        return str(address.ipv4_mapped)
+    return str(address)
 
 
 def parse_allowed_clients(value: str | None) -> set[str]:
     if not value:
         return {"127.0.0.1", "::1"}
-    return {item.strip() for item in value.split(",") if item.strip()}
+    return {_normalize_ip(item) for item in value.split(",") if item.strip()}
 
 
 def is_client_allowed(client_ip: str, allowed_clients: set[str]) -> bool:
-    return client_ip in allowed_clients
+    return _normalize_ip(client_ip) in {_normalize_ip(item) for item in allowed_clients}
 
 
 def is_authorized(headers: HTTPMessage, token: str | None) -> bool:

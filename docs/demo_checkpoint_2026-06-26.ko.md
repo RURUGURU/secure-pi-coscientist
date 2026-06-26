@@ -67,7 +67,7 @@ PC1에서 remote UI 연결 확인:
 
 ```bash
 PYTHONPATH=src python3 scripts/run_remote_ui_demo.py \
-  --worker-env-file ./pc2-worker.env \
+  --connection-env-file ./pc1-connection.env \
   --check-only
 ```
 
@@ -78,7 +78,7 @@ export PI_AGENT_WEB_TOKEN='<web-session-token>'
 export PI_WORKER_TIMEOUT_SECONDS=60
 
 PYTHONPATH=src python3 scripts/run_remote_ui_demo.py \
-  --worker-env-file ./pc2-worker.env \
+  --connection-env-file ./pc1-connection.env \
   --host 127.0.0.1 \
   --port 8765
 ```
@@ -118,7 +118,7 @@ pc2_readiness=ok
 
 ```bash
 PYTHONPATH=src python3 scripts/run_post_reboot_worker_smoke.py \
-  --worker-env-file ./pc2-worker.env \
+  --connection-env-file ./pc1-connection.env \
   --session-id post-reboot-smoke
 ```
 

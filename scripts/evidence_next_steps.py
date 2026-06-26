@@ -10,6 +10,9 @@ NEXT_STEP_BY_DEPLOYMENT_STATUS = {
     "worker_llm_not_ready": "start_pc2_llama_cpp_and_rerun_direct_ip_llm_check",
     "evidence_mismatch": "rerun_both_evidence_with_same_session_host_port",
     "evidence_stale": "rerun_both_evidence_with_fresh_session",
+    "reboot_recovery_missing": "run_pc2_reboot_recovery_and_post_reboot_direct_check",
+    "reboot_recovery_not_ready": "fix_pc2_reboot_recovery_and_rerun",
+    "post_reboot_not_ready": "rerun_post_reboot_worker_smoke",
 }
 
 
@@ -21,8 +24,16 @@ def next_step_for_deployment_status(message: str) -> str | None:
         next_step = "run_pc2_readiness"
     if not next_step and status.startswith("direct_ip_invalid:worker_url_not_private"):
         next_step = NEXT_STEP_BY_DEPLOYMENT_STATUS["not_two_machine"]
+    if not next_step and status.startswith("direct_ip_invalid:worker_url_not_allowed"):
+        next_step = "use_ssh_tunnel_or_https_or_rerun_with_allow_insecure_http"
+    if not next_step and status.startswith("direct_ip_invalid:worker_url_insecure_http"):
+        next_step = "use_ssh_tunnel_or_https_or_rerun_with_allow_insecure_http"
     if not next_step and status.startswith("direct_ip_invalid:"):
         next_step = "run_direct_ip_check"
+    if not next_step and status.startswith("reboot_recovery_invalid:"):
+        next_step = NEXT_STEP_BY_DEPLOYMENT_STATUS["reboot_recovery_not_ready"]
+    if not next_step and status.startswith("post_reboot_invalid:"):
+        next_step = NEXT_STEP_BY_DEPLOYMENT_STATUS["post_reboot_not_ready"]
     return next_step
 
 

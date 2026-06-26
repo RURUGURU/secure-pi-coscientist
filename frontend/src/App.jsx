@@ -28,6 +28,7 @@ import {
 import { api, getStoredToken, setStoredToken } from "./api.js";
 import {
   appendUniqueEvents,
+  blockedResumePlan,
   canFinalizeGuidedReport,
   buildEvidenceSummary,
   buildReportHtml,
@@ -70,6 +71,7 @@ export function App() {
   const proposal = useMemo(() => latestProposal(events), [events]);
   const report = useMemo(() => newestReport(events), [events]);
   const alerts = useMemo(() => runtimeAlerts(health, goal, events), [health, goal, events]);
+  const resumePlan = useMemo(() => blockedResumePlan(goal), [goal]);
 
   useEffect(() => {
     setStoredToken(token);
@@ -78,20 +80,33 @@ export function App() {
   useEffect(() => {
     let cancelled = false;
     async function load() {
-      try {
-        const [healthPayload, contractPayload, goalsPayload] = await Promise.all([
-          api.health(token),
-          api.frontendContract(token),
-          api.listGoals(token, 10),
-        ]);
-        if (!cancelled) {
-          setHealth(healthPayload);
-          setContract(contractPayload);
-          setRecentGoals(goalsPayload.goals || []);
-        }
-      } catch (err) {
-        if (!cancelled) setError(err.message);
+      const [healthResult, contractResult, goalsResult] = await Promise.allSettled([
+        api.health(token),
+        api.frontendContract(token),
+        api.listGoals(token, 10),
+      ]);
+      if (cancelled) return;
+      const nextErrors = [];
+      if (healthResult.status === "fulfilled") {
+        setHealth(healthResult.value);
+      } else {
+        nextErrors.push(friendlyErrorMessage(healthResult.reason?.payload?.error || healthResult.reason?.message));
       }
+      if (contractResult.status === "fulfilled") {
+        setContract(contractResult.value);
+      } else {
+        nextErrors.push(friendlyErrorMessage(contractResult.reason?.payload?.error || contractResult.reason?.message));
+      }
+      if (goalsResult.status === "fulfilled") {
+        setRecentGoals(goalsResult.value.goals || []);
+      } else {
+        setRecentGoals([]);
+        const isTokenRequired = goalsResult.reason?.status === 401;
+        if (token || !isTokenRequired) {
+          nextErrors.push(friendlyErrorMessage(goalsResult.reason?.payload?.error || goalsResult.reason?.message));
+        }
+      }
+      setError(nextErrors.filter(Boolean).join(" · "));
     }
     load();
     return () => {
@@ -332,9 +347,10 @@ export function App() {
   function resumeGoal() {
     runTask("resume", async () => {
       if (!goal?.goal_id) throw new Error("goal_required");
+      if (!resumePlan) throw new Error("goal_resume_not_available");
       const payload = await api.resumeGoal(token, goal.goal_id, {
-        target_phase: "running",
-        reason: "operator restored worker connectivity",
+        target_phase: resumePlan.target_phase,
+        reason: resumePlan.reason,
       });
       if (payload.goal) setGoal(payload.goal);
       await refreshEvents(goal.goal_id, cursor);
@@ -540,7 +556,7 @@ export function App() {
               {events.length === 0 ? (
                 <div className="empty-state">
                   <Bot size={24} />
-                  <p>Start Goal Session을 누르면 goal/event 흐름이 시작됩니다.</p>
+                  <p>Start Goal을 누르면 goal/event 흐름이 시작됩니다.</p>
                 </div>
               ) : (
                 events.map((event) => <AgentEvent event={event} key={event.event_id} />)
@@ -552,7 +568,7 @@ export function App() {
             <section className="panel compact-panel priority-panel">
               <div className="panel-title-row">
                 <div>
-                  <h2>Approval Queue</h2>
+                  <h2>Review & Approve</h2>
                   <p>특별한 실행은 승인 후 진행됩니다.</p>
                 </div>
                 <IconBadge icon={LockKeyhole} tone="warning" />
@@ -568,6 +584,7 @@ export function App() {
                 onAcknowledgeReview={acknowledgeLatestReviewFromQueue}
                 onFinalize={finalizeConsoleReport}
                 onResume={resumeGoal}
+                resumePlan={resumePlan}
               />
             </section>
 
@@ -599,7 +616,7 @@ export function App() {
             <section className="panel compact-panel" data-testid="guided-flow-panel">
               <div className="panel-title-row">
                 <div>
-                  <h2>Guided Flow</h2>
+                  <h2>Research Flow</h2>
                   <p>data analysis 후 local LLM proposal까지 순차 진행</p>
                 </div>
                 <IconBadge icon={Sparkles} tone={isGuidedFlowComplete(events) ? "success" : "neutral"} />
@@ -610,8 +627,8 @@ export function App() {
             <section className="panel compact-panel" data-testid="operator-readiness-panel">
               <div className="panel-title-row">
                 <div>
-                  <h2>Operator Next Step</h2>
-                  <p>PC2 연결과 현재 goal 상태 기준 다음 작업</p>
+                  <h2>Next Step</h2>
+                  <p>Worker 연결과 현재 goal 상태 기준 다음 작업</p>
                 </div>
                 <IconBadge icon={Server} tone={health?.worker_configured ? "success" : "warning"} />
               </div>
@@ -674,7 +691,7 @@ export function App() {
             Local-first · private data not released
           </span>
           <span>Event Contract {contractVersion}</span>
-          <span>Research UI rehearsal</span>
+            <span>Research console</span>
         </footer>
       </section>
     </main>

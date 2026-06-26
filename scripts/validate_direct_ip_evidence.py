@@ -8,10 +8,12 @@ from pathlib import Path
 from typing import Any
 
 from evidence_common import is_public_worker_identity
-from pi_agent.network import is_allowed_worker_url
+from pi_agent.network import allow_insecure_worker_http_from_env
+from pi_agent.network import worker_url_policy_error
 
 
 REQUIRED_OK_CHECKS = ("health", "analyze_data", "finalize_report")
+SECURE_TRANSPORTS = {"https_private", "https_loopback", "ssh_tunnel_loopback", "loopback_http"}
 FORBIDDEN_PUBLIC_TERMS = (
     "patient_id",
     "/data/",
@@ -84,6 +86,8 @@ def _validate_evidence(
     *,
     require_non_loopback: bool,
     require_llm_ready: bool,
+    allow_insecure_http: bool = False,
+    require_secure_transport: bool = False,
 ) -> tuple[int, str]:
     if payload.get("schema_version") != 1:
         return 2, "evidence_status=invalid_schema"
@@ -97,14 +101,18 @@ def _validate_evidence(
     network = payload.get("network")
     if not isinstance(network, dict):
         return 2, "evidence_status=invalid_network"
+    if require_secure_transport and network.get("transport") not in SECURE_TRANSPORTS:
+        return 4, "evidence_status=insecure_transport"
     if require_non_loopback and network.get("is_loopback") is not False:
         return 4, "evidence_status=not_two_machine"
     worker_identity = str(payload.get("worker_identity", ""))
     if worker_identity and not is_public_worker_identity(worker_identity):
         return 2, "evidence_status=invalid_worker_identity"
     worker_url = str(payload.get("worker_url", ""))
-    if worker_url and not is_allowed_worker_url(worker_url):
-        return 4, "evidence_status=worker_url_not_private"
+    if worker_url:
+        worker_url_error = worker_url_policy_error(worker_url, allow_insecure_http=allow_insecure_http)
+        if worker_url_error is not None:
+            return 4, f"evidence_status={worker_url_error}"
     if require_non_loopback and not worker_identity and not worker_url:
         return 4, "evidence_status=missing_worker_identity"
 
@@ -129,6 +137,16 @@ def main() -> int:
     parser.add_argument("evidence_json")
     parser.add_argument("--require-non-loopback", action="store_true")
     parser.add_argument("--require-llm-ready", action="store_true")
+    parser.add_argument(
+        "--allow-insecure-http",
+        action="store_true",
+        help="Permit non-loopback plain HTTP worker URLs in evidence. Prefer SSH tunnel loopback or HTTPS/TLS.",
+    )
+    parser.add_argument(
+        "--require-secure-transport",
+        action="store_true",
+        help="Require evidence generated through SSH tunnel loopback or HTTPS/TLS, not raw HTTP direct-IP.",
+    )
     args = parser.parse_args()
 
     try:
@@ -141,6 +159,8 @@ def main() -> int:
         payload,
         require_non_loopback=args.require_non_loopback,
         require_llm_ready=args.require_llm_ready,
+        allow_insecure_http=args.allow_insecure_http or allow_insecure_worker_http_from_env(),
+        require_secure_transport=args.require_secure_transport,
     )
     print(message)
     return status

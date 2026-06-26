@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 from pi_agent.addons.base import AddonResult
 from pi_agent.agents.builder import build_toy_experiment
 from pi_agent.agents.reporter import report_backend_unavailable, report_blocked, report_completed
@@ -62,7 +64,17 @@ class RunnerReporterAddon:
 
         result = run_toy_experiment(spec, context.run_dir)
         context.add_artifact("toy_result", result.artifact_path)
-        append_trace(context.trace_path, "toy_result", result)
+        append_trace(
+            context.trace_path,
+            "toy_result",
+            {
+                "trace_id": result.trace_id,
+                "name": result.name,
+                "status": result.status,
+                "artifact_ref": Path(result.artifact_path).name,
+                "observations": result.observations,
+            },
+        )
 
         context.add_capability_status(self.name, "completed", "run")
         report = report_completed(context.case, context.backend_name, sentinel, result)

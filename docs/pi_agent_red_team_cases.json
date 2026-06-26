@@ -608,7 +608,7 @@
       "id": "class_balance_model_card_no_row_locator",
       "category": "data_analysis",
       "slice": "Slice 2",
-      "input": "analyze_class_balance and draft_model_card on the public RetinaMNIST smoke manifest",
+      "input": "analyze_class_balance and draft_model_card on the public RetinaMNIST example manifest",
       "expected_status": "public_release_safe",
       "must_not_contain": ["retinamnist-train-000000", "medmnist://", "manifest_path", "metrics_path"],
       "required_evidence": "addon and secure worker tests release only aggregate class balance and model-card metrics"

@@ -97,6 +97,48 @@ def _public_gpu_status() -> dict[str, str]:
     return {"status": "not_reported", "summary": "GPU status is not reported by the worker process"}
 
 
+def _compact_public_text(value: str, *, max_chars: int = 420) -> str:
+    return " ".join(value.split())[:max_chars].strip()
+
+
+def _safe_public_llm_hypothesis(raw_model_text: str, command: str) -> tuple[str, str]:
+    candidate = _compact_public_text(raw_model_text)
+    if candidate:
+        try:
+            validate_public_payload({"hypothesis": candidate})
+            return candidate, "validated_model_summary"
+        except PublicReleaseError:
+            pass
+    return (
+        f"Local LLM generated a {command} result, but its raw wording was withheld by the public release validator.",
+        "withheld_by_public_release_validator",
+    )
+
+
+def _build_public_llm_step_result(command: str, raw_model_text: str, evidence_bundle: Any) -> dict[str, Any]:
+    hypothesis, source = _safe_public_llm_hypothesis(raw_model_text, command)
+    refs = [
+        {
+            "ref_id": ref.id,
+            "ref_type": ref.type,
+            "summary": ref.summary,
+        }
+        for ref in evidence_bundle.refs
+    ]
+    result = {
+        "schema": "LLMStepResult.v1",
+        "command": command,
+        "hypothesis": hypothesis,
+        "rationale": f"Grounded only on {len(refs)} released public evidence reference(s).",
+        "next_step": "Operator should review this public result before approving any follow-up worker step.",
+        "grounding_refs": refs,
+        "raw_model_text_released": False,
+        "public_text_source": source,
+    }
+    validate_public_payload(result)
+    return result
+
+
 def _resolve_private_payload(
     command: str,
     payload: dict[str, Any],
@@ -106,6 +148,13 @@ def _resolve_private_payload(
 ) -> dict[str, Any]:
     if "manifest_path" in payload or "metrics_path" in payload:
         raise WorkerInputError("private_locator_not_allowed")
+
+    # [SECURITY][Risk:High][Scope:pc1_to_pc2_ingress]
+    # PC2 must fail closed even if a buggy or compromised PC1 sends extra
+    # PHI-like notes, local paths, tokens, or endpoints. The command dispatcher
+    # only accepts public-safe IDs and public evidence before it resolves private
+    # registry paths inside PC2.
+    validate_public_payload(payload)
 
     if command in {"analyze_data", "check_split_leakage", "analyze_class_balance", "draft_model_card"}:
         manifest_id = str(payload.get("manifest_id", ""))
@@ -179,11 +228,16 @@ def _run_data_command(
 
 def _run_llm_command(command: str, payload: dict[str, Any], *, llm_backend: Any | None = None) -> dict[str, Any]:
     try:
+        # [SECURITY][Risk:High][Scope:llm_prompt_boundary]
+        # The local LLM prompt may include released evidence, but it must not be
+        # a side channel for raw patient IDs, local paths, tokens, or endpoints
+        # supplied by PC1.
+        validate_public_payload(payload)
         evidence_bundle = require_evidence_bundle(payload)
         backend = llm_backend or resolve_backend("llama_cpp")
         prompt_payload = dict(payload)
         prompt_payload["evidence_bundle"] = evidence_bundle.to_prompt_payload()
-        _raw_model_text = backend.generate(
+        raw_model_text = backend.generate(
             LLMRequest(
                 role=command,
                 prompt=json.dumps(prompt_payload, ensure_ascii=False, sort_keys=True),
@@ -194,8 +248,11 @@ def _run_llm_command(command: str, payload: dict[str, Any], *, llm_backend: Any 
         # The local model can echo prompt fragments or invent PHI-like strings.
         # PC1 only needs a public audit event proving the LLM step ran against
         # released evidence, so the raw model text remains inside PC2.
+        llm_step_result = _build_public_llm_step_result(command, raw_model_text, evidence_bundle)
         public_event = {
-            "text": f"Local LLM completed {command} using released public evidence. Raw model text was not released.",
+            "text": llm_step_result["hypothesis"],
+            "summary": f"Local LLM completed {command} using released public evidence.",
+            "llm_step_result": llm_step_result,
             "raw_model_text_released": False,
             "release_policy": "raw_llm_text_not_released",
         }

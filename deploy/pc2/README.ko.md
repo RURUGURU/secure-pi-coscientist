@@ -302,9 +302,18 @@ curl -fsS "http://${PI_AGENT_PC2_BIND_HOST}:${PI_AGENT_WORKER_PORT}/api/health"
 PC1에서:
 
 ```bash
-export PI_WORKER_URL='http://<pc2-private-ip>:9000'
+ssh -N -L 127.0.0.1:19000:<pc2-private-ip>:9000 <pc2-user>@<pc2-private-ip>
+
+export PI_WORKER_URL='http://127.0.0.1:19000'
 export PI_AGENT_WORKER_TOKEN='<same-random-session-token>'
 export PI_WORKER_TIMEOUT_SECONDS=60
+
+umask 077
+cat > pc1-connection.env <<'EOF'
+PI_WORKER_URL=http://127.0.0.1:19000
+PI_AGENT_WORKER_TOKEN=<same-random-session-token>
+PI_WORKER_TIMEOUT_SECONDS=60
+EOF
 
 PYTHONPATH=src python3 scripts/check_direct_ip.py \
   --worker-url "$PI_WORKER_URL" \
@@ -318,7 +327,7 @@ PYTHONPATH=src python3 scripts/check_direct_ip.py \
   --evidence-out runs/direct_ip_check/pc1_to_pc2_with_llm.json
 
 PYTHONPATH=src python3 scripts/run_remote_ui_demo.py \
-  --worker-env-file ./pc2-worker.env \
+  --connection-env-file ./pc1-connection.env \
   --host 127.0.0.1 \
   --port 8765
 ```
@@ -397,12 +406,14 @@ PYTHONPATH=src python3 scripts/check_pc2_reboot_recovery.py \
 
 ```bash
 PYTHONPATH=src python3 scripts/run_post_reboot_worker_smoke.py \
-  --worker-env-file ./pc2-worker.env \
+  --connection-env-file ./pc1-connection.env \
   --session-id post-reboot-smoke
 ```
 
 PC1에 `PI_AGENT_WORKER_TOKEN`이 이미 설정되어 있으면 env-file 없이
-`--worker-url http://<pc2-private-ip>:9000`로도 실행할 수 있습니다.
+SSH tunnel의 `--worker-url http://127.0.0.1:19000` 또는 HTTPS endpoint로도
+실행할 수 있습니다. raw direct HTTP 숫자 IP는 검토 후 `--allow-insecure-http`를
+붙인 경우에만 사용합니다.
 
 정상 핵심 출력:
 

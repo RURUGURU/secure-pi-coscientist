@@ -19,6 +19,7 @@ export function ApprovalQueue({
   onAcknowledgeReview,
   onFinalize,
   onResume,
+  resumePlan,
 }) {
   const reviewEvent = latestUnacknowledgedReview(events);
   const reportReady = hasFinalReport(events);
@@ -40,9 +41,10 @@ export function ApprovalQueue({
             <strong>goal blocked</strong>
           </div>
           <p>{goal.blocked_reason || "operator resume이 필요합니다."}</p>
+          {resumePlan?.body ? <p>{resumePlan.body}</p> : null}
           <button type="button" onClick={onResume} disabled={busy}>
             <RefreshCw size={16} />
-            Resume Goal
+            {resumePlan?.label || "Resume Goal"}
           </button>
         </div>
       )}
@@ -62,7 +64,7 @@ export function ApprovalQueue({
           <code>{proposal.proposal_hash}</code>
           <button type="button" onClick={onApprove} disabled={busy}>
             <CheckCircle2 size={16} />
-            Approve proposal
+            Approve Step
           </button>
         </div>
       )}
@@ -72,10 +74,10 @@ export function ApprovalQueue({
             <Play size={17} />
             <strong>approved step ready</strong>
           </div>
-          <p>승인된 proposal_hash와 같은 step만 PC2 secure worker에서 실행합니다.</p>
+          <p>승인된 proposal_hash와 같은 step만 secure worker에서 실행합니다.</p>
           <button type="button" onClick={onRunApproved} disabled={busy}>
             <Play size={16} />
-            Run approved step
+            Run Step
           </button>
         </div>
       )}
@@ -88,7 +90,7 @@ export function ApprovalQueue({
           <p>{summarizeEvent(reviewEvent)}</p>
           <button type="button" onClick={onAcknowledgeReview} disabled={busy}>
             <CheckCircle2 size={16} />
-            Acknowledge Review
+            Confirm Review
           </button>
         </div>
       )}

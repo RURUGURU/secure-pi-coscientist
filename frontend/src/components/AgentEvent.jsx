@@ -1,5 +1,5 @@
 import { Bot, FileText, Server, ShieldCheck, Sparkles, UserCheck } from "lucide-react";
-import { actorForEvent, eventPayload, eventTone, formatJson, summarizeEvent, titleForEvent } from "../lib/eventModel.js";
+import { actorForEvent, eventPayload, eventTone, formatJson, llmStepResultFromEvent, summarizeEvent, titleForEvent } from "../lib/eventModel.js";
 import { IconBadge } from "./Primitives.jsx";
 
 function iconForActor(actor) {
@@ -16,6 +16,8 @@ export function AgentEvent({ event }) {
   const Icon = iconForActor(actor);
   const tone = eventTone(event);
   const payload = eventPayload(event);
+  const llmStepResult = llmStepResultFromEvent(event);
+  const hasLlmStepResult = Boolean(llmStepResult.schema);
   return (
     <article className={`agent-event ${tone}`}>
       <div className="agent-event-head">
@@ -27,6 +29,13 @@ export function AgentEvent({ event }) {
         <code>{event.event_id || event.seq}</code>
       </div>
       <p>{summarizeEvent(event)}</p>
+      {hasLlmStepResult && (
+        <div className="llm-step-result" aria-label="LLM public step result">
+          <strong>{llmStepResult.hypothesis}</strong>
+          <span>{llmStepResult.rationale}</span>
+          <small>{llmStepResult.next_step}</small>
+        </div>
+      )}
       <details>
         <summary>public payload</summary>
         <pre>{formatJson(payload)}</pre>

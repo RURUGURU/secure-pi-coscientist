@@ -98,6 +98,7 @@ find . -type d -name __pycache__ -prune -exec rm -rf {} +
 find runs -type f ! -name .gitignore -delete
 PYTHONPATH=src python3 -m unittest discover -s tests -v
 PYTHONPATH=src python3 scripts/check_plan_consistency.py
+cd frontend && npm run build
 ```
 
 Windows PowerShell equivalent:
@@ -108,6 +109,8 @@ Get-ChildItem runs -Recurse -File | Where-Object {$_.Name -ne '.gitignore'} | Re
 $env:PYTHONPATH = 'src'
 py -3 -m unittest discover -s tests -v
 py -3 scripts/check_plan_consistency.py
+Set-Location frontend
+npm run build
 ```
 
 Run before presenting a PC1/PC2 direct-IP run:
@@ -129,7 +132,30 @@ PYTHONPATH=src python3 scripts/validate_deployment_evidence.py \
 
 PYTHONPATH=src python3 scripts/pi_agent_go_no_go.py \
   --pc2-readiness runs/direct_ip_check/<pc2>_readiness.json \
-  --direct-ip runs/direct_ip_check/<pc1>_to_<pc2>_with_llm.json
+  --direct-ip runs/direct_ip_check/<pc1>_to_<pc2>_with_llm.json \
+  --reboot-recovery runs/direct_ip_check/<pc2>_reboot_recovery.json \
+  --post-reboot-direct-ip runs/direct_ip_check/<pc1>_post_reboot_direct.json \
+  --require-reboot-recovery
+
+cd frontend
+PI_AGENT_UI_URL=http://127.0.0.1:8765 npm run smoke:ui
+PI_AGENT_UI_URL=http://127.0.0.1:8765 npm run capture:docs
+
+cd ..
+PYTHONPATH=src python3 scripts/write_ui_evidence_manifest.py \
+  --smoke-log runs/release/ui_smoke.log \
+  --capture-log runs/release/ui_capture.log \
+  --out runs/release/ui_evidence_manifest.json
+
+PYTHONPATH=src python3 scripts/write_release_bundle_manifest.py \
+  --ui-manifest runs/release/ui_evidence_manifest.json \
+  --pc2-readiness runs/direct_ip_check/<pc2>_readiness.json \
+  --direct-ip runs/direct_ip_check/<pc1>_to_<pc2>_with_llm.json \
+  --reboot-recovery runs/direct_ip_check/<pc2>_reboot_recovery.json \
+  --post-reboot-direct-ip runs/direct_ip_check/<pc1>_post_reboot_direct.json \
+  --source-tests unittest:ok \
+  --plan-consistency ok \
+  --frontend-build ok
 ```
 
 ## Red-Team Coverage
@@ -149,8 +175,9 @@ The plan consistency checker fails if:
 ## Residual Risks
 
 - Regex and schema validators do not replace deployment privacy review.
-- Plain HTTP direct-IP runs are synthetic-only unless protected by TLS/mTLS or
-  an SSH tunnel.
+- Plain HTTP direct-IP runs are blocked by default in PC1 tooling; prefer SSH
+  tunnel loopback or TLS/mTLS, and use `--allow-insecure-http` only for reviewed
+  synthetic diagnostics.
 - Future public card/report schemas need their own small-cell and complement
   tests.
 - Local LLM outputs are not clinically validated.

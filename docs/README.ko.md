@@ -27,8 +27,8 @@ local user flow입니다.
 PYTHONPATH=src python3 scripts/run_local_user_flow.py
 ```
 
-브라우저에서 출력된 `web_url`을 열면 `PI Chat Console`이 먼저 보입니다.
-처음에는 포함된 공개 RetinaMNIST 질문으로 `Demo Mode`를 실행합니다.
+브라우저에서 출력된 `web_url`을 열면 `Research Console`이 먼저 보입니다.
+처음에는 포함된 공개 예시 질문으로 `Example Flow`를 실행합니다.
 
 최신 첫 화면 캡처:
 [secure-pi-console-overview-short.png](assets/screenshots/secure-pi-console-overview-short.png)
@@ -36,7 +36,7 @@ PYTHONPATH=src python3 scripts/run_local_user_flow.py
 모바일 첫 화면 캡처:
 [secure-pi-console-mobile-short.png](assets/screenshots/secure-pi-console-mobile-short.png)
 
-PC2 readiness 패널:
+Worker readiness 패널:
 [secure-pi-pc2-readiness-short.png](assets/screenshots/secure-pi-pc2-readiness-short.png)
 
 Final public report 패널:
@@ -54,18 +54,18 @@ Final report 캡처는 실제 report가 표시될 때만 갱신됩니다. local 
 않은 상태를 성공 화면처럼 저장하지 않기 위한 의도적인 제한입니다.
 
 ```text
-Run Guided Demo
+Run Example Flow
 -> Final Report 확인
 -> Download Evidence Summary
 ```
 
-`Guided Flow`는 `Dataset preflight -> Class balance -> Split leakage detail ->
-Metric analysis -> Error analysis -> Model-card summary -> Local GPU LLM proposal -> Public report`
+`Research Flow`는 `Dataset preflight -> Class balance -> Split leakage detail ->
+Metric analysis -> Error analysis -> Model-card summary -> Local LLM proposal -> Public report`
 순서를 보여줍니다. `Agent Event Stream`은
 PI, Human Gate, secure worker, local LLM, reporter의 public event를 대화처럼
-보여줍니다. `Approval Queue`는 실행 전 step 승인과 특별 review 승인을 분리해서
-보여줍니다. 각 단계를 직접 보고 싶으면 `New Demo Session` 이후
-`Start Goal Session`, `Approve proposal`, `Run approved step`, `Auto Continue`
+보여줍니다. `Review & Approve`는 실행 전 step 승인과 특별 review 승인을 분리해서
+보여줍니다. 각 단계를 직접 보고 싶으면 `New Session` 이후
+`Start Goal`, `Approve Step`, `Run Step`, `Continue`
 를 순서대로 사용할 수 있습니다.
 
 `python3 -m unittest`와 `run_loopback_contract_check.py`는 사용자 첫 실행이
@@ -95,10 +95,10 @@ LLM step은 PC1이 쓴 임의 텍스트를 그대로 받지 않습니다. PC1 go
 | persistent goal mode | 구현 |
 | human approval gate | 구현 |
 | PC2 secure worker | 구현 |
-| direct numeric-IP PC1/PC2 검증 스크립트 | 구현 |
+| 선택적 장비 분리 검증 스크립트 | 구현 |
 | loopback worker/client/report 계약 검증 | 구현 |
 | PC2 재부팅 복구 전제조건 검사 | 구현 |
-| PC1 post-reboot worker smoke runner | 구현 |
+| post-reboot worker check runner | 구현 |
 | local `llama.cpp` backend boundary | 구현 |
 | PI Agent capability 실행 구조 | 구현 |
 | Sentinel/public release validator | 구현 |

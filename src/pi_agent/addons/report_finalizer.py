@@ -289,17 +289,22 @@ def _coerce_public_event_sections(
         if not isinstance(public_event, dict):
             raise ValueError("public_event must be an object")
         text = str(public_event.get("text", "")).strip()
-        if not text:
+        llm_step_result = public_event.get("llm_step_result", {})
+        if not isinstance(llm_step_result, dict):
+            llm_step_result = {}
+        summary = str(llm_step_result.get("hypothesis") or text).strip()
+        if not summary:
             continue
         command = str(payload.get("command", "llm_public_event"))
-        sections.append(
-            {
-                "section_type": "llm_public_event",
-                "event_id": str(raw_event.get("event_id", "")),
-                "title": command,
-                "summary": text,
-            }
-        )
+        section: dict[str, Any] = {
+            "section_type": "llm_public_event",
+            "event_id": str(raw_event.get("event_id", "")),
+            "title": command,
+            "summary": summary,
+        }
+        if llm_step_result:
+            section["llm_step_result"] = llm_step_result
+        sections.append(section)
 
     return sections
 

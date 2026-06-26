@@ -52,7 +52,7 @@ card를 검토하고, 마지막 report를 확인한다.
 | `POST /api/run` | 기존 `safe_demo` / `phi_leak` CLI loop와 같은 흐름 확인 |
 | `GET /api/trace/{trace_id}` | 기존 trace artifact 확인 |
 
-이 둘은 trace 기반 확인에는 유용하지만, 사용자가 보는 PI Chat Console은
+이 둘은 trace 기반 확인에는 유용하지만, 사용자가 보는 Research Console은
 goal/event 흐름을 기준으로 움직여야 한다.
 
 ```bash

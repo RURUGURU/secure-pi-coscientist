@@ -427,8 +427,7 @@ class GoalStore:
         return self._data_preflight_gate_error(goal_id) is None
 
     def _with_latest_preflight_analysis_scope(self, goal_id: str, command_args: dict[str, Any]) -> dict[str, Any]:
-        if str(command_args.get("analysis_scope", "")).strip():
-            return command_args
+        explicit_scope = str(command_args.get("analysis_scope", "")).strip()
         latest = self._latest_public_data_preflight_event(goal_id)
         if latest is None:
             return command_args
@@ -438,6 +437,15 @@ class GoalStore:
             return command_args
         analysis_scope = str(public_card.get("analysis_scope", "")).strip()
         if not analysis_scope:
+            return command_args
+        if explicit_scope and explicit_scope != analysis_scope:
+            # [AUDIT][Risk:Major][Scope:analysis_provenance]
+            # Caller-supplied scopes must not override the latest released
+            # preflight scope. Otherwise a consistent spoofed scope can make a
+            # later report appear internally coherent while referring to a
+            # different dataset/run than the authoritative preflight.
+            raise ValueError("analysis_scope_mismatch")
+        if explicit_scope:
             return command_args
         scoped_args = dict(command_args)
         # [AUDIT][Risk:Major][Scope:analysis_provenance]

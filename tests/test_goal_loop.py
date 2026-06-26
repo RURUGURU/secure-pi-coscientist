@@ -516,6 +516,45 @@ class GoalStoreTests(unittest.TestCase):
 
             self.assertEqual("dataset:synthetic-demo", proposal.command_args["analysis_scope"])
 
+    def test_deterministic_followup_rejects_mismatched_analysis_scope(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            store = GoalStore(temp_dir)
+            goal = store.create_goal("Goal", "Objective")
+            store.append_public_event(
+                goal.goal_id,
+                "step_result_card",
+                _step_result_payload(
+                    {
+                        "analysis_scope": "dataset:synthetic-demo",
+                        "card_id": "dataset-preflight",
+                        "title": "Dataset preflight",
+                        "analysis_type": "dataset_preflight",
+                        "status": "ok",
+                        "summary": "Dataset preflight passed aggregate checks.",
+                        "metrics": {"n_rows": 20},
+                        "tables": [],
+                        "caveats": [],
+                        "suppression_applied": False,
+                    }
+                ),
+            )
+
+            with self.assertRaises(ValueError) as caught:
+                store.propose_step(
+                    goal.goal_id,
+                    command="analyze_metrics",
+                    command_args={"metrics_id": "baseline-metrics", "analysis_scope": "dataset:spoofed-v2"},
+                    evidence_refs=["dataset-preflight"],
+                    summary="Try to summarize metrics under a mismatched scope.",
+                )
+
+            self.assertEqual("analysis_scope_mismatch", str(caught.exception))
+            reloaded = store.load_goal(goal.goal_id)
+            event_types = [event["event_type"] for event in store.read_events(goal.goal_id, cursor=0)]
+            self.assertEqual("created", reloaded.phase)
+            self.assertNotIn("step_proposed", event_types)
+            self.assertNotIn("human_approval_required", event_types)
+
     def test_partially_unresolved_llm_evidence_refs_are_rejected_before_proposal(self) -> None:
         with TemporaryDirectory() as temp_dir:
             store = GoalStore(temp_dir)

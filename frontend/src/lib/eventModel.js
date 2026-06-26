@@ -1,10 +1,10 @@
-export const guidedDemoPrompt = "공개 RetinaMNIST manifest를 점검하고 public model-card report까지 만들어줘.";
+export const guidedDemoPrompt = "공개 예시 manifest를 점검하고 public model-card report까지 만들어줘.";
 
 export const guidedSteps = [
   {
     command: "analyze_data",
     label: "Dataset preflight",
-    summary: "RetinaMNIST manifest 공개 가능성 점검",
+    summary: "공개 예시 manifest 공개 가능성 점검",
     message: "Run dataset preflight before any hypothesis.",
     command_args: { manifest_id: "retinamnist-public" },
     evidence_refs: ["operator-question"],
@@ -59,7 +59,7 @@ export const guidedSteps = [
   },
   {
     command: "propose_hypothesis",
-    label: "Local GPU LLM proposal",
+    label: "Local LLM proposal",
     summary: "released public card 기반 hypothesis 생성",
     message: "Generate one local GPU LLM proposal from released public cards.",
     command_args: {
@@ -88,6 +88,13 @@ export const guidedSteps = [
 
 export function eventPayload(event) {
   return event?.public_payload || event?.payload || {};
+}
+
+export function llmStepResultFromEvent(event) {
+  const payload = eventPayload(event);
+  const publicEvent = payload.public_event || {};
+  const result = publicEvent.llm_step_result || {};
+  return result && typeof result === "object" ? result : {};
 }
 
 export function eventTone(event) {
@@ -133,7 +140,10 @@ export function summarizeEvent(event) {
   if (type === "step_result_card") return card.summary || "Public DataAnalysisCard가 반환되었습니다.";
   if (type === "data_preflight_review_acknowledged") return payload.reason || "Data review가 승인되었습니다.";
   if (type === "llm_unavailable") return "llama.cpp local LLM이 아직 준비되지 않았습니다.";
-  if (type === "llm_public_event") return publicEvent.text || publicEvent.summary || "Local LLM public event가 반환되었습니다.";
+  if (type === "llm_public_event") {
+    const llmResult = llmStepResultFromEvent(event);
+    return llmResult.hypothesis || publicEvent.text || publicEvent.summary || "Local LLM public event가 반환되었습니다.";
+  }
   if (type === "final_report_ready") return report.summary || "최종 public report가 준비되었습니다.";
   return payload.reason || "Public event가 기록되었습니다.";
 }
@@ -145,19 +155,19 @@ export function chatLineForEvent(event) {
   const report = payload.public_report || {};
   const publicEvent = payload.public_event || {};
   if (type === "goal_created") {
-    return "좋습니다. 이 연구 질문을 goal session으로 열고, 첫 data preflight부터 안전하게 진행하겠습니다.";
+    return "좋습니다. 이 연구 질문을 goal로 열고, 첫 data preflight부터 안전하게 진행하겠습니다.";
   }
   if (type === "step_proposed") {
-    return `${payload.command || "다음"} step을 제안했습니다. 실행 전 approval queue에서 승인해 주세요.`;
+    return `${payload.command || "다음"} step을 제안했습니다. 실행 전 승인 항목에서 확인해 주세요.`;
   }
   if (type === "human_approval_required") {
-    return "이 단계는 PC2 capability를 호출하므로 human approval을 기다리겠습니다.";
+    return "이 단계는 secure worker capability를 호출하므로 human approval을 기다리겠습니다.";
   }
   if (type === "proposal_approved") {
     return "승인을 확인했습니다. 같은 proposal hash로만 실행해 replay나 다른 step 실행을 막겠습니다.";
   }
   if (type === "step_started") {
-    return "승인된 step을 PC2 secure worker에 보냈습니다. private data는 PC2 안에서만 처리됩니다.";
+    return "승인된 step을 secure worker에 보냈습니다. private data는 worker 안에서만 처리됩니다.";
   }
   if (type === "step_result_card") {
     return `${payload.command || "worker"} 결과가 public card로 돌아왔습니다. 상태는 ${card.status || payload.worker_status || "unknown"}입니다.`;
@@ -169,7 +179,8 @@ export function chatLineForEvent(event) {
     return "PC2 local llama.cpp가 아직 준비되지 않았습니다. LLM이 준비되면 같은 approved step을 재시도할 수 있습니다.";
   }
   if (type === "llm_public_event") {
-    return publicEvent.text || publicEvent.summary || "Local LLM이 공개 가능한 proposal event를 반환했습니다.";
+    const llmResult = llmStepResultFromEvent(event);
+    return llmResult.hypothesis || publicEvent.text || publicEvent.summary || "Local LLM이 공개 가능한 proposal event를 반환했습니다.";
   }
   if (type === "final_report_ready") {
     return report.summary || "Reporter가 public-safe final report를 준비했습니다.";
@@ -179,8 +190,8 @@ export function chatLineForEvent(event) {
 
 export function liveAgentLine(goal, events, busy = false) {
   if (busy) return "현재 step을 처리하고 있습니다. worker/LLM/report 결과가 public event로 돌아올 때까지 기다립니다.";
-  if (goal?.phase === "waiting_approval") return "제안된 step이 approval queue에서 대기 중입니다. 승인 후 PC2로 보낼 수 있습니다.";
-  if (goal?.phase === "waiting_for_llm") return "Local LLM 준비를 기다리는 중입니다. PC2 llama.cpp 상태를 확인한 뒤 같은 step을 재시도하세요.";
+  if (goal?.phase === "waiting_approval") return "제안된 step이 승인 대기 중입니다. 확인 후 secure worker로 보낼 수 있습니다.";
+  if (goal?.phase === "waiting_for_llm") return "Local LLM 준비를 기다리는 중입니다. secure worker의 llama.cpp 상태를 확인한 뒤 같은 step을 재시도하세요.";
   if (goal?.phase === "blocked" || goal?.status === "blocked") return friendlyErrorMessage(goal.blocked_reason || "goal_blocked");
   if (hasFinalReport(events)) return "Final report가 준비됐습니다. Markdown, HTML, Print/PDF로 발표 자료에 옮길 수 있습니다.";
   const nextStep = nextGuidedStep(events);
@@ -192,11 +203,11 @@ const OPERATION_STATUS_LINES = {
   start: "PI가 goal 상태를 확인하고 첫 data preflight proposal을 준비하고 있습니다.",
   send: "PI가 현재 public evidence 기준으로 다음 실행 step을 제안하고 있습니다.",
   approve: "Human approval을 기록하고 proposal hash를 고정하고 있습니다.",
-  "run-approved": "PC2 secure worker가 승인된 capability를 실행하고 public card를 반환하는 중입니다.",
+  "run-approved": "Secure worker가 승인된 capability를 실행하고 public card를 반환하는 중입니다.",
   finalize: "Reporter가 검증된 public card와 LLM event만 모아 report를 생성하고 있습니다.",
   continue: "PI가 다음 필요한 동작을 판별해 approval, worker 실행, report 생성 중 하나를 진행합니다.",
-  "run-guided-demo": "PI가 approval gate를 지키면서 guided co-scientist flow를 순차 실행하고 있습니다.",
-  "worker-check": "PC2 worker health, registry, local llama.cpp, GPU hint를 확인하고 있습니다.",
+  "run-guided-demo": "PI가 approval gate를 지키면서 example co-scientist flow를 순차 실행하고 있습니다.",
+  "worker-check": "Secure worker health, registry, local llama.cpp, GPU hint를 확인하고 있습니다.",
   "load-goal": "저장된 goal session과 public event stream을 다시 불러오고 있습니다.",
   "new-demo": "새 goal session을 만들고 synthetic research flow를 준비하고 있습니다.",
 };
@@ -221,7 +232,7 @@ export function readinessSummary(health, workerCheck) {
     { key: "web", label: "Web API", ok: health?.status === "ok", detail: health?.auth_required ? "token mode" : "local mode" },
     {
       key: "worker",
-      label: "PC2 worker",
+      label: "Secure worker",
       ok: workerReachable || Boolean(health?.worker_configured),
       detail: workerReachable ? "reachable" : health?.worker_configured ? "configured" : "missing URL/token",
     },
@@ -281,6 +292,40 @@ export function latestProposal(events) {
     command: payload.command,
     summary: payload.summary,
     command_args: payload.command_args || {},
+  };
+}
+
+export function blockedResumePlan(goal) {
+  if (!goal || (goal.status !== "blocked" && goal.phase !== "blocked")) return null;
+  if (goal.approved_step_id) {
+    return {
+      target_phase: "running",
+      reason: "operator restored worker connectivity",
+      label: "Retry Approved Step",
+      body: "승인된 step이 보존되어 있습니다. PC2 문제를 복구한 뒤 같은 approval로 재시도합니다.",
+    };
+  }
+  if (goal.pending_step_id) {
+    return {
+      target_phase: "waiting_approval",
+      reason: "operator reviewed blocked proposal state",
+      label: "Review Proposal",
+      body: "대기 중이던 proposal을 다시 확인하고 승인 단계부터 이어갑니다.",
+    };
+  }
+  if (goal.blocked_reason === "final_report_failed") {
+    return {
+      target_phase: "reviewing",
+      reason: "operator reviewed final report failure",
+      label: "Return to Review",
+      body: "public evidence를 다시 확인한 뒤 final report 생성을 재시도합니다.",
+    };
+  }
+  return {
+    target_phase: "reviewing",
+    reason: "operator reviewed blocked state",
+    label: "Return to Review",
+    body: "원인을 확인한 뒤 새 proposal 또는 report 단계로 이어갑니다.",
   };
 }
 
@@ -513,14 +558,17 @@ export function buildReportHtml(report, goal) {
 }
 
 const FRIENDLY_ERROR_MESSAGES = {
-  worker_unavailable: "PC2 worker에 연결할 수 없습니다. PC2 worker 실행 상태와 PC1의 worker URL/token 설정을 확인하세요.",
-  worker_unauthorized: "PC2 worker token이 맞지 않습니다. PI_AGENT_WORKER_TOKEN을 새 값으로 맞춘 뒤 Web UI를 다시 시작하세요.",
-  client_not_allowed: "PC2 allowlist가 현재 PC1 IP를 허용하지 않습니다. PI_ALLOWED_CLIENTS를 확인하세요.",
+  worker_unavailable: "Secure worker에 연결할 수 없습니다. Worker 실행 상태와 PC1의 worker URL/token 설정을 확인하세요.",
+  worker_unauthorized: "Secure worker token이 맞지 않습니다. PI_AGENT_WORKER_TOKEN을 새 값으로 맞춘 뒤 Web UI를 다시 시작하세요.",
+  client_not_allowed: "Worker allowlist가 현재 PC1 주소를 허용하지 않습니다. PI_ALLOWED_CLIENTS를 확인하세요.",
   approval_required: "먼저 Approval Queue에서 제안된 step을 승인해야 합니다.",
   proposal_hash_mismatch: "승인하려는 proposal hash가 현재 proposal과 다릅니다. 최신 proposal을 다시 확인하세요.",
   proposal_already_consumed: "이미 실행된 proposal입니다. 다음 step을 새로 제안받으세요.",
-  llm_unavailable: "PC2 local llama.cpp가 아직 준비되지 않았습니다. PC2에서 llama.cpp health를 확인하세요.",
-  waiting_for_llm: "PC2 local llama.cpp 준비를 기다리고 있습니다. 준비 후 같은 approved step을 재시도하세요.",
+  llm_unavailable: "Secure worker의 local llama.cpp가 아직 준비되지 않았습니다. Worker에서 llama.cpp health를 확인하세요.",
+  waiting_for_llm: "Secure worker의 local llama.cpp 준비를 기다리고 있습니다. 준비 후 같은 approved step을 재시도하세요.",
+  analysis_scope_mismatch: "현재 data preflight scope와 다른 analysis_scope가 들어왔습니다. 최신 public card 기준으로 새 proposal을 만드세요.",
+  worker_url_insecure_http: "non-loopback HTTP worker URL은 기본 차단됩니다. SSH tunnel/HTTPS를 쓰거나 검토 후 명시적으로 allow-insecure-http를 켜세요.",
+  worker_url_not_allowed: "worker URL 정책을 통과하지 못했습니다. SSH tunnel loopback 또는 HTTPS/TLS private endpoint를 사용하세요.",
   data_preflight_required: "LLM/experiment step 전에 data preflight public card가 먼저 필요합니다.",
   data_preflight_review_required: "Data preflight가 review 필요 상태입니다. 공개 caveat를 확인하고 Acknowledge Review를 누르세요.",
   report_evidence_not_ready: "Final report를 만들기 전에 모든 public evidence가 ok이거나 review 승인되어야 합니다.",
@@ -529,7 +577,7 @@ const FRIENDLY_ERROR_MESSAGES = {
   worker_step_blocked: "PC2 worker가 공개 안전성 또는 데이터 검증 문제로 step을 차단했습니다.",
   worker_step_failed: "PC2 worker step이 실패했습니다. PC2 private log를 확인한 뒤 goal을 resume하세요.",
   final_report_failed: "Final report 생성이 실패했습니다. public evidence 상태를 확인하세요.",
-  worker_protocol_error: "PC1/PC2 public contract가 맞지 않습니다. worker 버전과 command registry를 확인하세요.",
+  worker_protocol_error: "PI role과 secure worker의 public contract가 맞지 않습니다. worker 버전과 command registry를 확인하세요.",
   goal_blocked: "Goal이 blocked 상태입니다. 원인을 확인한 뒤 Resume을 누르세요.",
   goal_completed: "이미 완료된 goal입니다. 새 session을 시작하세요.",
 };
@@ -648,7 +696,7 @@ export function runtimeAlerts(health, goal, events) {
   if (health && !health.worker_configured) {
     alerts.push({
       tone: "warning",
-      title: "PC2 worker not configured",
+      title: "Secure worker not configured",
       body: "PI_WORKER_URL과 PI_AGENT_WORKER_TOKEN을 설정한 뒤 Web UI를 다시 시작합니다.",
     });
   }

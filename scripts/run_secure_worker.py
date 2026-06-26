@@ -58,7 +58,7 @@ def _has_non_loopback_client(allowed_clients: set[str]) -> bool:
 def _validate_registered_paths(*registries: dict[str, str]) -> None:
     for registry in registries:
         for path in registry.values():
-            if not Path(path).exists():
+            if not Path(path).is_file():
                 raise ValueError("registered_path_not_found")
 
 

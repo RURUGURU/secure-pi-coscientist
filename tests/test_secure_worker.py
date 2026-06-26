@@ -10,6 +10,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
 
+from pi_agent.worker.auth import is_client_allowed, parse_allowed_clients
 from pi_agent.worker.server import make_worker_handler
 
 
@@ -35,6 +36,11 @@ class SecureWorkerTests(unittest.TestCase):
         self.server.shutdown()
         self.server.server_close()
         self.thread.join(timeout=5)
+
+    def test_allowed_clients_normalizes_ipv4_mapped_loopback(self) -> None:
+        allowed = parse_allowed_clients("127.0.0.1,::1")
+
+        self.assertTrue(is_client_allowed("::ffff:127.0.0.1", allowed))
 
     def _request(
         self,
@@ -899,6 +905,37 @@ class SecureWorkerTests(unittest.TestCase):
         self.assertEqual("failed", payload["status"])
         self.assertEqual("private_locator_not_allowed", payload["error"])
         self.assertNotIn("/data/fundus", str(payload))
+
+    def test_worker_rejects_private_extra_payload_from_pc1_payload(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            manifest = Path(temp_dir) / "manifest.csv"
+            manifest.write_text(
+                "patient_id,image_path,image_hash,split,label\n"
+                "P10001,/data/fundus/a.png,h1,train,0\n",
+                encoding="utf-8",
+            )
+            self.dataset_manifests["synthetic-demo"] = manifest
+
+            status, payload = self._request(
+                "POST",
+                "/api/worker/step",
+                {
+                    "command": "analyze_data",
+                    "payload": {
+                        "manifest_id": "synthetic-demo",
+                        "debug_path": "/data/fundus/private_manifest.csv",
+                        "note": "patient_id: P12345",
+                    },
+                },
+                token=self.token,
+            )
+
+        self.assertEqual(400, status)
+        self.assertEqual("failed", payload["status"])
+        self.assertEqual("public_payload_rejected", payload["error"])
+        self.assertNotIn("/data/fundus", str(payload))
+        self.assertNotIn("P12345", str(payload))
+        self.assertNotIn("patient_id", str(payload))
 
     def test_llm_command_waits_when_llama_cpp_unavailable(self) -> None:
         old_base_url = os.environ.get("LLAMA_CPP_BASE_URL")

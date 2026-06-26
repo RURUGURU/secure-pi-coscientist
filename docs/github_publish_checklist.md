@@ -60,7 +60,7 @@ Review live secret / host leakage first:
 
 ```bash
 rg --pcre2 -n \
-  "100\\.90\\.151\\.127|leejg124|PI_AGENT_WORKER_TOKEN=[^<\\$'\\\"]|LLAMA_CPP_BASE_URL=http://(?!127\\.0\\.0\\.1|localhost|<)|Authorization: Bearer [A-Za-z0-9._-]{8,}|/(Users|home)/[A-Za-z0-9._-]+" \
+  "100\\.(?!64\\.0\\.0/10)[0-9]{1,3}\\.[0-9]{1,3}\\.[0-9]{1,3}|ssh [^<\\s]+@|PI_AGENT_WORKER_TOKEN=[^<\\$'\\\"]|LLAMA_CPP_BASE_URL=http://(?!127\\.0\\.0\\.1|localhost|<)|Authorization: Bearer [A-Za-z0-9._-]{8,}|/(Users|home)/[A-Za-z0-9._-]+" \
   README.md docs src scripts deploy examples frontend/src frontend/e2e \
   --glob '!docs/github_publish_checklist.md' \
   --glob '!docs/implementation_plan.md' \

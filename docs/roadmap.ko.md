@@ -22,18 +22,18 @@
 사용 흐름:
 
 ```text
-Run Guided Demo
+Run Example Flow
 -> Dataset preflight / Class balance / Metric analysis / Error analysis 확인
--> Model-card summary / Local GPU LLM proposal 확인
+-> Model-card summary / Local LLM proposal 확인
 -> Final Report 확인
 -> Download Evidence Summary
 ```
 
 완료 기준:
 
-- `Demo Mode`가 새 session, guided run, reset, evidence summary export를 제공한다.
-- `Guided Flow`가 7단계 진행 상태를 보여준다.
-- local LLM 단계가 `Local GPU LLM proposal`로 보인다.
+- `Example Flow`가 새 session, guided run, reset, evidence summary export를 제공한다.
+- `Research Flow`가 7단계 진행 상태를 보여준다.
+- local LLM 단계가 `Local LLM proposal`로 보인다.
 - raw LLM text는 공개되지 않고 public event만 보인다.
 - README 첫 화면에서 이 흐름을 이해할 수 있다.
 
@@ -74,7 +74,7 @@ PYTHONPATH=src python3 scripts/check_pc2_readiness.py --require-llm ...
 PYTHONPATH=src python3 scripts/check_pc2_reboot_recovery.py --session-id demo-reboot-check
 ```
 
-## 3단계: PC1 -> PC2 direct-IP smoke
+## 3단계: PC1 -> PC2 direct-IP check
 
 목표: PC1 Web UI가 PC2 worker에 붙어서 같은 guided flow를 실행합니다.
 
@@ -99,7 +99,7 @@ PYTHONPATH=src python3 scripts/check_direct_ip.py \
   --evidence-out runs/direct_ip_check/pc1_to_pc2_with_llm.json
 
 PYTHONPATH=src python3 scripts/run_post_reboot_worker_smoke.py \
-  --worker-env-file ./pc2-worker.env \
+  --connection-env-file ./pc1-connection.env \
   --session-id post-reboot-smoke
 ```
 

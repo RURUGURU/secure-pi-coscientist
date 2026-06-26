@@ -128,12 +128,18 @@ PYTHONPATH=src python3 scripts/run_secure_worker.py \
   --port 9000
 ```
 
-## 5. PC1에서 direct-IP 검증
+## 5. PC1에서 SSH tunnel 기반 검증
 
 PC1에서:
 
 ```bash
-export PI_WORKER_URL='http://<pc2-private-ip>:9000'
+ssh -N -L 127.0.0.1:19000:<pc2-private-ip>:9000 <pc2-user>@<pc2-private-ip>
+```
+
+다른 PC1 터미널에서:
+
+```bash
+export PI_WORKER_URL='http://127.0.0.1:19000'
 export PI_AGENT_WORKER_TOKEN='<same-random-session-token>'
 export PI_WORKER_TIMEOUT_SECONDS=60
 
@@ -149,6 +155,8 @@ PYTHONPATH=src python3 scripts/check_direct_ip.py \
 
 `PI_WORKER_TIMEOUT_SECONDS`는 PC1이 PC2 worker 응답을 기다리는 시간입니다.
 local LLM 첫 호출이 느린 장비에서는 기본 10초 대신 60초 정도를 사용합니다.
+raw direct HTTP 숫자 IP는 기본 차단되며, SSH tunnel 또는 HTTPS/TLS를 쓸 수 없을
+때만 `--allow-insecure-http`를 붙여 검토용으로 사용합니다.
 
 direct-IP evidence 검증:
 
@@ -165,13 +173,22 @@ PC1에서:
 
 ```bash
 export PI_AGENT_WEB_TOKEN='<web-session-token>'
-export PI_WORKER_TIMEOUT_SECONDS=60
+umask 077
+cat > pc1-connection.env <<'EOF'
+PI_WORKER_URL=http://127.0.0.1:19000
+PI_AGENT_WORKER_TOKEN=<same-random-session-token>
+PI_WORKER_TIMEOUT_SECONDS=60
+EOF
 
 PYTHONPATH=src python3 scripts/run_remote_ui_demo.py \
-  --worker-env-file ./pc2-worker.env \
+  --connection-env-file ./pc1-connection.env \
   --host 127.0.0.1 \
   --port 8765
 ```
+
+PC2의 `.runtime/worker.env` 또는 `/etc/secure-pi-coscientist/pc2-worker.env`는
+PC1으로 복사하지 않습니다. PC1에는 `PI_WORKER_URL`, `PI_AGENT_WORKER_TOKEN`,
+`PI_WORKER_TIMEOUT_SECONDS`만 담은 `pc1-connection.env`를 별도로 둡니다.
 
 브라우저:
 

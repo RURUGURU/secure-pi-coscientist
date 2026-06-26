@@ -92,10 +92,21 @@ class RemoteClientTests(unittest.TestCase):
                 self.assertIn("worker_url_not_private", str(caught.exception))
                 self.assertEqual("", ConfigurableHandler.last_path)
 
-    def test_numeric_private_overlay_worker_url_is_allowed(self) -> None:
-        client = RemoteWorkerClient("http://100.64.0.10:9000", token="secret-token")
+    def test_numeric_private_overlay_plain_http_requires_opt_in(self) -> None:
+        with self.assertRaises(ValueError) as caught:
+            RemoteWorkerClient("http://100.64.0.10:9000", token="secret-token")
+
+        self.assertIn("worker_url_insecure_http", str(caught.exception))
+
+    def test_numeric_private_overlay_plain_http_is_allowed_with_opt_in(self) -> None:
+        client = RemoteWorkerClient("http://100.64.0.10:9000", token="secret-token", allow_insecure_http=True)
 
         self.assertEqual("http://100.64.0.10:9000", client.base_url)
+
+    def test_numeric_private_overlay_https_is_allowed_without_plain_http_opt_in(self) -> None:
+        client = RemoteWorkerClient("https://100.64.0.10:9000", token="secret-token")
+
+        self.assertEqual("https://100.64.0.10:9000", client.base_url)
 
     def test_timeout_can_be_configured_from_environment(self) -> None:
         old_timeout = os.environ.get("PI_WORKER_TIMEOUT_SECONDS")

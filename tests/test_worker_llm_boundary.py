@@ -206,10 +206,14 @@ class WorkerLLMBoundaryTests(unittest.TestCase):
 
             self.assertEqual(200, status)
             self.assertEqual("ok", payload["status"])
-            self.assertIn("Local LLM completed propose_hypothesis", payload["public_event"]["text"])
+            llm_result = payload["public_event"]["llm_step_result"]
+            self.assertEqual("LLMStepResult.v1", llm_result["schema"])
+            self.assertEqual("propose_hypothesis", llm_result["command"])
+            self.assertEqual("Propose one public-safe aggregate analysis step.", llm_result["hypothesis"])
+            self.assertIn("released public evidence", payload["public_event"]["summary"])
+            self.assertEqual("validated_model_summary", llm_result["public_text_source"])
             self.assertIs(False, payload["public_event"]["raw_model_text_released"])
             self.assertEqual("raw_llm_text_not_released", payload["public_event"]["release_policy"])
-            self.assertNotIn("Propose one public-safe aggregate analysis step.", str(payload))
             self.assertEqual(1, len(backend.requests))
             prompt_payload = json.loads(backend.requests[0].prompt)
             evidence_bundle = prompt_payload["evidence_bundle"]
@@ -284,6 +288,9 @@ class WorkerLLMBoundaryTests(unittest.TestCase):
             self.assertEqual("ok", payload["status"])
             self.assertIs(False, payload["public_event"]["raw_model_text_released"])
             self.assertEqual("raw_llm_text_not_released", payload["public_event"]["release_policy"])
+            llm_result = payload["public_event"]["llm_step_result"]
+            self.assertEqual("LLMStepResult.v1", llm_result["schema"])
+            self.assertEqual("withheld_by_public_release_validator", llm_result["public_text_source"])
             self.assertEqual(1, len(backend.requests))
             self.assertNotIn("P12345", str(payload))
             self.assertNotIn("/data/fundus", str(payload))
