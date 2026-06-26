@@ -64,6 +64,7 @@ async function run() {
     await checkPc2Button.click();
     await waitForVisibleText(page, "Worker Health", 10_000);
     await waitForVisibleText(page, "llama.cpp", 10_000);
+    await waitForVisibleText(page, "readiness", 10_000);
     log("pc2_one_click_check", "ok");
 
     const registryMismatch = await page.getByText("registry mismatch", { exact: false }).first().isVisible().catch(() => false);
@@ -88,6 +89,9 @@ async function run() {
     await waitForVisibleText(page, "좋습니다. 이 연구 질문을 goal session", timeoutMs);
     await waitForVisibleText(page, "public event #", timeoutMs);
     log("chat_transcript", "conversational");
+
+    await waitForVisibleText(page, "Split leakage detail", timeoutMs);
+    log("split_leakage_step", "visible");
 
     await waitForVisibleText(page, "Subgroup metrics", timeoutMs);
     log("subgroup_metrics_step", "visible");

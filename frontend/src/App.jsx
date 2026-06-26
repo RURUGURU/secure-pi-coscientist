@@ -45,6 +45,7 @@ import {
   latestUnacknowledgedReview,
   newestReport,
   nextGuidedStep,
+  operationStatusLine,
   reportFileBase,
   runtimeAlerts,
 } from "./lib/eventModel.js";
@@ -64,6 +65,7 @@ export function App() {
   const [error, setError] = useState("");
   const [workerCheck, setWorkerCheck] = useState(null);
   const [workerCheckBusy, setWorkerCheckBusy] = useState(false);
+  const [activeOperation, setActiveOperation] = useState("");
 
   const proposal = useMemo(() => latestProposal(events), [events]);
   const report = useMemo(() => newestReport(events), [events]);
@@ -128,6 +130,7 @@ export function App() {
 
   async function runTask(label, task) {
     setBusy(true);
+    setActiveOperation(label);
     setError("");
     try {
       await task();
@@ -139,6 +142,7 @@ export function App() {
     } finally {
       await loadRecentGoals().catch(() => []);
       setBusy(false);
+      setActiveOperation("");
     }
   }
 
@@ -339,12 +343,16 @@ export function App() {
 
   function checkWorkerStatus() {
     setWorkerCheckBusy(true);
+    setActiveOperation("worker-check");
     setError("");
     api
       .checkWorker(token)
       .then((payload) => setWorkerCheck(payload))
       .catch((err) => setError(friendlyErrorMessage(err.payload?.error || err.message || "worker_check_failed")))
-      .finally(() => setWorkerCheckBusy(false));
+      .finally(() => {
+        setWorkerCheckBusy(false);
+        setActiveOperation("");
+      });
   }
 
   function continueGuidedFlow() {
@@ -501,6 +509,8 @@ export function App() {
             message={message}
             setMessage={setMessage}
             busy={busy}
+            activeOperation={activeOperation}
+            operationLine={operationStatusLine(activeOperation, goal)}
             report={report}
             onStartNewDemoSession={startNewDemoSession}
             onRunGuidedDemo={runGuidedDemo}
@@ -579,6 +589,7 @@ export function App() {
               </div>
               <ReportPanel
                 events={events}
+                onDownloadJson={downloadPublicReport}
                 onDownloadMarkdown={downloadPublicReportMarkdown}
                 onDownloadHtml={downloadPublicReportHtml}
                 onPrintPdf={printPublicReportPdf}
@@ -612,6 +623,7 @@ export function App() {
                 canFinalizeReport={canFinalizeGuidedReport(events)}
                 workerCheck={workerCheck}
                 workerCheckBusy={workerCheckBusy}
+                activeOperation={activeOperation}
                 onCheckWorker={checkWorkerStatus}
               />
             </section>

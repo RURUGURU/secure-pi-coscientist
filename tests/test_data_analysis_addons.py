@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import importlib.util
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -18,6 +19,26 @@ from pi_agent.contracts.release import PublicReleaseError
 
 
 class DataAnalysisAddonTests(unittest.TestCase):
+    def test_capability_authoring_example_returns_public_card(self) -> None:
+        root = Path(__file__).resolve().parents[1]
+        example_path = root / "examples" / "capabilities" / "example_public_summary_capability.py"
+        spec = importlib.util.spec_from_file_location("example_public_summary_capability", example_path)
+        self.assertIsNotNone(spec)
+        self.assertIsNotNone(spec.loader)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+
+        card = module.ExamplePublicSummaryCapability().run(
+            {"dataset_label": "retinamnist-public", "n_public_groups": 6}
+        )
+        public = card.to_public_dict()
+
+        self.assertEqual("example-public-summary", public["card_id"])
+        self.assertEqual("ok", public["status"])
+        self.assertEqual(6, public["metrics"]["n_public_groups"])
+        self.assertNotIn("manifest_path", str(public))
+        self.assertNotIn("metrics_path", str(public))
+
     def test_dataset_preflight_combines_inventory_quality_and_leakage(self) -> None:
         with TemporaryDirectory() as temp_dir:
             manifest = Path(temp_dir) / "manifest.csv"

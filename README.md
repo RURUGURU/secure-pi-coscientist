@@ -129,8 +129,8 @@ PI role은 `manifest_id`, `artifact_id`, `evidence_ref` 같은 안전한 ID만
 ## 실제 Web UI 캡처
 
 아래 화면은 Web UI에서 공개 RetinaMNIST smoke goal을 만들고, approval gate를 거쳐
-data preflight, class balance, metric analysis, error analysis, subgroup metrics,
-model-card summary, local LLM proposal, public report를
+data preflight, class balance, split leakage detail, metric analysis, error analysis,
+subgroup metrics, model-card summary, local LLM proposal, public report를
 확인하는 흐름입니다. 마지막 화면에서는 raw LLM 출력이 아니라 release validator를
 통과한 public event만 표시됩니다.
 
@@ -254,6 +254,7 @@ Guided Flow는 다음 순서로 진행됩니다.
 ```text
 Dataset preflight
 -> Class balance
+-> Split leakage detail
 -> Metric analysis
 -> Error analysis
 -> Subgroup metrics

@@ -29,6 +29,27 @@ python -m pip install -e .
 
 ## 2. env-file 작성
 
+가장 짧은 user-service 준비 명령은 아래입니다. token은 `.runtime/worker.env`에만
+기록되고 stdout에는 출력되지 않습니다.
+
+```bash
+deploy/pc2/quickstart-user-service.sh \
+  --bind-host "<pc2-private-ip>" \
+  --allowed-client "<pc1-private-ip>"
+nano .runtime/worker.env
+systemctl --user daemon-reload
+systemctl --user enable --now pi-agent-worker.service
+```
+
+명령이 실제로 어떤 systemd 동작을 할지 먼저 보려면:
+
+```bash
+deploy/pc2/quickstart-user-service.sh \
+  --bind-host "<pc2-private-ip>" \
+  --allowed-client "<pc1-private-ip>" \
+  --dry-run-systemctl
+```
+
 sudo 없이 user systemd 경로를 먼저 준비하려면 아래 명령을 사용할 수 있습니다.
 이 명령은 `.runtime/worker.env`와 `~/.config/systemd/user/pi-agent-worker.service`
 를 만들고, 실제 secret 값은 사용자가 직접 편집하게 둡니다.

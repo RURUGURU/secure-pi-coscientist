@@ -1,4 +1,4 @@
-import { BarChart3, FileCheck2, FileText, ListChecks, ShieldCheck } from "lucide-react";
+import { BarChart3, Download, FileCheck2, FileText, ListChecks, Printer, ShieldCheck } from "lucide-react";
 import { formatMetricValue, newestReport, reportMetricRows, reportOverview } from "../lib/eventModel.js";
 import { IconBadge, StatusPill } from "./Primitives.jsx";
 
@@ -14,7 +14,7 @@ function ReportStat({ icon, label, value }) {
   );
 }
 
-export function ReportPanel({ events, onDownloadMarkdown, onDownloadHtml, onPrintPdf }) {
+export function ReportPanel({ events, onDownloadJson, onDownloadMarkdown, onDownloadHtml, onPrintPdf }) {
   const report = newestReport(events);
   const overview = reportOverview(events);
   const metricRows = reportMetricRows(events);
@@ -81,14 +81,20 @@ export function ReportPanel({ events, onDownloadMarkdown, onDownloadHtml, onPrin
         ))}
       </div>
       <div className="report-export-grid">
-        <button type="button" onClick={onDownloadMarkdown}>
+        <button type="button" className="primary" onClick={onDownloadMarkdown}>
+          <Download size={15} />
           Markdown
         </button>
         <button type="button" onClick={onDownloadHtml}>
+          <FileText size={15} />
           HTML
         </button>
         <button type="button" onClick={onPrintPdf}>
+          <Printer size={15} />
           Print / PDF
+        </button>
+        <button type="button" onClick={onDownloadJson}>
+          JSON
         </button>
       </div>
     </div>

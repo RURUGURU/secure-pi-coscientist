@@ -8,6 +8,7 @@ import {
   hasFinalReport,
   latestEvent,
   latestUnacknowledgedReview,
+  readinessSummary,
   summarizeEvent,
   titleForEvent,
 } from "../lib/eventModel.js";
@@ -113,12 +114,14 @@ export function OperatorReadiness({
   canFinalizeReport,
   workerCheck,
   workerCheckBusy,
+  activeOperation,
   onCheckWorker,
 }) {
   const workerReady = Boolean(health?.worker_configured);
   const checkedWorker = workerCheck?.worker || {};
   const checkedLlm = checkedWorker.llm || {};
   const missingCommands = Array.isArray(checkedWorker.missing_commands) ? checkedWorker.missing_commands : [];
+  const readiness = readinessSummary(health, workerCheck);
   const rows = [
     {
       label: "PC1 Web UI",
@@ -155,15 +158,34 @@ export function OperatorReadiness({
         <div>
           <strong>PC2 One-Click Check</strong>
           <small>
-            {workerCheck?.status
-              ? friendlyErrorMessage(workerCheck.status)
-              : "worker health, registry count, local LLM hint를 확인합니다."}
+            {workerCheckBusy || activeOperation === "worker-check"
+              ? "PC2 readiness를 확인하는 중입니다."
+              : workerCheck?.status
+                ? friendlyErrorMessage(workerCheck.status)
+                : "worker health, registry count, local LLM hint를 확인합니다."}
           </small>
         </div>
         <button type="button" onClick={onCheckWorker} disabled={workerCheckBusy}>
           <RefreshCw size={15} />
           {workerCheckBusy ? "Checking" : "Check PC2"}
         </button>
+      </div>
+      <div className={`readiness-score ${readiness.tone}`}>
+        <div>
+          <strong>{readiness.label}</strong>
+          <span>{readiness.score}% readiness</span>
+        </div>
+        <div className="readiness-track" aria-label="PC2 readiness score">
+          <div style={{ width: `${readiness.score}%` }} />
+        </div>
+        <ul>
+          {readiness.checks.map((check) => (
+            <li className={check.ok ? "success" : "warning"} key={check.key}>
+              <span>{check.label}</span>
+              <small>{check.detail}</small>
+            </li>
+          ))}
+        </ul>
       </div>
       <div className="capability-list">
         {rows.map((row) => (

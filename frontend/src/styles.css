@@ -626,6 +626,26 @@ p {
   line-height: 1.35;
 }
 
+.progress-current {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  border: 1px solid rgba(185, 109, 18, 0.22);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.7);
+  padding: 8px 9px;
+  color: var(--amber);
+  font-size: 12px;
+  font-weight: 850;
+  line-height: 1.35;
+}
+
+.progress-current svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  animation: spin 900ms linear infinite;
+}
+
 .demo-mode-panel {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1124,13 +1144,14 @@ pre {
 
 .report-export-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 
 .report-export-grid button {
-  min-height: 34px;
+  min-height: 38px;
   font-size: 12px;
+  white-space: normal;
 }
 
 .report-section {
@@ -1229,6 +1250,97 @@ pre {
 
 .worker-check-card button {
   min-width: 104px;
+}
+
+.readiness-score {
+  display: grid;
+  gap: 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  padding: 11px 12px;
+}
+
+.readiness-score.success {
+  border-color: #c5e4d2;
+  background: var(--green-soft);
+}
+
+.readiness-score.warning {
+  border-color: #ecd7ad;
+  background: var(--amber-soft);
+}
+
+.readiness-score.danger {
+  border-color: #efc6cb;
+  background: var(--red-soft);
+}
+
+.readiness-score > div:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.readiness-score strong,
+.readiness-score span {
+  font-size: 12px;
+  font-weight: 900;
+  overflow-wrap: anywhere;
+}
+
+.readiness-track {
+  overflow: hidden;
+  height: 8px;
+  border-radius: 999px;
+  background: #e2eaf1;
+}
+
+.readiness-track div {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--blue), var(--cyan));
+}
+
+.readiness-score ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.readiness-score li {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: 8px;
+  align-items: center;
+  color: var(--muted);
+}
+
+.readiness-score li::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.readiness-score li {
+  grid-template-columns: 8px minmax(0, 0.8fr) minmax(0, 1.2fr);
+}
+
+.readiness-score li span {
+  font-size: 11px;
+  text-transform: uppercase;
+}
+
+.readiness-score li small {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 750;
+  overflow-wrap: anywhere;
 }
 
 .evidence-dock {

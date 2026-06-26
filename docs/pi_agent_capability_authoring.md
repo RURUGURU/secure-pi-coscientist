@@ -132,6 +132,16 @@ the LLM to guess.
 
 ## Minimal Template
 
+Runnable example:
+
+```bash
+PYTHONPATH=src python3 examples/capabilities/example_public_summary_capability.py
+```
+
+The example file returns a validator-backed `DataAnalysisCard` and is intentionally
+not registered as a worker command. Use it as the smallest safe output shape
+before wiring a capability into PC2.
+
 ```python
 from __future__ import annotations
 
@@ -158,6 +168,24 @@ class ExampleAnalysisCapability:
 
 For PC1/PC2 worker capabilities, wrap the result through the public-release
 validator before returning it through HTTP.
+
+## Wiring Checklist
+
+To expose a new capability through the Web UI and PC2 worker, make these changes
+in this order:
+
+1. Add the capability implementation under `src/pi_agent/addons/`.
+2. Add a `CommandSpec` in `src/pi_agent/worker/commands.py`.
+3. Resolve private IDs to PC2-local paths in `_resolve_private_payload()` if the
+   capability reads private data.
+4. Dispatch the command in `_run_data_command()` or `_run_llm_command()`.
+5. Add the guided UI step in `frontend/src/lib/eventModel.js` only if it belongs
+   in the default user flow.
+6. Add tests for the addon, worker command, public release contract, and any UI
+   guided-flow label.
+
+Do not add a Web UI button that sends `manifest_path`, `metrics_path`, raw row
+data, patient IDs, or tokens. PC1 sends public IDs; PC2 resolves them locally.
 
 ## Implemented Small Example: `analyze_subgroup_metrics`
 

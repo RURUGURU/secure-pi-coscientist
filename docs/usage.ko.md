@@ -31,7 +31,7 @@ Run Guided Demo
 - `Run approved step`이 승인된 proposal_hash와 같은 step만 PC2 secure worker에 보낸다.
 - `Auto Continue`가 필요하면 현재 상태에 맞춰 실행, review 승인, local LLM 재시도, report finalize 중 한 단계를 고른다.
 - `Run Progress`에서 현재 실행/대기/완료 상태를 대화창 안에서 확인한다.
-- `Guided Flow`에서 `Dataset preflight -> Class balance -> Metric analysis -> Error analysis -> Subgroup metrics -> Model-card summary -> Local GPU LLM proposal -> Public report` 진행 상태를 확인한다.
+- `Guided Flow`에서 `Dataset preflight -> Class balance -> Split leakage detail -> Metric analysis -> Error analysis -> Subgroup metrics -> Model-card summary -> Local GPU LLM proposal -> Public report` 진행 상태를 확인한다.
 - `Agent Event Stream`에서 PI, Human Gate, secure worker, local LLM, reporter의 public event 흐름을 확인한다.
 - `Final Report`에서 public source card 수, report section 수, 공개 metric 요약, caveat 수를 먼저 확인한다.
 - `Final Report`는 JSON뿐 아니라 Markdown, HTML, browser print/PDF로 내보낼 수 있다.

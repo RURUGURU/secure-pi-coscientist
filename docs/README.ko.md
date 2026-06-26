@@ -41,8 +41,8 @@ Run Guided Demo
 -> Download Evidence Summary
 ```
 
-`Guided Flow`는 `Dataset preflight -> Class balance -> Metric analysis ->
-Error analysis -> Model-card summary -> Local GPU LLM proposal -> Public report`
+`Guided Flow`는 `Dataset preflight -> Class balance -> Split leakage detail ->
+Metric analysis -> Error analysis -> Model-card summary -> Local GPU LLM proposal -> Public report`
 순서를 보여줍니다. `Agent Event Stream`은
 PI, Human Gate, secure worker, local LLM, reporter의 public event를 대화처럼
 보여줍니다. `Approval Queue`는 실행 전 step 승인과 특별 review 승인을 분리해서

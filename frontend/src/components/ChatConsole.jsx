@@ -2,7 +2,7 @@ import { Download, LoaderCircle, RefreshCw, Send, ShieldCheck, Sparkles } from "
 import { actorForEvent, chatLineForEvent, eventTone, liveAgentLine, titleForEvent, workflowProgress } from "../lib/eventModel.js";
 import { StatusPill } from "./Primitives.jsx";
 
-function ProgressPanel({ events, goal, busy }) {
+function ProgressPanel({ events, goal, busy, activeOperation, operationLine }) {
   const progress = workflowProgress(events, goal, busy);
   return (
     <div className={`workflow-progress ${progress.tone}`}>
@@ -16,11 +16,17 @@ function ProgressPanel({ events, goal, busy }) {
         <div style={{ width: `${progress.percent}%` }} />
       </div>
       <p>{progress.label}</p>
+      {activeOperation ? (
+        <div className="progress-current">
+          <LoaderCircle size={14} />
+          <span>{operationLine}</span>
+        </div>
+      ) : null}
     </div>
   );
 }
 
-function ChatTranscript({ events, goal, message, busy }) {
+function ChatTranscript({ events, goal, message, busy, activeOperation, operationLine }) {
   const recentEvents = events.slice(-8);
   const researcherMessage = goal?.objective || message;
   return (
@@ -47,13 +53,14 @@ function ChatTranscript({ events, goal, message, busy }) {
           <small>public event #{event.seq || "?"}</small>
         </div>
       ))}
-      {busy ? (
+      {busy || activeOperation ? (
         <div className="chat-message assistant working">
           <strong>PI Agent</strong>
           <p>
             <LoaderCircle size={14} />
-            현재 step을 처리하고 public event를 기다리는 중입니다.
+            {operationLine || "현재 step을 처리하고 public event를 기다리는 중입니다."}
           </p>
+          {activeOperation ? <small>active operation · {activeOperation}</small> : null}
         </div>
       ) : null}
     </div>
@@ -66,6 +73,8 @@ export function ChatConsole({
   message,
   setMessage,
   busy,
+  activeOperation,
+  operationLine,
   report,
   onStartNewDemoSession,
   onRunGuidedDemo,
@@ -87,8 +96,21 @@ export function ChatConsole({
         </StatusPill>
       </div>
 
-      <ChatTranscript events={events} goal={goal} message={message} busy={busy} />
-      <ProgressPanel events={events} goal={goal} busy={busy} />
+      <ChatTranscript
+        events={events}
+        goal={goal}
+        message={message}
+        busy={busy}
+        activeOperation={activeOperation}
+        operationLine={operationLine}
+      />
+      <ProgressPanel
+        events={events}
+        goal={goal}
+        busy={busy}
+        activeOperation={activeOperation}
+        operationLine={operationLine}
+      />
 
       <div className="composer">
         <div className="demo-mode-panel">

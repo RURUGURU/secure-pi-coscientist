@@ -17,6 +17,7 @@ class PC2DeploymentTemplateTests(unittest.TestCase):
             "docker-compose.gpu.yml",
             "pi-agent-worker.service",
             "pi-agent-worker.user.service",
+            "quickstart-user-service.sh",
             "run-worker-from-env.sh",
             "run-worker-tmux.sh",
             "README.ko.md",
@@ -181,6 +182,43 @@ class PC2DeploymentTemplateTests(unittest.TestCase):
             self.assertIn("baseline-metrics=", env_text)
             self.assertNotIn("<replace-with-random-session-token>", env_text)
 
+            token_line = next(line for line in env_text.splitlines() if line.startswith("PI_AGENT_WORKER_TOKEN="))
+            generated_token = token_line.split("=", 1)[1]
+            self.assertGreaterEqual(len(generated_token), 32)
+            self.assertNotIn(generated_token, result.stdout)
+
+    def test_quickstart_user_service_wrapper_uses_temp_paths_without_printing_token(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            runtime_dir = Path(temp_dir) / "runtime"
+            systemd_dir = Path(temp_dir) / "systemd"
+
+            result = subprocess.run(
+                [
+                    str(self.deploy_dir / "quickstart-user-service.sh"),
+                    "--repo-dir",
+                    str(self.root),
+                    "--runtime-dir",
+                    str(runtime_dir),
+                    "--user-systemd-dir",
+                    str(systemd_dir),
+                    "--bind-host",
+                    "127.0.0.1",
+                    "--allowed-client",
+                    "127.0.0.1",
+                    "--dry-run-systemctl",
+                ],
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+
+            self.assertEqual(0, result.returncode, result.stderr)
+            self.assertIn("pc2_runtime_prepare=ok", result.stdout)
+            self.assertIn("systemctl_enable=skipped_dry_run:systemctl --user enable pi-agent-worker.service", result.stdout)
+            self.assertTrue((runtime_dir / "worker.env").exists())
+            self.assertTrue((systemd_dir / "pi-agent-worker.service").exists())
+
+            env_text = (runtime_dir / "worker.env").read_text()
             token_line = next(line for line in env_text.splitlines() if line.startswith("PI_AGENT_WORKER_TOKEN="))
             generated_token = token_line.split("=", 1)[1]
             self.assertGreaterEqual(len(generated_token), 32)

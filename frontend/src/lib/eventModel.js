@@ -18,6 +18,14 @@ export const guidedSteps = [
     evidence_refs: ["dataset-preflight"],
   },
   {
+    command: "check_split_leakage",
+    label: "Split leakage detail",
+    summary: "patient/hash split leakage 공개 점검",
+    message: "Check released split-leakage details before metric interpretation.",
+    command_args: { manifest_id: "retinamnist-public" },
+    evidence_refs: ["dataset-preflight"],
+  },
+  {
     command: "analyze_metrics",
     label: "Metric analysis",
     summary: "baseline aggregate metric 요약",
@@ -47,7 +55,7 @@ export const guidedSteps = [
     summary: "public model-card style 요약",
     message: "Draft a public model-card summary from released aggregate dataset and metrics.",
     command_args: { manifest_id: "retinamnist-public", metrics_id: "baseline-metrics" },
-    evidence_refs: ["dataset-preflight", "class-balance", "metric-analysis", "error-analysis", "subgroup-metrics"],
+    evidence_refs: ["dataset-preflight", "class-balance", "split-leakage", "metric-analysis", "error-analysis", "subgroup-metrics"],
   },
   {
     command: "propose_hypothesis",
@@ -66,7 +74,15 @@ export const guidedSteps = [
         ],
       },
     },
-    evidence_refs: ["dataset-preflight", "class-balance", "metric-analysis", "error-analysis", "subgroup-metrics", "model-card-summary"],
+    evidence_refs: [
+      "dataset-preflight",
+      "class-balance",
+      "split-leakage",
+      "metric-analysis",
+      "error-analysis",
+      "subgroup-metrics",
+      "model-card-summary",
+    ],
   },
 ];
 
@@ -170,6 +186,76 @@ export function liveAgentLine(goal, events, busy = false) {
   const nextStep = nextGuidedStep(events);
   if (nextStep) return `${nextStep.label} step이 다음 실행 후보입니다.`;
   return "연구 질문을 goal로 시작하면 PI가 첫 실행 step을 제안합니다.";
+}
+
+const OPERATION_STATUS_LINES = {
+  start: "PI가 goal 상태를 확인하고 첫 data preflight proposal을 준비하고 있습니다.",
+  send: "PI가 현재 public evidence 기준으로 다음 실행 step을 제안하고 있습니다.",
+  approve: "Human approval을 기록하고 proposal hash를 고정하고 있습니다.",
+  "run-approved": "PC2 secure worker가 승인된 capability를 실행하고 public card를 반환하는 중입니다.",
+  finalize: "Reporter가 검증된 public card와 LLM event만 모아 report를 생성하고 있습니다.",
+  continue: "PI가 다음 필요한 동작을 판별해 approval, worker 실행, report 생성 중 하나를 진행합니다.",
+  "run-guided-demo": "PI가 approval gate를 지키면서 guided co-scientist flow를 순차 실행하고 있습니다.",
+  "worker-check": "PC2 worker health, registry, local llama.cpp, GPU hint를 확인하고 있습니다.",
+  "load-goal": "저장된 goal session과 public event stream을 다시 불러오고 있습니다.",
+  "new-demo": "새 goal session을 만들고 synthetic research flow를 준비하고 있습니다.",
+};
+
+export function operationStatusLine(activeOperation, goal) {
+  if (!activeOperation) {
+    return "";
+  }
+  if (goal?.phase === "waiting_for_llm") {
+    return "PC2 local llama.cpp 준비를 기다립니다. LLM이 준비되면 같은 approved step을 재시도합니다.";
+  }
+  return OPERATION_STATUS_LINES[activeOperation] || "PI Agent가 현재 요청을 처리하고 있습니다.";
+}
+
+export function readinessSummary(health, workerCheck) {
+  const worker = workerCheck?.worker || {};
+  const registryReady = worker.registry_status === "compatible";
+  const workerReachable = Boolean(worker.reachable);
+  const llmReady = worker.llm?.status === "configured";
+  const gpuReady = worker.gpu?.status === "configured";
+  const checks = [
+    { key: "web", label: "Web API", ok: health?.status === "ok", detail: health?.auth_required ? "token mode" : "local mode" },
+    {
+      key: "worker",
+      label: "PC2 worker",
+      ok: workerReachable || Boolean(health?.worker_configured),
+      detail: workerReachable ? "reachable" : health?.worker_configured ? "configured" : "missing URL/token",
+    },
+    {
+      key: "registry",
+      label: "Registry",
+      ok: registryReady,
+      detail: registryReady ? `${worker.command_count || "?"}/${worker.expected_command_count || "?"} commands` : workerCheck ? "mismatch or unavailable" : "not checked",
+    },
+    {
+      key: "llm",
+      label: "llama.cpp",
+      ok: llmReady,
+      detail: llmReady ? "configured" : workerCheck ? "waiting" : "not checked",
+    },
+    {
+      key: "gpu",
+      label: "GPU hint",
+      ok: gpuReady,
+      detail: gpuReady ? "reported" : workerCheck ? "not reported" : "not checked",
+    },
+  ];
+  const readyCount = checks.filter((item) => item.ok).length;
+  const score = Math.round((readyCount / checks.length) * 100);
+  let tone = "warning";
+  let label = "Needs check";
+  if (score >= 80) {
+    tone = "success";
+    label = "Ready for demo";
+  } else if (!health?.worker_configured || workerCheck?.status === "worker_unavailable" || workerCheck?.status === "worker_unauthorized") {
+    tone = "danger";
+    label = "Setup required";
+  }
+  return { score, tone, label, checks };
 }
 
 export function titleForEvent(event) {
