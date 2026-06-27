@@ -9,6 +9,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlparse
 
+from pi_agent.audit import audit
+from pi_agent.tls import maybe_wrap_server_socket
 from pi_agent.addons.class_balance import ClassBalanceAddon
 from pi_agent.addons.dataset_preflight import DatasetPreflightAddon
 from pi_agent.addons.error_analysis import ErrorAnalysisAddon
@@ -407,9 +409,11 @@ def make_worker_handler(
                 self._send_json({"error": "not_found"}, HTTPStatus.NOT_FOUND)
                 return
             if not is_client_allowed(self.client_address[0], client_allowlist):
+                audit("worker_client_denied", client=self.client_address[0], path="/api/worker/step")
                 self._send_json({"error": "client_not_allowed"}, HTTPStatus.FORBIDDEN)
                 return
             if not is_authorized(self.headers, expected_token):
+                audit("worker_auth_denied", client=self.client_address[0], path="/api/worker/step")
                 self._send_json({"error": "unauthorized"}, HTTPStatus.UNAUTHORIZED)
                 return
 
@@ -429,6 +433,13 @@ def make_worker_handler(
                 dataset_manifests=dataset_registry,
                 metrics_files=metrics_registry,
                 llm_backend=llm_backend,
+            )
+            audit(
+                "worker_dispatch",
+                command=command,
+                status=str(response.get("status", "")) if isinstance(response, dict) else "",
+                http=int(status),
+                client=self.client_address[0],
             )
             self._send_json(response, status)
 
@@ -474,7 +485,9 @@ def run_worker_server(
         llm_backend=llm_backend,
     )
     server = ThreadingHTTPServer((host, port), handler)
-    print(f"PI Agent secure worker: http://{host}:{port}")
+    tls_on = maybe_wrap_server_socket(server, "PI_AGENT_WORKER")
+    scheme = "https" if tls_on else "http"
+    print(f"PI Agent secure worker: {scheme}://{host}:{port}")
     print(f"Allowed clients: {', '.join(sorted(allowed_clients))}")
     print("Press Ctrl+C to stop.")
     try:

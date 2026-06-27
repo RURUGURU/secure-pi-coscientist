@@ -13,6 +13,8 @@ from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
 from pi_agent.contracts.cards import validate_public_data_analysis_card_payload, validate_public_report_card_payload
+from pi_agent.audit import audit
+from pi_agent.tls import maybe_wrap_server_socket
 from pi_agent.contracts.frontend import frontend_contract
 from pi_agent.contracts.release import PublicReleaseError, validate_public_payload
 from pi_agent.goals.approval import ProposalApprovalError
@@ -657,6 +659,7 @@ def make_handler(output_root: str | Path):
             except (ValueError, json.JSONDecodeError):
                 self._send_json({"error": "bad_request"}, HTTPStatus.BAD_REQUEST)
                 return
+            audit("goal_created", goal_id=goal.goal_id, client=self.client_address[0])
             self._send_json({"goal": goal.to_public_dict()}, HTTPStatus.CREATED)
 
         def _handle_goal_message(self, path: str) -> None:
@@ -732,6 +735,7 @@ def make_handler(output_root: str | Path):
             except (KeyError, ValueError, json.JSONDecodeError):
                 self._send_json({"error": "bad_request"}, HTTPStatus.BAD_REQUEST)
                 return
+            audit("proposal_approved", goal_id=goal_id, step_id=step_id, client=self.client_address[0])
             self._send_json({"goal": goal.to_public_dict()})
 
         def _handle_run_approved_step(self, path: str) -> None:
@@ -875,6 +879,14 @@ def make_handler(output_root: str | Path):
                 # before any worker response must leave the approved step retryable
                 # after an explicit operator resume.
                 consumed = goal_store.consume_approved_step(goal_id, proposal.step_id)
+                audit(
+                    "step_run",
+                    goal_id=goal_id,
+                    step_id=consumed.step_id,
+                    command=worker_command,
+                    status=worker_status,
+                    client=self.client_address[0],
+                )
                 goal_store.append_public_event(
                     goal_id,
                     "step_result_card",
@@ -1013,6 +1025,7 @@ def make_handler(output_root: str | Path):
                     },
                 )
                 goal = goal_store.update_goal(goal_id, status="completed", phase="completed", blocked_reason=None)
+                audit("final_report", goal_id=goal_id, status="completed", client=self.client_address[0])
             except RemoteWorkerError as exc:
                 goal = self._mark_goal_blocked(goal_id, exc.code)
                 status = HTTPStatus.SERVICE_UNAVAILABLE if exc.code == "worker_unavailable" else HTTPStatus.BAD_GATEWAY
@@ -1101,6 +1114,7 @@ def make_handler(output_root: str | Path):
         def _mark_goal_blocked(self, goal_id: str, reason: str):
             goal = goal_store.update_goal(goal_id, status="blocked", phase="blocked", blocked_reason=reason)
             goal_store.append_public_event(goal_id, reason, {"reason": reason})
+            audit("goal_blocked", goal_id=goal_id, reason=reason, client=self.client_address[0])
             return goal
 
         def _read_json_body(self) -> dict[str, Any]:
@@ -1134,7 +1148,10 @@ def make_handler(output_root: str | Path):
             auth = self.headers.get("Authorization", "")
             token = self.headers.get("X-PI-Agent-Token", "")
             # Constant-time comparison to avoid leaking the token via timing.
-            return hmac.compare_digest(auth, f"Bearer {expected}") or hmac.compare_digest(token, expected)
+            ok = hmac.compare_digest(auth, f"Bearer {expected}") or hmac.compare_digest(token, expected)
+            if not ok:
+                audit("web_auth_denied", client=self.client_address[0], path=self.path[:128])
+            return ok
 
         def _send_file(self, path: Path, content_type: str) -> None:
             if not path.exists():
@@ -1180,7 +1197,9 @@ def run_server(host: str = "127.0.0.1", port: int = 8765, output_root: str | Pat
     validate_web_bind_security(host)
     handler = make_handler(output_root)
     server = ThreadingHTTPServer((host, port), handler)
-    print(f"PI Agent Co-Scientist web demo: http://{host}:{port}")
+    tls_on = maybe_wrap_server_socket(server, "PI_AGENT_WEB")
+    scheme = "https" if tls_on else "http"
+    print(f"PI Agent Co-Scientist web demo: {scheme}://{host}:{port}")
     print("Press Ctrl+C to stop.")
     try:
         server.serve_forever()

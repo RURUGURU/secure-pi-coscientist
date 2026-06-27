@@ -7,23 +7,42 @@ clinical use, or public internet exposure.
 
 Security controls in scope:
 
-- PC2 worker token authentication,
-- PC1 IP allowlist,
+- PC2 worker token authentication (constant-time comparison),
+- PC1 IP allowlist (including the worker health endpoint),
 - private numeric-IP worker URL validation,
 - loopback-only local `llama.cpp` by default,
-- public release validation,
+- PC1 ingress validation of every worker response (single chokepoint),
+- public release validation (fail-closed counts, complement-differencing guard,
+  ASCII keys, NFKC normalization, bounded recursion/length),
 - small-cell suppression,
 - opaque public artifact IDs,
-- durable human approval gates.
+- durable human approval gates with atomic goal-store persistence and a
+  reentrant in-process + advisory-`flock` lock,
+- optional TLS/mTLS transport and an optional operational audit log (see below).
 
-Security controls out of scope:
+Security controls out of scope (operational / institutional):
 
-- hospital identity management,
-- TLS/mTLS certificate lifecycle,
-- production audit logging,
+- hospital identity management and per-user RBAC,
+- TLS/mTLS certificate issuance and lifecycle (the transport hooks are provided),
+- audit log retention / SIEM integration (the local sink is provided),
+- secret-manager integration,
 - endpoint detection and response,
 - clinical validation,
 - medical-device compliance.
+
+## Optional production controls (opt-in via environment)
+
+These default to off so the synthetic demo and tests are unchanged; enable them
+for patient-adjacent deployments.
+
+- **TLS / mTLS** — set `PI_AGENT_WEB_TLS_CERT` + `PI_AGENT_WEB_TLS_KEY` (PC1) and
+  `PI_AGENT_WORKER_TLS_CERT` + `PI_AGENT_WORKER_TLS_KEY` (PC2) to serve HTTPS
+  directly (TLS 1.2+). Add `*_TLS_CLIENT_CA` to require and verify client
+  certificates (mutual TLS).
+- **Audit log** — set `PI_AGENT_AUDIT_LOG=/path/to/audit.jsonl` to record
+  goal creation, approvals, step execution, worker dispatch outcomes, and
+  auth/release denials (with client IP). The log is private and PHI-safe by
+  construction (operational fields only); keep its file mode restricted.
 
 ## Reporting
 

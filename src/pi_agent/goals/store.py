@@ -3,6 +3,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, replace
 import json
+import os
 from pathlib import Path
 import re
 import secrets
@@ -205,6 +206,8 @@ class GoalStore:
         path = self._events_path(goal.goal_id)
         with path.open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(public_event, ensure_ascii=False, sort_keys=True) + "\n")
+            handle.flush()
+            os.fsync(handle.fileno())
         self._write_goal(replace(goal, last_public_seq=seq, last_public_event_id=event.event_id))
         return event
 
@@ -423,13 +426,26 @@ class GoalStore:
                     events.append(event)
         return events
 
+    @staticmethod
+    def _atomic_write_text(path: Path, text: str) -> None:
+        # [SECURITY][Risk:High][Scope:persistence_durability]
+        # Write to a sibling temp file, fsync, then os.replace() — an atomic
+        # rename on POSIX — so a crash never leaves a half-written goal/proposal
+        # that would desync approval state. Callers hold the goal-store lock.
+        tmp = path.with_name(f".{path.name}.tmp-{os.getpid()}")
+        with tmp.open("w", encoding="utf-8") as handle:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp, path)
+
     def _write_goal(self, goal: GoalState) -> None:
         payload = goal.to_storage_dict()
         goal_dir = self._goal_dir(goal.goal_id)
         goal_dir.mkdir(parents=True, exist_ok=True)
-        (goal_dir / "goal.json").write_text(
+        self._atomic_write_text(
+            goal_dir / "goal.json",
             json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True),
-            encoding="utf-8",
         )
 
     def _events_path(self, goal_id: str) -> Path:
@@ -439,10 +455,9 @@ class GoalStore:
         return self._goal_dir(goal_id) / "pending_proposal.json"
 
     def _write_proposal(self, proposal: StepProposal) -> None:
-        proposal_path = self._proposal_path(proposal.goal_id)
-        proposal_path.write_text(
+        self._atomic_write_text(
+            self._proposal_path(proposal.goal_id),
             json.dumps(proposal.to_public_dict(), ensure_ascii=False, indent=2, sort_keys=True),
-            encoding="utf-8",
         )
 
     def _load_proposal(self, goal_id: str) -> StepProposal:
