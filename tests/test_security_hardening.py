@@ -127,6 +127,22 @@ class ReleaseScannerEvasionTests(unittest.TestCase):
             {"title": "Aggregate dataset checks", "summary": "All synthetic, no PHI.", "n_rows": 100}
         )
 
+    def test_synthetic_subject_ids_are_blocked(self) -> None:
+        for value in ("Subject-0042", "CASE12345", "specimen 9921", "study_2024001"):
+            with self.subTest(value=value):
+                with self.assertRaises(PublicReleaseError):
+                    validate_public_payload({"note": value})
+
+    def test_extended_absolute_paths_are_blocked(self) -> None:
+        for value in ("see /opt/private/x.csv", "wrote /var/lib/secret", "/etc/passwd"):
+            with self.subTest(value=value):
+                with self.assertRaises(PublicReleaseError):
+                    validate_public_payload({"summary": value})
+
+    def test_short_case_prose_is_not_a_false_positive(self) -> None:
+        # "case 100" is 3 digits -> must NOT match the 4+ digit identifier rule.
+        validate_public_payload({"summary": "In this case 100 samples were aggregated."})
+
 
 class ManifestParsingTests(unittest.TestCase):
     def test_duplicate_columns_are_rejected(self) -> None:

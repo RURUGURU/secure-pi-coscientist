@@ -23,9 +23,13 @@ SENSITIVE_KEY_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
 SENSITIVE_TEXT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("patient_id_like", re.compile(r"\bpatient[_ -]?id\b[:\s-]*[A-Za-z0-9_-]{3,}\b", re.IGNORECASE)),
     ("patient_code_like", re.compile(r"\bP\d{3,}\b")),
+    # Synthetic/study identifier shapes the keyword patterns above miss, e.g.
+    # "Subject-0042", "CASE12345", "specimen 9921". Require 4+ digits so common
+    # prose ("case 100 samples") does not match.
+    ("study_subject_id_like", re.compile(r"\b(subject|case|enrollee|specimen|record|study)[-_ ]?\d{4,}\b", re.IGNORECASE)),
     ("mrn_like", re.compile(r"\bMRN[:\s-]*[A-Za-z0-9]{4,}\b", re.IGNORECASE)),
     ("accession_like", re.compile(r"\baccession[:\s-]*[A-Za-z0-9_-]{4,}\b", re.IGNORECASE)),
-    ("unix_absolute_path", re.compile(r"(/Users/|/home/|/mnt/|/data/)", re.IGNORECASE)),
+    ("unix_absolute_path", re.compile(r"(/Users/|/home/|/mnt/|/data/|/var/|/tmp/|/opt/|/etc/|/srv/|/root/|/proc/)", re.IGNORECASE)),
     ("windows_absolute_path", re.compile(r"[A-Za-z]:\\[^\s\"']*")),
     ("path_traversal", re.compile(r"(^|[\\/])\.\.([\\/]|$)")),
     ("private_artifact_id", re.compile(r"\bprivate[-_][A-Za-z0-9_.:-]+\b", re.IGNORECASE)),
