@@ -224,6 +224,47 @@ class GoalStoreConcurrencyTests(unittest.TestCase):
             self.assertEqual(list(range(1, count + 1)), sorted(seqs))
 
 
+class ComplementSmallCellTests(unittest.TestCase):
+    def test_complement_of_total_and_missing_is_blocked_when_small(self) -> None:
+        # 100 rows, 98 missing label -> only 2 labeled rows (a small cell).
+        with self.assertRaises(PublicReleaseError):
+            validate_public_data_analysis_card_payload(
+                {"metrics": {"n_rows": 100, "missing_label": 98}}
+            )
+
+    def test_large_complement_passes(self) -> None:
+        validate_public_data_analysis_card_payload(
+            {"metrics": {"n_rows": 100, "missing_label": 5}}
+        )
+
+
+class FormulaInjectionAndClampTests(unittest.TestCase):
+    def test_formula_trigger_labels_are_neutralized(self) -> None:
+        from pi_agent.addons.data_common import neutralize_cell_label, safe_count_table
+
+        self.assertEqual("'=cmd|calc", neutralize_cell_label("=cmd|calc"))
+        self.assertEqual("'+evil", neutralize_cell_label("+evil"))
+        self.assertEqual("train", neutralize_cell_label("train"))
+
+        rows, suppressed = safe_count_table({"=cmd": 9, "train": 9}, "label")
+        self.assertFalse(suppressed)
+        labels = {row["label"] for row in rows}
+        self.assertIn("'=cmd", labels)
+        self.assertIn("train", labels)
+
+    def test_suppress_below_is_clamped(self) -> None:
+        from pi_agent.addons.data_common import (
+            MAX_SUPPRESS_BELOW,
+            MIN_SUPPRESS_BELOW,
+            clamp_suppress_below,
+        )
+
+        self.assertEqual(MAX_SUPPRESS_BELOW, clamp_suppress_below(2**31))
+        self.assertEqual(MIN_SUPPRESS_BELOW, clamp_suppress_below(0))
+        self.assertEqual(MIN_SUPPRESS_BELOW, clamp_suppress_below("not-a-number"))
+        self.assertEqual(20, clamp_suppress_below(20))
+
+
 class ContentLengthGuardTests(unittest.TestCase):
     def test_accepts_normal_length(self) -> None:
         for guard in (web_content_length, worker_content_length):

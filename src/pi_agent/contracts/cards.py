@@ -51,6 +51,28 @@ def _validate_public_count_metrics(metrics: Any, path: str) -> None:
             _validate_public_count_value(metric_name, value, path)
 
 
+def _validate_metric_complement_small_cells(metrics: Any, path: str) -> None:
+    # [SECURITY][Risk:High][Scope:complement_differencing]
+    # When a total (n_rows) and a missing_* count are both released as visible
+    # integers, the complement n_rows - missing_X = rows that HAVE field X can be
+    # a protected small cell even though both endpoints clear the threshold
+    # (e.g. n_rows=100, missing_label=98 -> only 2 labeled rows). Suppress those.
+    if not isinstance(metrics, dict):
+        return
+    total = metrics.get("n_rows")
+    if isinstance(total, bool) or not isinstance(total, int):
+        return
+    for key, value in metrics.items():
+        name = str(key)
+        if not name.startswith("missing_"):
+            continue
+        if isinstance(value, bool) or not isinstance(value, int):
+            continue
+        present = total - value
+        if 0 < present < COUNT_SUPPRESSION_THRESHOLD:
+            raise PublicReleaseError(f"public_release_blocked:complement_small_cell:{path}.{name}")
+
+
 def _has_numeric_public_count_metric(metrics: Any) -> bool:
     if not isinstance(metrics, dict):
         return False
@@ -106,7 +128,9 @@ def _rows_mix_visible_and_suppressed_counts(rows: Any) -> bool:
 def validate_public_data_analysis_card_payload(payload: dict[str, Any]) -> None:
     """Validate DataAnalysisCard-specific release invariants."""
 
-    _validate_public_count_metrics(payload.get("metrics", {}), "$.metrics")
+    metrics = payload.get("metrics", {})
+    _validate_public_count_metrics(metrics, "$.metrics")
+    _validate_metric_complement_small_cells(metrics, "$.metrics")
 
     tables = payload.get("tables", [])
     if not isinstance(tables, list):

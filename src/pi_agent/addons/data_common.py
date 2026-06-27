@@ -10,6 +10,38 @@ from pi_agent.contracts.cards import COUNT_SUPPRESSION_THRESHOLD, SUPPRESSED_COU
 
 PUBLIC_ANALYSIS_SCOPE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:-]{2,95}$")
 
+# Small-cell suppression threshold bounds. A caller (PC1) may request a stricter
+# threshold, but never below the minimum (would expose small cells) nor above the
+# maximum (would over-suppress and hide real data behind a privacy-looking veil).
+MIN_SUPPRESS_BELOW = 5
+MAX_SUPPRESS_BELOW = 100
+
+# Leading characters a spreadsheet may interpret as a formula if a label is
+# later exported to CSV and opened in Excel/Sheets.
+_FORMULA_TRIGGERS = ("=", "+", "-", "@", "\t", "\r", "\n")
+
+
+def clamp_suppress_below(
+    requested: object,
+    *,
+    minimum: int = MIN_SUPPRESS_BELOW,
+    maximum: int = MAX_SUPPRESS_BELOW,
+) -> int:
+    try:
+        value = int(requested)
+    except (TypeError, ValueError):
+        value = minimum
+    return min(maximum, max(minimum, value))
+
+
+def neutralize_cell_label(value: object) -> str:
+    """Neutralize CSV/spreadsheet formula injection in a public table label."""
+
+    text = str(value)
+    if text[:1] in _FORMULA_TRIGGERS:
+        return "'" + text
+    return text
+
 
 def load_manifest(path: str) -> list[dict[str, str]]:
     # utf-8-sig strips a UTF-8 BOM so a leading column header (e.g. "patient_id")
@@ -47,7 +79,7 @@ def safe_count_table(
     if has_small_cell:
         return [{key_name: "suppressed", "n": "suppressed"}], True
 
-    return [{key_name: key, "n": count} for key, count in counts.items()], False
+    return [{key_name: neutralize_cell_label(key), "n": count} for key, count in counts.items()], False
 
 
 def safe_count_metric(count: int, *, suppress_below: int = COUNT_SUPPRESSION_THRESHOLD) -> int | str:
