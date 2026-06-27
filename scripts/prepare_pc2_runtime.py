@@ -176,7 +176,10 @@ def main() -> int:
     print(f"worker_env={env_status}")
     print(f"user_service={service_status}")
     print(f"service_file={service_target}")
-    print(f"env_has_generated_token={str(args.generate_token).lower()}")
+    # Only report a freshly generated token when worker.env was actually written
+    # this run. An existing, untouched worker.env keeps its previous token.
+    token_written = bool(args.generate_token) and env_status in {"created", "replaced"}
+    print(f"env_has_generated_token={str(token_written).lower()}")
     print(f"env_has_example_registry={str(args.with_example_registry).lower()}")
     print("next_step=edit_runtime_worker_env")
     print(f"edit_file={env_target}")

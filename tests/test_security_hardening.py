@@ -291,23 +291,26 @@ class ComplementSmallCellTests(unittest.TestCase):
             )
 
 
-class FormulaInjectionAndClampTests(unittest.TestCase):
-    def test_neutralize_helper_escapes_formula_triggers(self) -> None:
-        from pi_agent.addons.data_common import neutralize_cell_label
+class TableKeyAllowlistAndClampTests(unittest.TestCase):
+    def test_non_allowlisted_labels_are_bucketed(self) -> None:
+        # Public count-table keys are allowlisted; a formula-injection or
+        # otherwise non-conforming label (leading "=", "-", spaces, "Smith^John")
+        # is bucketed into REDACTED_TABLE_KEY rather than released verbatim.
+        from pi_agent.addons.data_common import REDACTED_TABLE_KEY, safe_count_table
 
-        self.assertEqual("'=cmd|calc", neutralize_cell_label("=cmd|calc"))
-        self.assertEqual("'+evil", neutralize_cell_label("+evil"))
-        self.assertEqual("train", neutralize_cell_label("train"))
-
-    def test_safe_count_table_does_not_mutate_json_labels(self) -> None:
-        # Neutralization belongs on a CSV-export boundary; JSON card labels (e.g.
-        # a "-1" class) must be returned verbatim, not corrupted to "'-1".
-        from pi_agent.addons.data_common import safe_count_table
-
-        rows, suppressed = safe_count_table({"-1": 9, "1": 9}, "label")
+        rows, suppressed = safe_count_table({"=cmd|calc": 9, "train": 9}, "label")
         self.assertFalse(suppressed)
         labels = {row["label"] for row in rows}
-        self.assertEqual({"-1", "1"}, labels)
+        self.assertIn(REDACTED_TABLE_KEY, labels)
+        self.assertIn("train", labels)
+        self.assertNotIn("=cmd|calc", labels)
+
+    def test_allowlisted_labels_pass_verbatim(self) -> None:
+        from pi_agent.addons.data_common import safe_count_table
+
+        rows, suppressed = safe_count_table({"train": 9, "val": 9}, "split")
+        self.assertFalse(suppressed)
+        self.assertEqual({"train", "val"}, {row["split"] for row in rows})
 
     def test_suppress_below_is_clamped(self) -> None:
         from pi_agent.addons.data_common import (

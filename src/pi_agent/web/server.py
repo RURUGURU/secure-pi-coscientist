@@ -1,9 +1,9 @@
 from __future__ import annotations
 
+import hmac
 import json
 import os
 import re
-import hmac
 import ipaddress
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -29,6 +29,9 @@ from pi_agent.worker.commands import get_command_spec, list_command_specs
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 TRACE_ID_RE = re.compile(r"^demo-[0-9a-f]{12}$")
+# A blocked-goal reason must be a short snake_case machine code; anything else
+# (uppercase/spaces/odd chars) is replaced before it is persisted/emitted.
+_SAFE_REASON_RE = re.compile(r"[a-z0-9_]{1,64}")
 
 # Public-event types that carry a single {"reason"} payload — the only shapes a
 # goal-block event may use. Worker/transport codes outside this set (e.g.
@@ -943,6 +946,16 @@ def make_handler(output_root: str | Path):
                 self._send_json({"error": "release_validation_failed", "goal": goal.to_public_dict()}, HTTPStatus.BAD_GATEWAY)
                 return
 
+            # Defense-in-depth: validate the ENTIRE worker_result envelope (not
+            # just its known public_* sub-objects), then forward only the
+            # allowlisted public-contract fields to the browser, so no unexpected
+            # extra key can smuggle private data even if validation has a gap.
+            try:
+                validate_public_payload(worker_result)
+            except PublicReleaseError:
+                goal = self._mark_goal_blocked(goal_id, "release_validation_failed")
+                self._send_json({"error": "release_validation_failed", "goal": goal.to_public_dict()}, HTTPStatus.BAD_GATEWAY)
+                return
             self._send_json({"goal": goal.to_public_dict(), "worker_result": _public_worker_result_view(worker_result)})
 
         def _handle_finalize_report(self, path: str) -> None:
@@ -1048,6 +1061,16 @@ def make_handler(output_root: str | Path):
                 self._send_json({"error": "release_validation_failed", "goal": goal.to_public_dict()}, HTTPStatus.BAD_GATEWAY)
                 return
 
+            # Defense-in-depth: validate the ENTIRE worker_result envelope (not
+            # just its known public_* sub-objects), then forward only the
+            # allowlisted public-contract fields to the browser, so no unexpected
+            # extra key can smuggle private data even if validation has a gap.
+            try:
+                validate_public_payload(worker_result)
+            except PublicReleaseError:
+                goal = self._mark_goal_blocked(goal_id, "release_validation_failed")
+                self._send_json({"error": "release_validation_failed", "goal": goal.to_public_dict()}, HTTPStatus.BAD_GATEWAY)
+                return
             self._send_json({"goal": goal.to_public_dict(), "worker_result": _public_worker_result_view(worker_result)})
 
         def _handle_acknowledge_data_review(self, path: str) -> None:
@@ -1124,18 +1147,21 @@ def make_handler(output_root: str | Path):
             self._send_json({"goal": goal.to_public_dict()})
 
         def _mark_goal_blocked(self, goal_id: str, reason: str):
-            goal = goal_store.update_goal(goal_id, status="blocked", phase="blocked", blocked_reason=reason)
-            # The precise reason is authoritative on the goal (blocked_reason) and
-            # echoed in the event payload. The event TYPE must be a registered
-            # public-event spec, so unknown worker/transport codes are mapped to a
-            # generic block event. Event recording is best-effort: it must never
-            # raise out of an except block and kill the handler / desync the goal.
-            event_type = reason if reason in _BLOCK_EVENT_TYPES else "worker_unavailable"
+            # Worker/transport error codes (e.g. worker_unauthorized, worker_http_502)
+            # are NOT registered public event types; using one verbatim as an
+            # event_type raised PublicReleaseError inside append_public_event and
+            # crashed the handler. Sanitize the reason, map unknown codes to a
+            # registered block event, and make recording best-effort so it can
+            # never raise out of an except block and desync the goal. The precise
+            # (sanitized) reason stays authoritative on the goal + event payload.
+            clean_reason = reason if _SAFE_REASON_RE.fullmatch(reason or "") else "worker_error"
+            goal = goal_store.update_goal(goal_id, status="blocked", phase="blocked", blocked_reason=clean_reason)
+            event_type = clean_reason if clean_reason in _BLOCK_EVENT_TYPES else "worker_unavailable"
             try:
-                goal_store.append_public_event(goal_id, event_type, {"reason": reason})
+                goal_store.append_public_event(goal_id, event_type, {"reason": clean_reason})
             except Exception:
                 pass
-            audit("goal_blocked", goal_id=goal_id, reason=reason, client=self.client_address[0])
+            audit("goal_blocked", goal_id=goal_id, reason=clean_reason, client=self.client_address[0])
             return goal
 
         def _read_json_body(self) -> dict[str, Any]:

@@ -1,0 +1,10 @@
+Secure PI Co-Scientist
+Copyright 2026 RURUGURU
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This repository contains only synthetic example data. It does not include or
+redistribute any third-party model weights, patient data, or external binaries.
+Local inference relies on a separately installed local llama.cpp server, which is
+licensed under its own terms (MIT) by its respective authors and is not bundled
+here.

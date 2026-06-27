@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import csv
+import math
 from pathlib import Path
 import re
 from typing import Iterable
@@ -16,9 +17,13 @@ PUBLIC_ANALYSIS_SCOPE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:-]{2,95}$")
 MIN_SUPPRESS_BELOW = 5
 MAX_SUPPRESS_BELOW = 100
 
-# Leading characters a spreadsheet may interpret as a formula if a label is
-# later exported to CSV and opened in Excel/Sheets.
-_FORMULA_TRIGGERS = ("=", "+", "-", "@", "\t", "\r", "\n")
+# Allowlist for values that may be released verbatim as public count-table keys
+# (e.g. split/label classes). Single-character class codes like "0"/"1" are
+# allowed; anything with spaces or other characters (free-text diagnoses, names,
+# "Smith^John", leading-symbol labels) is bucketed instead of leaking raw
+# manifest cell values to PC1.
+PUBLIC_TABLE_KEY_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$")
+REDACTED_TABLE_KEY = "other_unreleased"
 
 
 def clamp_suppress_below(
@@ -34,13 +39,12 @@ def clamp_suppress_below(
     return min(maximum, max(minimum, value))
 
 
-def neutralize_cell_label(value: object) -> str:
-    """Neutralize CSV/spreadsheet formula injection in a public table label."""
-
-    text = str(value)
-    if text[:1] in _FORMULA_TRIGGERS:
-        return "'" + text
-    return text
+def _sanitize_count_keys(counts: dict[str, int]) -> dict[str, int]:
+    sanitized: dict[str, int] = {}
+    for key, count in counts.items():
+        safe_key = key if PUBLIC_TABLE_KEY_RE.fullmatch(str(key)) else REDACTED_TABLE_KEY
+        sanitized[safe_key] = sanitized.get(safe_key, 0) + count
+    return dict(sorted(sanitized.items()))
 
 
 def load_manifest(path: str) -> list[dict[str, str]]:
@@ -75,19 +79,34 @@ def safe_count_table(
     suppressed to avoid complement/differencing reconstruction.
     """
 
+    # Bucket any non-allowlisted (potentially identifying) cell values before
+    # they are released as public table keys.
+    counts = _sanitize_count_keys(counts)
+
     has_small_cell = any(0 < count < suppress_below for count in counts.values())
     if has_small_cell:
         return [{key_name: "suppressed", "n": "suppressed"}], True
 
-    # NOTE: labels are returned verbatim into the public card JSON (not mutated).
-    # Formula-injection neutralization (neutralize_cell_label) belongs on a CSV
-    # export boundary, not here, so JSON values such as "-1" are not corrupted.
     return [{key_name: key, "n": count} for key, count in counts.items()], False
 
 
-def safe_count_metric(count: int, *, suppress_below: int = COUNT_SUPPRESSION_THRESHOLD) -> int | str:
-    """Return a public-safe count metric value."""
+def safe_count_metric(
+    count: int | float,
+    *,
+    suppress_below: int = COUNT_SUPPRESSION_THRESHOLD,
+) -> int | float | str:
+    """Return a public-safe count metric value.
 
+    Accepts ``int`` or ``float`` counts (booleans are not counts) and applies the
+    same small-cell suppression to integral floats (e.g. ``3.0``) so a float
+    count cannot bypass suppression. Non-finite floats are treated as unsafe and
+    suppressed.
+    """
+
+    if isinstance(count, bool) or not isinstance(count, (int, float)):
+        return SUPPRESSED_COUNT
+    if isinstance(count, float) and not math.isfinite(count):
+        return SUPPRESSED_COUNT
     if 0 < count < suppress_below:
         return SUPPRESSED_COUNT
     return count

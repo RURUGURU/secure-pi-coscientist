@@ -165,7 +165,10 @@ class GoalStore:
             except (TypeError, ValueError, json.JSONDecodeError):
                 continue
             public_goal = goal.to_public_dict()
-            public_goal["updated_at_unix"] = goal_path.stat().st_mtime
+            try:
+                public_goal["updated_at_unix"] = goal_path.stat().st_mtime
+            except OSError:
+                public_goal["updated_at_unix"] = 0.0
             validate_public_payload(public_goal)
             rows.append(public_goal)
         rows.sort(key=lambda item: float(item.get("updated_at_unix", 0)), reverse=True)

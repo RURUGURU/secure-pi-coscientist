@@ -124,11 +124,14 @@ def _compact_public_text(value: str, *, max_chars: int = 420) -> str:
 
 
 def _safe_public_llm_hypothesis(raw_model_text: str, command: str) -> tuple[str, str]:
-    candidate = _compact_public_text(raw_model_text)
-    if candidate:
+    collapsed = " ".join(raw_model_text.split())
+    if collapsed:
         try:
-            validate_public_payload({"hypothesis": candidate})
-            return candidate, "validated_model_summary"
+            # Validate the FULL model text BEFORE truncating for display, so a
+            # length-thresholded sensitive pattern (e.g. MRN/accession) cannot be
+            # split by truncation into a fragment that slips past the validator.
+            validate_public_payload({"hypothesis": collapsed})
+            return collapsed[:420].strip(), "validated_model_summary"
         except PublicReleaseError:
             pass
     return (
