@@ -48,7 +48,10 @@ _COMMANDS: dict[str, CommandSpec] = {
     "analyze_errors": CommandSpec(
         name="analyze_errors",
         uses_llm=False,
-        reads_private_data=True,
+        # Aggregates PC1-supplied counts; no manifest/metrics path is resolved for
+        # this command, so it does not read a private registry file. The flag must
+        # reflect that rather than over-claim private access to governance review.
+        reads_private_data=False,
         requires_approval=False,
         public_output_type="DataAnalysisCard",
         description="Summarize aggregate error counts with small-cell suppression.",

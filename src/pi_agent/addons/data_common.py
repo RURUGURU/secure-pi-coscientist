@@ -79,7 +79,10 @@ def safe_count_table(
     if has_small_cell:
         return [{key_name: "suppressed", "n": "suppressed"}], True
 
-    return [{key_name: neutralize_cell_label(key), "n": count} for key, count in counts.items()], False
+    # NOTE: labels are returned verbatim into the public card JSON (not mutated).
+    # Formula-injection neutralization (neutralize_cell_label) belongs on a CSV
+    # export boundary, not here, so JSON values such as "-1" are not corrupted.
+    return [{key_name: key, "n": count} for key, count in counts.items()], False
 
 
 def safe_count_metric(count: int, *, suppress_below: int = COUNT_SUPPRESSION_THRESHOLD) -> int | str:

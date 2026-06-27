@@ -360,6 +360,13 @@ def make_worker_handler(
         def do_GET(self) -> None:
             parsed = urlparse(self.path)
             if parsed.path == "/api/health":
+                # [SECURITY][Risk:Medium][Scope:worker_fingerprinting]
+                # Gate health behind the client IP allowlist (like the other
+                # routes) so an arbitrary external host cannot fingerprint the
+                # command set, registry sizes, and GPU/LLM status.
+                if not is_client_allowed(self.client_address[0], client_allowlist):
+                    self._send_json({"error": "client_not_allowed"}, HTTPStatus.FORBIDDEN)
+                    return
                 specs = list_command_specs()
                 self._send_json(
                     {

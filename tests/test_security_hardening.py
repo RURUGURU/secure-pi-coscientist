@@ -128,20 +128,39 @@ class ReleaseScannerEvasionTests(unittest.TestCase):
         )
 
     def test_synthetic_subject_ids_are_blocked(self) -> None:
-        for value in ("Subject-0042", "CASE12345", "specimen 9921", "study_2024001"):
+        for value in ("Subject-0042", "enrollee_4521", "specimen9921", "subject0001"):
             with self.subTest(value=value):
                 with self.assertRaises(PublicReleaseError):
                     validate_public_payload({"note": value})
 
     def test_extended_absolute_paths_are_blocked(self) -> None:
-        for value in ("see /opt/private/x.csv", "wrote /var/lib/secret", "/etc/passwd"):
+        for value in ("see /opt/private/x.csv", "wrote /var/lib/secret", "/etc/passwd", "/workspace/data"):
             with self.subTest(value=value):
                 with self.assertRaises(PublicReleaseError):
                     validate_public_payload({"summary": value})
 
-    def test_short_case_prose_is_not_a_false_positive(self) -> None:
-        # "case 100" is 3 digits -> must NOT match the 4+ digit identifier rule.
-        validate_public_payload({"summary": "In this case 100 samples were aggregated."})
+    def test_ordinary_prose_with_years_is_not_a_false_positive(self) -> None:
+        # Common-word + number combos and scopes must NOT trip the identifier rule.
+        for value in (
+            "In this case 100 samples were aggregated.",
+            "Study 2024 Analysis",
+            "dataset:study-2024",
+            "case 1234 outcomes",
+        ):
+            with self.subTest(value=value):
+                validate_public_payload({"summary": value})
+
+    def test_non_ascii_key_is_blocked(self) -> None:
+        # Cyrillic homoglyph in a key ("pаtient_id") must be rejected outright.
+        with self.assertRaises(PublicReleaseError):
+            validate_public_payload({"p" + chr(0x0430) + "tient_id": 5})
+
+    def test_deeply_nested_payload_is_blocked_not_crashed(self) -> None:
+        node = {"x": 1}
+        for _ in range(200):
+            node = {"y": node}
+        with self.assertRaises(PublicReleaseError):
+            validate_public_payload(node)
 
 
 class ManifestParsingTests(unittest.TestCase):
@@ -253,20 +272,42 @@ class ComplementSmallCellTests(unittest.TestCase):
             {"metrics": {"n_rows": 100, "missing_label": 5}}
         )
 
+    def test_complement_anchor_covers_non_n_rows_totals(self) -> None:
+        with self.assertRaises(PublicReleaseError):
+            validate_public_data_analysis_card_payload(
+                {"metrics": {"n_total": 100, "missing_label": 98}}
+            )
+
+    def test_complement_is_checked_in_report_sections(self) -> None:
+        with self.assertRaises(PublicReleaseError):
+            validate_public_report_card_payload(
+                {
+                    "report_id": "r1",
+                    "title": "t",
+                    "status": "ok",
+                    "summary": "s",
+                    "sections": [{"title": "x", "metrics": {"n_rows": 100, "missing_label": 98}}],
+                }
+            )
+
 
 class FormulaInjectionAndClampTests(unittest.TestCase):
-    def test_formula_trigger_labels_are_neutralized(self) -> None:
-        from pi_agent.addons.data_common import neutralize_cell_label, safe_count_table
+    def test_neutralize_helper_escapes_formula_triggers(self) -> None:
+        from pi_agent.addons.data_common import neutralize_cell_label
 
         self.assertEqual("'=cmd|calc", neutralize_cell_label("=cmd|calc"))
         self.assertEqual("'+evil", neutralize_cell_label("+evil"))
         self.assertEqual("train", neutralize_cell_label("train"))
 
-        rows, suppressed = safe_count_table({"=cmd": 9, "train": 9}, "label")
+    def test_safe_count_table_does_not_mutate_json_labels(self) -> None:
+        # Neutralization belongs on a CSV-export boundary; JSON card labels (e.g.
+        # a "-1" class) must be returned verbatim, not corrupted to "'-1".
+        from pi_agent.addons.data_common import safe_count_table
+
+        rows, suppressed = safe_count_table({"-1": 9, "1": 9}, "label")
         self.assertFalse(suppressed)
         labels = {row["label"] for row in rows}
-        self.assertIn("'=cmd", labels)
-        self.assertIn("train", labels)
+        self.assertEqual({"-1", "1"}, labels)
 
     def test_suppress_below_is_clamped(self) -> None:
         from pi_agent.addons.data_common import (

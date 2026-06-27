@@ -51,26 +51,42 @@ def _validate_public_count_metrics(metrics: Any, path: str) -> None:
             _validate_public_count_value(metric_name, value, path)
 
 
+_TOTAL_METRIC_NAMES = (
+    "n_rows",
+    "n_total",
+    "n_samples",
+    "n_records",
+    "n_patients",
+    "n_cases",
+    "n_examples",
+    "n_subjects",
+    "n_observations",
+)
+
+
 def _validate_metric_complement_small_cells(metrics: Any, path: str) -> None:
     # [SECURITY][Risk:High][Scope:complement_differencing]
-    # When a total (n_rows) and a missing_* count are both released as visible
-    # integers, the complement n_rows - missing_X = rows that HAVE field X can be
-    # a protected small cell even though both endpoints clear the threshold
-    # (e.g. n_rows=100, missing_label=98 -> only 2 labeled rows). Suppress those.
+    # When a total (n_rows/n_total/...) and a missing_* count are both released as
+    # visible integers, the complement total - missing_X = records that HAVE field
+    # X can be a protected small cell even though both endpoints clear the
+    # threshold (e.g. n_rows=100, missing_label=98 -> only 2 labeled rows).
     if not isinstance(metrics, dict):
         return
-    total = metrics.get("n_rows")
-    if isinstance(total, bool) or not isinstance(total, int):
+    missing = {
+        str(k): v
+        for k, v in metrics.items()
+        if str(k).startswith("missing_") and isinstance(v, int) and not isinstance(v, bool)
+    }
+    if not missing:
         return
-    for key, value in metrics.items():
-        name = str(key)
-        if not name.startswith("missing_"):
+    for total_name in _TOTAL_METRIC_NAMES:
+        total = metrics.get(total_name)
+        if isinstance(total, bool) or not isinstance(total, int):
             continue
-        if isinstance(value, bool) or not isinstance(value, int):
-            continue
-        present = total - value
-        if 0 < present < COUNT_SUPPRESSION_THRESHOLD:
-            raise PublicReleaseError(f"public_release_blocked:complement_small_cell:{path}.{name}")
+        for name, value in missing.items():
+            present = total - value
+            if 0 < present < COUNT_SUPPRESSION_THRESHOLD:
+                raise PublicReleaseError(f"public_release_blocked:complement_small_cell:{path}.{name}")
 
 
 def _has_numeric_public_count_metric(metrics: Any) -> bool:
@@ -154,6 +170,7 @@ def validate_public_report_card_payload(payload: dict[str, Any]) -> None:
             raise PublicReleaseError(f"public_release_blocked:section_not_object:$.sections[{section_index}]")
         metrics = section.get("metrics", {})
         _validate_public_count_metrics(metrics, f"$.sections[{section_index}].metrics")
+        _validate_metric_complement_small_cells(metrics, f"$.sections[{section_index}].metrics")
         has_numeric_total = has_numeric_total or _has_numeric_public_count_metric(metrics)
         # [SECURITY][Risk:High][Scope:report_boundary]
         # PC1 must not trust a remote worker's final report blindly. Report

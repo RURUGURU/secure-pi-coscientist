@@ -14,19 +14,23 @@ class CommandRegistryTests(unittest.TestCase):
     def test_deterministic_data_commands_do_not_require_llm(self) -> None:
         commands = self._commands_module()
 
-        for command_name in (
+        # Commands that resolve a private registry file (manifest/metrics path)
+        # advertise reads_private_data=True. analyze_errors only aggregates
+        # PC1-supplied counts and resolves no private path, so its provenance
+        # flag is False (must match _resolve_private_payload behavior).
+        private_reading = {
             "analyze_data",
             "check_split_leakage",
             "analyze_metrics",
-            "analyze_errors",
             "analyze_class_balance",
             "analyze_subgroup_metrics",
             "draft_model_card",
-        ):
+        }
+        for command_name in private_reading | {"analyze_errors"}:
             with self.subTest(command_name=command_name):
                 spec = commands.get_command_spec(command_name)
                 self.assertFalse(spec.uses_llm)
-                self.assertTrue(spec.reads_private_data)
+                self.assertEqual(command_name in private_reading, spec.reads_private_data)
                 self.assertFalse(spec.requires_approval)
                 self.assertEqual("DataAnalysisCard", spec.public_output_type)
 

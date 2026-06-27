@@ -24,12 +24,14 @@ SENSITIVE_TEXT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("patient_id_like", re.compile(r"\bpatient[_ -]?id\b[:\s-]*[A-Za-z0-9_-]{3,}\b", re.IGNORECASE)),
     ("patient_code_like", re.compile(r"\bP\d{3,}\b")),
     # Synthetic/study identifier shapes the keyword patterns above miss, e.g.
-    # "Subject-0042", "CASE12345", "specimen 9921". Require 4+ digits so common
-    # prose ("case 100 samples") does not match.
-    ("study_subject_id_like", re.compile(r"\b(subject|case|enrollee|specimen|record|study)[-_ ]?\d{4,}\b", re.IGNORECASE)),
+    # "Subject-0042", "enrollee_4521", "specimen9921". Use only clinical-ID terms
+    # (not common words like case/study) and a non-space separator so ordinary
+    # prose and scopes ("Study 2024", "case 1234 outcomes", "dataset:study-2024")
+    # are not false positives.
+    ("study_subject_id_like", re.compile(r"\b(subject|enrollee|specimen)[-_]?\d{4,}\b", re.IGNORECASE)),
     ("mrn_like", re.compile(r"\bMRN[:\s-]*[A-Za-z0-9]{4,}\b", re.IGNORECASE)),
     ("accession_like", re.compile(r"\baccession[:\s-]*[A-Za-z0-9_-]{4,}\b", re.IGNORECASE)),
-    ("unix_absolute_path", re.compile(r"(/Users/|/home/|/mnt/|/data/|/var/|/tmp/|/opt/|/etc/|/srv/|/root/|/proc/)", re.IGNORECASE)),
+    ("unix_absolute_path", re.compile(r"(/Users/|/home/|/mnt/|/data/|/var/|/tmp/|/opt/|/etc/|/srv/|/root/|/proc/|/workspace/|/run/|/media/|/storage/|/nas/|/nfs/)", re.IGNORECASE)),
     ("windows_absolute_path", re.compile(r"[A-Za-z]:\\[^\s\"']*")),
     ("path_traversal", re.compile(r"(^|[\\/])\.\.([\\/]|$)")),
     ("private_artifact_id", re.compile(r"\bprivate[-_][A-Za-z0-9_.:-]+\b", re.IGNORECASE)),
@@ -48,6 +50,10 @@ PUBLIC_ARTIFACT_ID_RE = re.compile(r"^pub-[A-Za-z0-9_-]{1,76}$")
 # release scanners (a long crafted string can drive regex backtracking, and an
 # oversized field re-scanned on every read accumulates CPU on PC1).
 MAX_PUBLIC_TEXT_LEN = 20_000
+
+# Maximum nesting depth the release scanner will walk before treating the payload
+# as malformed/abusive (prevents RecursionError-as-DoS on deeply nested JSON).
+MAX_VALIDATION_DEPTH = 64
 
 # Zero-width and bidirectional control characters used to hide identifiers from
 # the scanners below (a zero-width space inside "P<zwsp>12345" still renders as
@@ -82,7 +88,7 @@ def validate_public_payload(payload: Any) -> None:
     top-level summaries.
     """
 
-    _validate_node(payload, path="$")
+    _validate_node(payload, path="$", depth=0)
 
 
 def to_public_dict(payload: Any) -> dict[str, Any]:
@@ -99,17 +105,22 @@ def to_public_dict(payload: Any) -> dict[str, Any]:
     return candidate
 
 
-def _validate_node(value: Any, path: str) -> None:
+def _validate_node(value: Any, path: str, depth: int = 0) -> None:
+    # [SECURITY][Risk:Medium][Scope:validator_dos]
+    # Bound recursion so a deeply nested payload raises a PublicReleaseError
+    # (caught by callers) instead of a RecursionError that kills the handler.
+    if depth > MAX_VALIDATION_DEPTH:
+        raise PublicReleaseError(f"public_release_blocked:max_depth_exceeded:{path}")
     if isinstance(value, dict):
         for key, child in value.items():
             key_text = str(key)
             _validate_key(key_text, f"{path}.{key_text}")
-            _validate_node(child, f"{path}.{key_text}")
+            _validate_node(child, f"{path}.{key_text}", depth + 1)
         return
 
     if isinstance(value, (list, tuple)):
         for index, child in enumerate(value):
-            _validate_node(child, f"{path}[{index}]")
+            _validate_node(child, f"{path}[{index}]", depth + 1)
         return
 
     if isinstance(value, str):
@@ -117,6 +128,12 @@ def _validate_node(value: Any, path: str) -> None:
 
 
 def _validate_key(key: str, path: str) -> None:
+    # [SECURITY][Risk:High][Scope:homoglyph_key]
+    # Public payload keys are always ASCII contract names. A non-ASCII key is a
+    # confusable-homoglyph evasion (e.g. a Cyrillic "a" in "patient_id") that NFKC
+    # does not fold, so reject it outright rather than try to scan it.
+    if not key.isascii():
+        raise PublicReleaseError(f"public_release_blocked:non_ascii_key:{path}")
     for name, pattern in SENSITIVE_KEY_PATTERNS:
         if pattern.search(key):
             raise PublicReleaseError(f"public_release_blocked:{name}:{path}")
