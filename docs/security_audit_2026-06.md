@@ -196,3 +196,18 @@
 | MEDIUM | **비밀관리 통합** — 평문 env/파일 | 운영 | Vault/systemd Credentials |
 
 **결론**: 재감사에서 지목된 **CRITICAL 3종(전송 보안·감사 로그·ACID 영속성)은 코드 메커니즘으로 구현**되어 opt-in 활성화 가능(default off라 데모/테스트는 불변). 남은 항목은 HIGH 일부(CSRF·이미지 검증 자동화·실행 TTL)와 본질적으로 기관 운영 영역(IdM/RBAC·비밀관리·인증서 수명주기·탈식별). 즉 **synthetic 데모·내부 평가는 견고하며, real-PHI는 위 opt-in 통제 활성화 + 기관 거버넌스 검토로 "open beta"를 뗄 준비가 된 상태**다(HIGH 잔여는 권장 후속).
+
+---
+
+## 10. 재감사 pass-3 (production 통제 검증) — 신규 코드 회귀 교정
+
+production 통제·HIGH 후속을 다시 적대적으로 검증한 결과 **신규 코드에서 HIGH 회귀 2건 + MED 1건**이 발견되어 즉시 교정했다(실측 재현 후 수정·테스트, 전체 408 통과).
+
+| 항목 | 재감사 발견 | 교정 |
+|------|-------------|------|
+| **HIGH** | PC2 401/403/비정상 응답(특히 신규 `worker_unsafe_response`)이 미등록 이벤트 타입으로 `_mark_goal_blocked`→`append_public_event`에 전달돼 `except` 내부에서 `PublicReleaseError` 발생 → **핸들러 스레드 사망 + goal desync** | 미등록 코드를 등록 block 이벤트로 매핑(정확 reason은 payload·`blocked_reason` 보존) + 이벤트 기록 best-effort(예외 삼킴). 401 워커 회귀 테스트 추가 |
+| **HIGH** | opt-in 실행 TTL이 `waiting_for_llm` 재시도와 결합 시 **데드락**(만료 승인 재실행 불가) | TTL을 `waiting_for_llm` 일시정지 구간에서 스킵(시스템 미준비 ≠ 운영자 지연). 회귀 테스트 추가 |
+| **MED** | 빈/공백 본문 + 비-JSON Content-Type로 CSRF 게이트 우회 | empty-body 단축 반환 전에 Content-Type 검사 수행 |
+| **LOW** | 원자적 쓰기 실패 시 temp 잔존 / auth-denied 감사 로그에 쿼리 포함 | try/finally로 temp 정리 / `parsed.path`만 기록 |
+
+이로써 신규 통제는 PC2 인증·전송 실패 같은 **흔한 운영 장애 모드에서도 안전하게 실패(fail-safe)**한다.
