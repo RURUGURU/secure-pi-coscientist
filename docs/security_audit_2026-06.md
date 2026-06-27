@@ -183,16 +183,16 @@
 
 **현재 상태**: synthetic 데모/내부 평가용으로는 boundary 설계가 견고하다(인그레스 초크포인트 + fail-closed validator + 락 + 다층 방어, 390 테스트). **그러나 real-PHI production 전환은 아래 운영 블로커 해소가 선행되어야 한다.** 대부분은 코드가 의도적으로 기관 운영에 위임한 영역이다.
 
-| 우선순위 | 블로커 | 코드로 해결 | 비고 |
+| 우선순위 | 블로커 | 상태 | 비고 |
 |---|---|---|---|
-| CRITICAL | **전송 보안(TLS/mTLS)** — 비-loopback 평문 시 토큰·payload LAN 노출 | 부분(TLS 강제 가능, 인증서 수명주기는 운영) | 현재 SSH 터널/HTTPS 권장, 평문은 opt-in |
-| CRITICAL | **감사 로그 부재** — 누가 승인/실행했는지 무기록 (HIPAA §164.312(b)) | 예(구조화 audit sink) | `log_message`가 no-op |
-| CRITICAL | **비-ACID 영속성** — JSON write 비원자적, 크래시 시 상태 불일치 | 예(temp+rename → SQLite) | H7 락은 동시성만 해결 |
-| HIGH | **CSRF/보안 헤더(M-9)**, 인증 rate-limit/lockout | 예 | |
-| HIGH | **이미지/GGUF 무결성 강제(H-3)** — 현재 문서·`pull_policy`까지, 코드 검증 미구현 | 예(digest 핀 + SHA256 검증) | first-pull TOFU |
-| HIGH | **승인 실행시점 만료 재검사(M-13)** | 예 | 별도 실행 TTL 정책 |
-| MEDIUM | **HIPAA Safe Harbor 18식별자** — blacklist 한계(이름/DOB/전화) | 부분 | 구조화 출력/탈식별 필요 |
-| MEDIUM | **per-user 신원/RBAC/토큰 폐기** — 단일 공유 토큰 | 부분 | IdM은 기관 운영 |
-| MEDIUM | **비밀관리 통합** — 평문 env/파일 | 부분 | Vault/systemd Credentials |
+| ~~CRITICAL~~ → 해결 | **전송 보안(TLS/mTLS)** | ✅ 메커니즘 구현 | `PI_AGENT_{WEB,WORKER}_TLS_CERT/KEY`로 HTTPS, `*_TLS_CLIENT_CA`로 mTLS(`pi_agent/tls.py`). 인증서 발급·수명주기는 기관 운영 |
+| ~~CRITICAL~~ → 해결 | **감사 로그** | ✅ 구현 | `PI_AGENT_AUDIT_LOG`로 거버넌스 결정 기록(`pi_agent/audit.py`). 로그 보존·SIEM 연동은 기관 운영 |
+| ~~CRITICAL~~ → 해결 | **ACID 영속성** | ✅ 구현 | goal/proposal를 temp+fsync+`os.replace`로 원자적 기록(`goals/store.py`). 추가 내구성은 SQLite 마이그레이션(선택) |
+| HIGH | **CSRF/보안 헤더(M-9)**, 인증 rate-limit/lockout | 미구현 | 코드로 해결 가능 |
+| HIGH | **이미지/GGUF 무결성 강제(H-3)** | 부분 | 문서·`pull_policy`까지. digest 핀 + SHA256 검증 자동화는 미구현(first-pull TOFU) |
+| HIGH | **승인 실행시점 만료 재검사(M-13)** | 미구현 | resume 설계와 양립하는 실행 TTL 정책 필요 |
+| MEDIUM | **HIPAA Safe Harbor 18식별자** — blacklist 한계(이름/DOB/전화) | 부분 | 구조화 출력/탈식별 필요(M-8 잔여) |
+| MEDIUM | **per-user 신원/RBAC/토큰 폐기** — 단일 공유 토큰 | 운영 | IdM은 기관 운영 |
+| MEDIUM | **비밀관리 통합** — 평문 env/파일 | 운영 | Vault/systemd Credentials |
 
-**결론**: synthetic 데모·내부 평가에는 견고. **real-PHI production은 위 CRITICAL 3종(TLS/mTLS·감사 로그·ACID 영속성)을 최소 선결**해야 "open beta 딱지"를 안전하게 뗄 수 있다.
+**결론**: 재감사에서 지목된 **CRITICAL 3종(전송 보안·감사 로그·ACID 영속성)은 코드 메커니즘으로 구현**되어 opt-in 활성화 가능(default off라 데모/테스트는 불변). 남은 항목은 HIGH 일부(CSRF·이미지 검증 자동화·실행 TTL)와 본질적으로 기관 운영 영역(IdM/RBAC·비밀관리·인증서 수명주기·탈식별). 즉 **synthetic 데모·내부 평가는 견고하며, real-PHI는 위 opt-in 통제 활성화 + 기관 거버넌스 검토로 "open beta"를 뗄 준비가 된 상태**다(HIGH 잔여는 권장 후속).
