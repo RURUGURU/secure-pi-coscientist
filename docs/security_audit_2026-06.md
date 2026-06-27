@@ -127,7 +127,18 @@
 | **M-10** | `data_common.load_manifest`를 `utf-8-sig`로 + 중복 컬럼 reject | BOM 헤더·중복 컬럼 테스트 |
 | **M-20** | `eventModel.escapeMarkdown`가 `<>&`도 중성화(.md export HTML injection 차단) | UI 스모크 통과 |
 | **L-1/L-2** | client redirect 미추종(토큰 유출 방지)·env proxy 무시 | — |
-| 회귀 테스트 | `tests/test_security_hardening.py`(+evasion/manifest/error-code) + `test_remote_client`(ingress) | **전체 376 테스트 통과** |
+| 회귀 테스트 | `tests/test_security_hardening.py`(+evasion/manifest/error-code) + `test_remote_client`(ingress) | 통과 |
+
+### 3차 배치
+| 항목 | 변경 | 검증 |
+|------|------|------|
+| **H7** | goal store read-modify-write를 reentrant in-process 락 + 단일 lock 파일 `flock`으로 직렬화(중첩 호출은 재진입 재사용). seq 중복·approve/consume TOCTOU 차단 | 30스레드 동시 append seq 유일성 테스트 |
+| **M-6** | 브라우저로 보내는 `worker_result`를 고정 public 필드 allowlist로 재조립(verbatim 금지) | view 테스트 |
+| **H-4** | release validator가 visible total(n_rows)−missing_* 보수가 임계값 미만이면 차단(차분 복원 방지) | 보수 차단/통과 테스트 + 예시 흐름 `final_report=ok` |
+| **M-11** | public count-table 라벨의 CSV/스프레드시트 formula injection 중성화(`= + - @` 등 선두문자) | neutralize 테스트 |
+| **M-18** | PC1 제어 `suppress_below`를 `[min,max]`로 clamp(소셀 노출/과억제 둘 다 방지) | clamp 테스트 |
+| **M-8** | 합성 subject/case/specimen ID(4+자리)·추가 절대경로 root(`/var /tmp /opt /etc ...`) 패턴 확장 | 차단/오탐없음 테스트 |
+| 회귀 테스트 | `tests/test_security_hardening.py` 확장(complement/formula/clamp/subject-id/path) | **전체 378 테스트 통과** |
 
 **미적용(의도적)**:
 - **M-2**(n=0 전면 차단) — `data_common.py`가 0을 visible로 방출하므로 정당한 "0건=없음" 리포팅을 깸. 차분 위험은 H-4 보수 검사가 올바른 완화책.
@@ -142,9 +153,46 @@
 
 ## 7. 권장 다음 작업 (남은 항목)
 
-1. **M-6 (심층 방어)** — 핸들러가 `worker_result`를 verbatim 전달하지 말고 command spec 기반 allowlist 필드로 재조립(현재 C1 client-side 검증으로 PHI 누출은 차단됨, 구조적 강화는 잔여).
-2. **H-4** — release validator에 complement small-cell 가드(도메인 인지 정책 필요, 오탐 위험).
-3. **H-3 / M-15** — 컨테이너 network/cap 하드닝, 이미지/모델 digest·SHA 핀.
-4. **H7** — goals 저장소 `fcntl` 락(즉시) → SQLite(중기).
-5. **M-8** — 합성 ID·사람 이름은 denylist로 한계 → 자유텍스트 public 필드를 구조화/allowlist로 전환.
-6. **M-11 / M-18** — CSV formula injection 라벨 화이트리스트, `suppress_below` 상한·`analysis_scope` 서버 파생.
+1. **자유텍스트 구조화 (M-8 잔여)** — denylist는 본질적으로 사람 이름/비정형 ID를 완전히 못 막음. LLM hypothesis 등 자유텍스트 public 필드를 고정 템플릿/구조화 출력으로 전환(가장 근본적). 현재는 hypothesis 경로가 실패 시 graceful withhold라 누출이 아니라 표현 저하로 degrade됨.
+2. **M-15 컨테이너 추가 하드닝** — GPU 런타임 검증 후 `cap_drop: ALL` / read-only rootfs 적용(현재 `pull_policy: missing` + `no-new-privileges`까지 적용).
+3. **영속성 / 운영 (production 전환)** — JSON/JSONL → ACID DB, 전송 보안(비-loopback HTTPS/mTLS), 중앙 감사 로그, 접근정책/비밀관리는 기관 운영 범위. §9 "Production 준비도" 참고.
+
+---
+
+## 8. 재감사 (re-audit) 결과 — 4차 배치
+
+직전 배치들을 적대적으로 재검증한 결과 **내가 추가한 신규 코드에서 CRITICAL 회귀 1건과 갭 다수**가 발견되어 4차 배치로 교정했다. 모두 실측으로 재현 후 수정·검증(전체 390 테스트 통과).
+
+| 항목 | 재감사 발견 | 교정 |
+|------|-------------|------|
+| **CRITICAL 회귀** | `study_subject_id_like`의 공백 구분자 + 흔한 단어(case/study)가 정상 텍스트("Study 2024", "case 1234 outcomes", scope `dataset:study-2024`)를 차단(목표 생성 HTTP 400) | 임상 ID 용어(subject/enrollee/specimen)로 한정 + 비공백 구분자 |
+| **회귀** | `safe_count_table`가 JSON 카드 라벨을 변조("-1"→"'-1") | JSON 출력은 verbatim, formula 중성화는 CSV export 경계 전용으로 분리 |
+| **H-4 GAP1** | 보수 차분 앵커가 `n_rows` 하드코딩 → `n_total/n_samples/...` 우회 | 모든 총계형 이름을 앵커로 순회 |
+| **H-4 GAP2** | 리포트 카드 섹션에 보수 검사 미적용 | 섹션 metrics에도 적용 |
+| **M-3 broken** | 키리릭 동형문자 키(`pаtient_id`)가 NFKC 미적용으로 통과 | public 키는 ASCII 강제(비-ASCII 키 거부) |
+| **MED** | release validator 재귀 깊이 무제한(RecursionError로 핸들러 사망) | 깊이 상한(`MAX_VALIDATION_DEPTH`) → `PublicReleaseError` |
+| **MED** | unix path 블록리스트가 컨테이너 마운트 누락 | `/workspace /run /media /storage /nas /nfs` 추가 |
+| **HIGH** | `analyze_errors`가 `reads_private_data=True`로 거짓 표기(실제 private 파일 미접근) | `False`로 정정(provenance 정직) |
+| **MED** | 워커 `/api/health` 무인증 핑거프린팅 | client IP allowlist 적용 |
+
+검증 결과 **인그레스 단일 초크포인트(C1)·fail-closed 카운트·HMAC 상수시간·flock+RLock 락은 holds로 확인**됨. 남은 갭은 §7·§9.
+
+---
+
+## 9. Production 준비도 (open beta → production)
+
+**현재 상태**: synthetic 데모/내부 평가용으로는 boundary 설계가 견고하다(인그레스 초크포인트 + fail-closed validator + 락 + 다층 방어, 390 테스트). **그러나 real-PHI production 전환은 아래 운영 블로커 해소가 선행되어야 한다.** 대부분은 코드가 의도적으로 기관 운영에 위임한 영역이다.
+
+| 우선순위 | 블로커 | 코드로 해결 | 비고 |
+|---|---|---|---|
+| CRITICAL | **전송 보안(TLS/mTLS)** — 비-loopback 평문 시 토큰·payload LAN 노출 | 부분(TLS 강제 가능, 인증서 수명주기는 운영) | 현재 SSH 터널/HTTPS 권장, 평문은 opt-in |
+| CRITICAL | **감사 로그 부재** — 누가 승인/실행했는지 무기록 (HIPAA §164.312(b)) | 예(구조화 audit sink) | `log_message`가 no-op |
+| CRITICAL | **비-ACID 영속성** — JSON write 비원자적, 크래시 시 상태 불일치 | 예(temp+rename → SQLite) | H7 락은 동시성만 해결 |
+| HIGH | **CSRF/보안 헤더(M-9)**, 인증 rate-limit/lockout | 예 | |
+| HIGH | **이미지/GGUF 무결성 강제(H-3)** — 현재 문서·`pull_policy`까지, 코드 검증 미구현 | 예(digest 핀 + SHA256 검증) | first-pull TOFU |
+| HIGH | **승인 실행시점 만료 재검사(M-13)** | 예 | 별도 실행 TTL 정책 |
+| MEDIUM | **HIPAA Safe Harbor 18식별자** — blacklist 한계(이름/DOB/전화) | 부분 | 구조화 출력/탈식별 필요 |
+| MEDIUM | **per-user 신원/RBAC/토큰 폐기** — 단일 공유 토큰 | 부분 | IdM은 기관 운영 |
+| MEDIUM | **비밀관리 통합** — 평문 env/파일 | 부분 | Vault/systemd Credentials |
+
+**결론**: synthetic 데모·내부 평가에는 견고. **real-PHI production은 위 CRITICAL 3종(TLS/mTLS·감사 로그·ACID 영속성)을 최소 선결**해야 "open beta 딱지"를 안전하게 뗄 수 있다.
