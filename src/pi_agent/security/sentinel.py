@@ -10,7 +10,7 @@ BLOCK_PATTERNS: tuple[tuple[str, str], ...] = (
     ("patient_id_like", r"\bpatient[_ -]?id\b[:\s-]*[A-Za-z0-9_-]{3,}\b"),
     ("accession_like", r"\baccession[:\s-]*[A-Za-z0-9_-]{4,}\b"),
     ("local_absolute_path", r"(/Users/|/home/|/mnt/|/data/|[A-Za-z]:\\)"),
-    ("raw_image_filename", r"\b[A-Za-z0-9_-]+\.(dcm|dicom|nii|nii\.gz|png|jpg|jpeg|tif|tiff)\b"),
+    ("raw_image_filename", r"\b[A-Za-z0-9_-]{1,255}\.(dcm|dicom|nii|nii\.gz|png|jpg|jpeg|tif|tiff)\b"),
 )
 
 

@@ -1,0 +1,193 @@
+"""Regression tests for the second security-hardening pass.
+
+Each test pins a fix for a vulnerability found in the deep audit:
+- ReDoS / oversized public text in the release scanner.
+- Fail-closed count and container validation in the public card schema.
+- Request body-size / Content-Length guards on both HTTP servers.
+"""
+
+from __future__ import annotations
+
+import time
+import unittest
+
+from pi_agent.contracts.cards import (
+    DataAnalysisCard,
+    validate_public_data_analysis_card_payload,
+    validate_public_report_card_payload,
+)
+from pi_agent.contracts.release import (
+    MAX_PUBLIC_TEXT_LEN,
+    PublicReleaseError,
+    validate_public_payload,
+)
+from pi_agent.web.server import validated_content_length as web_content_length
+from pi_agent.worker.server import validated_content_length as worker_content_length
+
+
+class ReleaseScannerDosTests(unittest.TestCase):
+    def test_image_filename_regex_is_not_quadratic(self) -> None:
+        # Previously O(N^2): a 40KB dash string took ~4s. Must now be sub-second.
+        payload = {"summary": ("abc-" * 5_000) + ".xyz"}
+        start = time.perf_counter()
+        try:
+            validate_public_payload(payload)
+        except PublicReleaseError:
+            pass
+        self.assertLess(time.perf_counter() - start, 1.0)
+
+    def test_oversized_public_text_is_blocked(self) -> None:
+        with self.assertRaises(PublicReleaseError):
+            validate_public_payload({"summary": "a" * (MAX_PUBLIC_TEXT_LEN + 1)})
+
+    def test_text_at_limit_is_allowed(self) -> None:
+        # A benign string exactly at the cap must still pass.
+        validate_public_payload({"summary": "a" * MAX_PUBLIC_TEXT_LEN})
+
+
+class CountValidationFailClosedTests(unittest.TestCase):
+    def test_non_integer_count_values_are_blocked(self) -> None:
+        for bad in (4.0, "4", None, [3], {"n": 3}):
+            with self.subTest(value=bad):
+                with self.assertRaises(PublicReleaseError):
+                    validate_public_data_analysis_card_payload({"metrics": {"n_x": bad}})
+
+    def test_suppressed_and_valid_int_counts_pass(self) -> None:
+        validate_public_data_analysis_card_payload(
+            {"metrics": {"n_rows": 100, "n_small": "suppressed", "missing_label": 0}}
+        )
+
+    def test_small_positive_count_still_blocked(self) -> None:
+        with self.assertRaises(PublicReleaseError):
+            validate_public_data_analysis_card_payload({"metrics": {"n_rows": 3}})
+
+
+class ContainerTypeFailClosedTests(unittest.TestCase):
+    def test_wrong_metrics_container_is_blocked(self) -> None:
+        with self.assertRaises(PublicReleaseError):
+            validate_public_data_analysis_card_payload({"metrics": [{"n_rows": 3}]})
+
+    def test_wrong_tables_container_is_blocked(self) -> None:
+        with self.assertRaises(PublicReleaseError):
+            validate_public_data_analysis_card_payload({"tables": {"t": [{"n": 3}]}})
+
+    def test_wrong_rows_container_is_blocked(self) -> None:
+        with self.assertRaises(PublicReleaseError):
+            validate_public_data_analysis_card_payload({"tables": [{"rows": {"r": 1}}]})
+
+    def test_wrong_sections_container_is_blocked(self) -> None:
+        with self.assertRaises(PublicReleaseError):
+            validate_public_report_card_payload(
+                {
+                    "report_id": "r1",
+                    "title": "t",
+                    "status": "ok",
+                    "summary": "s",
+                    "sections": {"bad": 1},
+                }
+            )
+
+    def test_legit_card_still_serializes(self) -> None:
+        card = DataAnalysisCard(
+            card_id="c1",
+            title="ok",
+            analysis_type="preflight",
+            status="ok",
+            summary="fine",
+            metrics={"n_rows": 100, "n_train": 80},
+            tables=[{"name": "t", "rows": [{"split": "train", "n": 80}]}],
+        )
+        public = card.to_public_dict()
+        self.assertEqual(100, public["metrics"]["n_rows"])
+
+
+class ReleaseScannerEvasionTests(unittest.TestCase):
+    def test_path_used_as_dict_key_is_blocked(self) -> None:
+        with self.assertRaises(PublicReleaseError):
+            validate_public_payload({"/home/patient/img.dcm": 5})
+
+    def test_token_used_as_dict_key_is_blocked(self) -> None:
+        with self.assertRaises(PublicReleaseError):
+            validate_public_payload({"https://10.0.0.5:9000/x": "ok"})
+
+    def test_zero_width_obfuscated_patient_id_is_blocked(self) -> None:
+        # "patient_id:" + zero-width space + "P12345" renders as one identifier.
+        sneaky = "patient_id:" + chr(0x200B) + "P12345"
+        with self.assertRaises(PublicReleaseError):
+            validate_public_payload({"note": sneaky})
+
+    def test_fullwidth_path_is_normalized_and_blocked(self) -> None:
+        # NFKC folds the fullwidth solidus (U+FF0F) back to "/" -> absolute path.
+        fullwidth = chr(0xFF0F).join(["", "home", "patient", "scan"])
+        with self.assertRaises(PublicReleaseError):
+            validate_public_payload({"note": fullwidth})
+
+    def test_benign_payload_still_passes(self) -> None:
+        validate_public_payload(
+            {"title": "Aggregate dataset checks", "summary": "All synthetic, no PHI.", "n_rows": 100}
+        )
+
+
+class ManifestParsingTests(unittest.TestCase):
+    def test_duplicate_columns_are_rejected(self) -> None:
+        import tempfile
+        from pathlib import Path
+
+        from pi_agent.addons.data_common import load_manifest
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "m.csv"
+            path.write_text("patient_id,split,split\nP1,train,val\n", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                load_manifest(str(path))
+
+    def test_bom_prefixed_header_is_stripped(self) -> None:
+        import tempfile
+        from pathlib import Path
+
+        from pi_agent.addons.data_common import load_manifest
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "m.csv"
+            path.write_text("patient_id,split\nP1,train\n", encoding="utf-8-sig")
+            rows = load_manifest(str(path))
+            self.assertEqual("P1", rows[0]["patient_id"])  # not "﻿patient_id"
+
+
+class WorkerErrorCodeSanitizerTests(unittest.TestCase):
+    def test_snake_case_code_passes_through(self) -> None:
+        from pi_agent.remote.client import _safe_worker_error_code
+
+        self.assertEqual("proposal_hash_mismatch", _safe_worker_error_code("proposal_hash_mismatch", "fallback"))
+
+    def test_text_with_phi_or_paths_is_replaced(self) -> None:
+        from pi_agent.remote.client import _safe_worker_error_code
+
+        self.assertEqual("fallback", _safe_worker_error_code("/data/patient/P12345 not found", "fallback"))
+        self.assertEqual("fallback", _safe_worker_error_code("Error: MRN 9988776", "fallback"))
+
+
+class ContentLengthGuardTests(unittest.TestCase):
+    def test_accepts_normal_length(self) -> None:
+        for guard in (web_content_length, worker_content_length):
+            self.assertEqual(123, guard("123"))
+            self.assertEqual(0, guard(None))
+
+    def test_rejects_negative_length(self) -> None:
+        for guard in (web_content_length, worker_content_length):
+            with self.assertRaises(ValueError):
+                guard("-1")
+
+    def test_rejects_non_numeric_length(self) -> None:
+        for guard in (web_content_length, worker_content_length):
+            with self.assertRaises(ValueError):
+                guard("not-a-number")
+
+    def test_rejects_oversized_length(self) -> None:
+        for guard in (web_content_length, worker_content_length):
+            with self.assertRaises(ValueError):
+                guard(str(10_000_000))
+
+
+if __name__ == "__main__":
+    unittest.main()

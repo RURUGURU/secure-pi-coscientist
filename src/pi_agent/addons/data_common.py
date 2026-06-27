@@ -12,8 +12,15 @@ PUBLIC_ANALYSIS_SCOPE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:-]{2,95}$")
 
 
 def load_manifest(path: str) -> list[dict[str, str]]:
-    with Path(path).open("r", encoding="utf-8", newline="") as handle:
-        return list(csv.DictReader(handle))
+    # utf-8-sig strips a UTF-8 BOM so a leading column header (e.g. "patient_id")
+    # is not silently corrupted into "﻿patient_id" by Windows tooling, which
+    # would make per-row lookups return empty and defeat leakage/quality checks.
+    with Path(path).open("r", encoding="utf-8-sig", newline="") as handle:
+        reader = csv.DictReader(handle)
+        fieldnames = reader.fieldnames or []
+        if len(fieldnames) != len(set(fieldnames)):
+            raise ValueError("manifest_has_duplicate_columns")
+        return list(reader)
 
 
 def count_by(rows: Iterable[dict[str, str]], field: str) -> dict[str, int]:

@@ -21,20 +21,30 @@ def _validate_public_count_value(name: str, value: Any, path: str) -> None:
         return
     if isinstance(value, bool):
         raise PublicReleaseError(f"public_release_blocked:boolean_count:{path}.{name}")
-    if isinstance(value, int):
-        if value < 0:
-            raise PublicReleaseError(f"public_release_blocked:negative_count:{path}.{name}")
-        # [SECURITY][Risk:High][Scope:small_cell_suppression]
-        # Count-like metrics can bypass table-level suppression unless checked at
-        # the card boundary. Positive counts below the release threshold must be
-        # represented as "suppressed" before PC2 sends them to PC1.
-        if 0 < value < COUNT_SUPPRESSION_THRESHOLD:
-            raise PublicReleaseError(f"public_release_blocked:small_count:{path}.{name}")
+    # [SECURITY][Risk:High][Scope:fail_closed_count]
+    # A count-like field must be an int or the literal "suppressed". Any other
+    # type (float such as 4.0, numeric string "4", None, list, or dict)
+    # previously skipped the small-cell threshold entirely, so a non-int count is
+    # itself a release violation at the trust boundary. Fail closed.
+    if not isinstance(value, int):
+        raise PublicReleaseError(f"public_release_blocked:non_integer_count:{path}.{name}")
+    if value < 0:
+        raise PublicReleaseError(f"public_release_blocked:negative_count:{path}.{name}")
+    # [SECURITY][Risk:High][Scope:small_cell_suppression]
+    # Count-like metrics can bypass table-level suppression unless checked at
+    # the card boundary. Positive counts below the release threshold must be
+    # represented as "suppressed" before PC2 sends them to PC1.
+    if 0 < value < COUNT_SUPPRESSION_THRESHOLD:
+        raise PublicReleaseError(f"public_release_blocked:small_count:{path}.{name}")
 
 
 def _validate_public_count_metrics(metrics: Any, path: str) -> None:
+    # [SECURITY][Risk:High][Scope:fail_closed_container]
+    # A wrong container type (e.g. metrics sent as a list) must not silently skip
+    # the count checks below. At the trust boundary a type mismatch is a contract
+    # violation, not a no-op.
     if not isinstance(metrics, dict):
-        return
+        raise PublicReleaseError(f"public_release_blocked:metrics_not_object:{path}")
     for key, value in metrics.items():
         metric_name = str(key)
         if _is_count_metric_name(metric_name):
@@ -57,11 +67,14 @@ def _has_numeric_public_count_metric(metrics: Any) -> bool:
 
 
 def _validate_public_table_rows(rows: Any, path: str) -> None:
+    # [SECURITY][Risk:High][Scope:fail_closed_container]
+    # Fail closed on wrong container/element types so suppression cannot be
+    # bypassed by sending rows as a dict or a row as a non-object.
     if not isinstance(rows, list):
-        return
+        raise PublicReleaseError(f"public_release_blocked:rows_not_list:{path}")
     for row_index, row in enumerate(rows):
         if not isinstance(row, dict):
-            continue
+            raise PublicReleaseError(f"public_release_blocked:row_not_object:{path}[{row_index}]")
         if "n" not in row:
             # [SECURITY][Risk:High][Scope:row_level_release]
             # v1 public tables are aggregate count tables only. A table without
@@ -96,11 +109,12 @@ def validate_public_data_analysis_card_payload(payload: dict[str, Any]) -> None:
     _validate_public_count_metrics(payload.get("metrics", {}), "$.metrics")
 
     tables = payload.get("tables", [])
-    if isinstance(tables, list):
-        for table_index, table in enumerate(tables):
-            if not isinstance(table, dict):
-                continue
-            _validate_public_table_rows(table.get("rows", []), f"$.tables[{table_index}].rows")
+    if not isinstance(tables, list):
+        raise PublicReleaseError("public_release_blocked:tables_not_list:$.tables")
+    for table_index, table in enumerate(tables):
+        if not isinstance(table, dict):
+            raise PublicReleaseError(f"public_release_blocked:table_not_object:$.tables[{table_index}]")
+        _validate_public_table_rows(table.get("rows", []), f"$.tables[{table_index}].rows")
 
 
 def validate_public_report_card_payload(payload: dict[str, Any]) -> None:
@@ -109,29 +123,31 @@ def validate_public_report_card_payload(payload: dict[str, Any]) -> None:
     validate_public_payload(payload)
     has_numeric_total = False
     sections = payload.get("sections", [])
-    if isinstance(sections, list):
-        for section_index, section in enumerate(sections):
-            if not isinstance(section, dict):
-                continue
-            metrics = section.get("metrics", {})
-            _validate_public_count_metrics(metrics, f"$.sections[{section_index}].metrics")
-            has_numeric_total = has_numeric_total or _has_numeric_public_count_metric(metrics)
-            # [SECURITY][Risk:High][Scope:report_boundary]
-            # PC1 must not trust a remote worker's final report blindly. Report
-            # sections can mirror DataAnalysisCard fields, so count-like metrics
-            # need the same small-cell release policy at the PC1 receive boundary.
+    if not isinstance(sections, list):
+        raise PublicReleaseError("public_release_blocked:sections_not_list:$.sections")
+    for section_index, section in enumerate(sections):
+        if not isinstance(section, dict):
+            raise PublicReleaseError(f"public_release_blocked:section_not_object:$.sections[{section_index}]")
+        metrics = section.get("metrics", {})
+        _validate_public_count_metrics(metrics, f"$.sections[{section_index}].metrics")
+        has_numeric_total = has_numeric_total or _has_numeric_public_count_metric(metrics)
+        # [SECURITY][Risk:High][Scope:report_boundary]
+        # PC1 must not trust a remote worker's final report blindly. Report
+        # sections can mirror DataAnalysisCard fields, so count-like metrics
+        # need the same small-cell release policy at the PC1 receive boundary.
 
     charts = payload.get("charts", [])
     has_mixed_visible_and_suppressed_counts = False
-    if isinstance(charts, list):
-        for chart_index, chart in enumerate(charts):
-            if not isinstance(chart, dict):
-                continue
-            rows = chart.get("rows", [])
-            _validate_public_table_rows(rows, f"$.charts[{chart_index}].rows")
-            has_mixed_visible_and_suppressed_counts = (
-                has_mixed_visible_and_suppressed_counts or _rows_mix_visible_and_suppressed_counts(rows)
-            )
+    if not isinstance(charts, list):
+        raise PublicReleaseError("public_release_blocked:charts_not_list:$.charts")
+    for chart_index, chart in enumerate(charts):
+        if not isinstance(chart, dict):
+            raise PublicReleaseError(f"public_release_blocked:chart_not_object:$.charts[{chart_index}]")
+        rows = chart.get("rows", [])
+        _validate_public_table_rows(rows, f"$.charts[{chart_index}].rows")
+        has_mixed_visible_and_suppressed_counts = (
+            has_mixed_visible_and_suppressed_counts or _rows_mix_visible_and_suppressed_counts(rows)
+        )
 
     if has_numeric_total and has_mixed_visible_and_suppressed_counts:
         raise PublicReleaseError("public_release_blocked:report_cross_card_small_cell_reconstruction")

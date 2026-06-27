@@ -31,6 +31,25 @@ class WorkerInputError(ValueError):
         self.code = code
 
 
+# [SECURITY][Risk:Medium][Scope:request_dos]
+# Hard ceiling on the PC1->PC2 request body. Worker commands carry small JSON
+# (ids, public evidence refs). A larger body, a negative Content-Length, or a
+# non-numeric header is rejected before it is read into memory.
+MAX_REQUEST_BODY_BYTES = 5_000_000
+
+
+def validated_content_length(raw_value: str | None, *, limit: int = MAX_REQUEST_BODY_BYTES) -> int:
+    try:
+        length = int(raw_value or "0")
+    except (TypeError, ValueError):
+        raise ValueError("invalid_content_length")
+    if length < 0:
+        raise ValueError("invalid_content_length")
+    if length > limit:
+        raise ValueError("request_body_too_large")
+    return length
+
+
 def _json_bytes(payload: dict[str, Any]) -> bytes:
     return json.dumps(payload, ensure_ascii=False, sort_keys=True).encode("utf-8")
 
@@ -329,6 +348,11 @@ def make_worker_handler(
 
     class PIWorkerHandler(BaseHTTPRequestHandler):
         server_version = "PIAgentSecureWorker/0.1"
+        # [SECURITY][Risk:Medium][Scope:slowloris]
+        # Bound stalled request-read/response-write time. Generous enough for a
+        # slow local LLM round trip (CPU time during inference is not socket I/O,
+        # so it is not affected) while still capping truly stuck connections.
+        timeout = 120
 
         def log_message(self, fmt: str, *args: Any) -> None:
             return
@@ -402,7 +426,7 @@ def make_worker_handler(
             self._send_json(response, status)
 
         def _read_json_body(self) -> dict[str, Any]:
-            length = int(self.headers.get("Content-Length", "0"))
+            length = validated_content_length(self.headers.get("Content-Length"))
             raw = self.rfile.read(length).decode("utf-8")
             if not raw.strip():
                 raise ValueError("empty request body")

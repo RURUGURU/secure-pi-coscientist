@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import hmac
 import ipaddress
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -24,6 +25,25 @@ from pi_agent.worker.commands import get_command_spec, list_command_specs
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 TRACE_ID_RE = re.compile(r"^demo-[0-9a-f]{12}$")
+
+# [SECURITY][Risk:Medium][Scope:request_dos]
+# Hard ceiling on any request body. The browser-facing PI server only receives
+# small JSON (goals, proposals, report-finalize bundles); a much larger body, a
+# negative Content-Length, or a non-numeric header is treated as a bad request
+# instead of being read into memory or blocking the handler thread.
+MAX_REQUEST_BODY_BYTES = 5_000_000
+
+
+def validated_content_length(raw_value: str | None, *, limit: int = MAX_REQUEST_BODY_BYTES) -> int:
+    try:
+        length = int(raw_value or "0")
+    except (TypeError, ValueError):
+        raise ValueError("invalid_content_length")
+    if length < 0:
+        raise ValueError("invalid_content_length")
+    if length > limit:
+        raise ValueError("request_body_too_large")
+    return length
 
 
 def _is_relative_to(path: Path, root: Path) -> bool:
@@ -441,6 +461,11 @@ def make_handler(output_root: str | Path):
 
     class CoScientistHandler(BaseHTTPRequestHandler):
         server_version = "PICoScientist/0.1"
+        # [SECURITY][Risk:Medium][Scope:slowloris]
+        # Bound how long a single client connection may stall during request
+        # read or response write so a slow/partial sender cannot pin a handler
+        # thread indefinitely.
+        timeout = 60
 
         def log_message(self, fmt: str, *args: Any) -> None:
             return
@@ -1060,7 +1085,7 @@ def make_handler(output_root: str | Path):
             return goal
 
         def _read_json_body(self) -> dict[str, Any]:
-            length = int(self.headers.get("Content-Length", "0"))
+            length = validated_content_length(self.headers.get("Content-Length"))
             raw = self.rfile.read(length).decode("utf-8")
             if not raw.strip():
                 return {}
@@ -1089,7 +1114,8 @@ def make_handler(output_root: str | Path):
                 return True
             auth = self.headers.get("Authorization", "")
             token = self.headers.get("X-PI-Agent-Token", "")
-            return auth == f"Bearer {expected}" or token == expected
+            # Constant-time comparison to avoid leaking the token via timing.
+            return hmac.compare_digest(auth, f"Bearer {expected}") or hmac.compare_digest(token, expected)
 
         def _send_file(self, path: Path, content_type: str) -> None:
             if not path.exists():

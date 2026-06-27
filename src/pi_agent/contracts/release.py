@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, is_dataclass
 import re
+import unicodedata
 from typing import Any
 
 
@@ -28,13 +29,41 @@ SENSITIVE_TEXT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("windows_absolute_path", re.compile(r"[A-Za-z]:\\[^\s\"']*")),
     ("path_traversal", re.compile(r"(^|[\\/])\.\.([\\/]|$)")),
     ("private_artifact_id", re.compile(r"\bprivate[-_][A-Za-z0-9_.:-]+\b", re.IGNORECASE)),
-    ("raw_image_filename", re.compile(r"\b[A-Za-z0-9_-]+\.(dcm|dicom|nii|nii\.gz|png|jpg|jpeg|tif|tiff)\b", re.IGNORECASE)),
+    ("raw_image_filename", re.compile(r"\b[A-Za-z0-9_-]{1,255}\.(dcm|dicom|nii|nii\.gz|png|jpg|jpeg|tif|tiff)\b", re.IGNORECASE)),
     ("http_url", re.compile(r"https?://[^\s\"']+", re.IGNORECASE)),
     ("bearer_token", re.compile(r"\bbearer\s+[A-Za-z0-9._~+/-]{6,}", re.IGNORECASE)),
     ("authorization_header", re.compile(r"\bauthorization\s*:", re.IGNORECASE)),
 )
 
 PUBLIC_ARTIFACT_ID_RE = re.compile(r"^pub-[A-Za-z0-9_-]{1,76}$")
+
+# [SECURITY][Risk:High][Scope:release_dos]
+# Upper bound on any single public text node. Public cards/events/reports carry
+# short summaries, labels, and captions; a value far larger than this is both
+# anomalous for a public-safe payload and a denial-of-service vector for the
+# release scanners (a long crafted string can drive regex backtracking, and an
+# oversized field re-scanned on every read accumulates CPU on PC1).
+MAX_PUBLIC_TEXT_LEN = 20_000
+
+# Zero-width and bidirectional control characters used to hide identifiers from
+# the scanners below (a zero-width space inside "P<zwsp>12345" still renders as
+# "P12345" in a browser but evades a naive regex).
+_OBFUSCATION_CHARS = "".join(
+    chr(cp)
+    for cp in (
+        0x200B, 0x200C, 0x200D, 0x200E, 0x200F,  # zero-width space/non-joiner/joiner, LRM, RLM
+        0x202A, 0x202B, 0x202C, 0x202D, 0x202E,  # bidi embeddings / overrides
+        0x2060, 0xFEFF,                          # word joiner, zero-width no-break space (BOM)
+    )
+)
+_OBFUSCATION_RE = re.compile("[" + re.escape(_OBFUSCATION_CHARS) + "]")
+
+
+def _normalize_for_scan(text: str) -> str:
+    # NFKC folds full-width / compatibility look-alikes (e.g. fullwidth digits,
+    # division slash) back to ASCII, and stripping invisible control characters
+    # defeats zero-width / bidi evasion of the PHI/path/token scanners.
+    return _OBFUSCATION_RE.sub("", unicodedata.normalize("NFKC", text))
 
 
 def is_public_artifact_id(value: str) -> bool:
@@ -87,9 +116,15 @@ def _validate_key(key: str, path: str) -> None:
     for name, pattern in SENSITIVE_KEY_PATTERNS:
         if pattern.search(key):
             raise PublicReleaseError(f"public_release_blocked:{name}:{path}")
+    # A dict key is data too: an absolute path, URL, token, or patient id used as
+    # a key would otherwise skip the value scanners entirely.
+    _validate_text(key, path)
 
 
 def _validate_text(text: str, path: str) -> None:
+    if len(text) > MAX_PUBLIC_TEXT_LEN:
+        raise PublicReleaseError(f"public_release_blocked:oversized_text:{path}")
+    scanned = _normalize_for_scan(text)
     for name, pattern in SENSITIVE_TEXT_PATTERNS:
-        if pattern.search(text):
+        if pattern.search(scanned):
             raise PublicReleaseError(f"public_release_blocked:{name}:{path}")
