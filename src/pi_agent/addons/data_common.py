@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import csv
+import math
 from pathlib import Path
 import re
 from typing import Iterable
@@ -62,9 +63,19 @@ def safe_count_table(
     return [{key_name: key, "n": count} for key, count in counts.items()], False
 
 
-def safe_count_metric(count: int, *, suppress_below: int = COUNT_SUPPRESSION_THRESHOLD) -> int | str:
-    """Return a public-safe count metric value."""
+def safe_count_metric(count: int | float, *, suppress_below: int = COUNT_SUPPRESSION_THRESHOLD) -> int | float | str:
+    """Return a public-safe count metric value.
 
+    Accepts ``int`` or ``float`` counts (booleans are not counts) and applies the
+    same small-cell suppression to integral floats (e.g. ``3.0``) so a float
+    count cannot bypass suppression. Non-finite floats are treated as unsafe and
+    suppressed.
+    """
+
+    if isinstance(count, bool) or not isinstance(count, (int, float)):
+        return SUPPRESSED_COUNT
+    if isinstance(count, float) and not math.isfinite(count):
+        return SUPPRESSED_COUNT
     if 0 < count < suppress_below:
         return SUPPRESSED_COUNT
     return count

@@ -25,6 +25,13 @@ BLOCK_PATTERNS: tuple[tuple[str, str], ...] = (
     ("http_url", r"https?://[^\s\"']+"),
     ("bearer_token", r"\bbearer\s+[A-Za-z0-9._~+/-]{6,}"),
     ("authorization_header", r"\bauthorization\s*:"),
+    # Structured PHI backstops mirrored from
+    # pi_agent.contracts.release.SENSITIVE_TEXT_PATTERNS so the audit trace can
+    # redact anything the release validator would block.
+    ("us_ssn", r"\b\d{3}-\d{2}-\d{4}\b"),
+    ("us_phone", r"\b\d{3}[-.\s]\d{3}[-.\s]\d{4}\b"),
+    ("email_like", r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b"),
+    ("dicom_uid_like", r"\b\d+(?:\.\d+){4,}\b"),
 )
 
 

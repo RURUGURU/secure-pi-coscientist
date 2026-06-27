@@ -47,6 +47,12 @@ SENSITIVE_TEXT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("http_url", re.compile(r"https?://[^\s\"']+", re.IGNORECASE)),
     ("bearer_token", re.compile(r"\bbearer\s+[A-Za-z0-9._~+/-]{6,}", re.IGNORECASE)),
     ("authorization_header", re.compile(r"\bauthorization\s*:", re.IGNORECASE)),
+    # Structured PHI backstops. Kept deliberately strict (specific shapes) so
+    # they do not false-positive on legitimate aggregate counts or timestamps.
+    ("us_ssn", re.compile(r"\b\d{3}-\d{2}-\d{4}\b")),
+    ("us_phone", re.compile(r"\b\d{3}[-.\s]\d{3}[-.\s]\d{4}\b")),
+    ("email_like", re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b")),
+    ("dicom_uid_like", re.compile(r"\b\d+(?:\.\d+){4,}\b")),
 )
 
 PUBLIC_ARTIFACT_ID_RE = re.compile(r"^pub-[A-Za-z0-9_-]{1,76}$")
@@ -86,6 +92,12 @@ def _validate_node(value: Any, path: str) -> None:
         for key, child in value.items():
             key_text = str(key)
             _validate_key(key_text, f"{path}.{key_text}")
+            # [SECURITY][Risk:High][Scope:public_release]
+            # Dict keys must be scanned with the same text detectors as values:
+            # an attacker can hide an absolute path, URL, token, or P-code in a
+            # KEY name (e.g. {"/data/phi.csv": 1}) which the key-name regexes
+            # alone would not catch.
+            _validate_text(key_text, f"{path}.{key_text}")
             _validate_node(child, f"{path}.{key_text}")
         return
 

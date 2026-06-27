@@ -23,13 +23,14 @@
     <img alt="Python" src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white">
     <img alt="UI" src="https://img.shields.io/badge/UI-React%20%2B%20Vite-0B6E4F?style=for-the-badge">
     <img alt="LLM" src="https://img.shields.io/badge/LLM-local%20llama.cpp-6B4EFF?style=for-the-badge">
-    <img alt="Tests" src="https://img.shields.io/badge/Tests-source%20OK-1F883D?style=for-the-badge">
+    <a href="https://github.com/RURUGURU/secure-pi-coscientist/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/RURUGURU/secure-pi-coscientist/ci.yml?branch=main&label=CI&style=for-the-badge"></a>
   </p>
 
   <p>
     <img alt="Data" src="https://img.shields.io/badge/Data-synthetic%20only-555555?style=flat-square">
     <img alt="Network" src="https://img.shields.io/badge/Network-direct%20numeric%20IP-2F6FED?style=flat-square">
     <img alt="Security" src="https://img.shields.io/badge/Security-public%20release%20validator-B42318?style=flat-square">
+    <img alt="License" src="https://img.shields.io/badge/License-Apache%202.0-blue?style=flat-square">
     <img alt="Visibility" src="https://img.shields.io/badge/GitHub-private-lightgrey?style=flat-square">
   </p>
 </div>
@@ -509,5 +510,9 @@ audit logging, privacy review, red-team 검증을 기관 정책에 맞게 적용
 
 ## License
 
-현재 별도 license를 선택하지 않았습니다. 재사용과 재배포 조건을 정하기 전까지
-private repository로 유지합니다.
+[Apache License 2.0](LICENSE)로 배포합니다. 특허(patent) 보호 조항을 포함한
+허용적 라이선스라, 병원/연구실 환경에서 안전하게 재사용하고 기여할 수 있습니다.
+번들/의존 제3자 구성요소 고지는 [NOTICE](NOTICE)를 참고하세요.
+
+> 저장소는 공개 준비 항목(보안 검토 후속 조치)이 마무리될 때까지 private으로
+> 유지합니다.
