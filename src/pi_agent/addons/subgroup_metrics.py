@@ -5,7 +5,7 @@ import math
 import re
 from pathlib import Path
 
-from pi_agent.addons.data_common import public_analysis_scope
+from pi_agent.addons.data_common import clamp_suppress_below, public_analysis_scope
 from pi_agent.contracts.cards import SUPPRESSED_COUNT, DataAnalysisCard
 from pi_agent.contracts.release import validate_public_payload
 
@@ -36,7 +36,9 @@ class SubgroupMetricAddon:
                 suppression_applied=False,
             )
 
-        suppress_below = max(self.min_suppress_below, int(payload.get("suppress_below", self.min_suppress_below)))
+        suppress_below = clamp_suppress_below(
+            payload.get("suppress_below", self.min_suppress_below), minimum=self.min_suppress_below
+        )
         visible_rows: list[dict[str, object]] = []
         metric_values_by_name: dict[str, list[float]] = {key: [] for key in self.expected_metrics}
         suppressed = False

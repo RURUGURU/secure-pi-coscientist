@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass, replace
 import json
 import os
@@ -8,7 +9,12 @@ import re
 import secrets
 import threading
 import time
-from typing import Any
+from typing import Any, Iterator
+
+try:  # POSIX advisory locking; absent on Windows.
+    import fcntl
+except ImportError:  # pragma: no cover - non-POSIX fallback
+    fcntl = None  # type: ignore[assignment]
 
 from pi_agent.contracts.events import validate_public_event_dict
 from pi_agent.contracts.cards import PublicEventEnvelope
@@ -28,6 +34,19 @@ RESUME_TARGET_PHASES = {
     "reporting",
 }
 NON_PROPOSABLE_COMMANDS = {"run_approved_step", "finalize_report"}
+
+
+def _approval_exec_ttl_seconds() -> float | None:
+    """Optional TTL (seconds) between approval and execution. None = disabled."""
+
+    raw = os.environ.get("PI_AGENT_APPROVAL_EXEC_TTL_SECONDS", "").strip()
+    if not raw:
+        return None
+    try:
+        value = float(raw)
+    except ValueError:
+        return None
+    return value if value > 0 else None
 
 
 @dataclass(frozen=True)
@@ -72,16 +91,49 @@ class GoalStore:
     def __init__(self, root: str | Path) -> None:
         self.root = Path(root).resolve()
         self.root.mkdir(parents=True, exist_ok=True)
-        # Serializes read-modify-write sequences (event append, goal update) so
-        # concurrent requests under ThreadingHTTPServer cannot lose events or
-        # clobber goal state. Reentrant so nested store calls are safe.
-        self._lock = threading.RLock()
+        # [SECURITY][Risk:High][Scope:goal_store_concurrency]
+        # The store is read-modify-write over JSON/JSONL files and is driven by a
+        # threaded HTTP server (and possibly several processes sharing the dir).
+        # A reentrant in-process lock serializes threads; an advisory flock on a
+        # single lock file serializes processes. Together they prevent seq
+        # duplication and approve/consume TOCTOU races.
+        self._mutation_rlock = threading.RLock()
+        self._lock_file = self.root / ".store.lock"
+        self._flock_depth = threading.local()
+
+    @contextmanager
+    def _mutation_lock(self) -> Iterator[None]:
+        self._mutation_rlock.acquire()
+        depth = getattr(self._flock_depth, "value", 0)
+        self._flock_depth.value = depth + 1
+        handle = None
+        try:
+            # Acquire the cross-process advisory lock only on the outermost entry
+            # for this thread; nested locked calls reuse it via the RLock.
+            if depth == 0 and fcntl is not None:
+                try:
+                    handle = self._lock_file.open("w")
+                    fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+                except OSError:
+                    if handle is not None:
+                        handle.close()
+                    handle = None
+            yield
+        finally:
+            self._flock_depth.value = depth
+            if handle is not None:
+                try:
+                    fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+                finally:
+                    handle.close()
+            self._mutation_rlock.release()
 
     def create_goal(self, title: str, objective: str) -> GoalState:
-        goal = GoalState.create(title=title, objective=objective)
-        goal.to_public_dict()
-        self._write_goal(goal)
-        return goal
+        with self._mutation_lock():
+            goal = GoalState.create(title=title, objective=objective)
+            goal.to_public_dict()
+            self._write_goal(goal)
+            return goal
 
     def load_goal(self, goal_id: str) -> GoalState:
         goal_path = self._goal_dir(goal_id) / "goal.json"
@@ -106,21 +158,27 @@ class GoalStore:
             if not goal_dir.is_dir() or not GOAL_ID_RE.fullmatch(goal_dir.name):
                 continue
             goal_path = goal_dir / "goal.json"
+            if not goal_path.exists():
+                continue
             try:
                 goal = self.load_goal(goal_dir.name)
-                updated_at_unix = goal_path.stat().st_mtime
-            except (TypeError, ValueError, json.JSONDecodeError, OSError):
-                # Skip goals removed or rewritten concurrently instead of
-                # crashing the whole listing endpoint.
+            except (TypeError, ValueError, json.JSONDecodeError):
                 continue
             public_goal = goal.to_public_dict()
-            public_goal["updated_at_unix"] = updated_at_unix
+            try:
+                public_goal["updated_at_unix"] = goal_path.stat().st_mtime
+            except OSError:
+                public_goal["updated_at_unix"] = 0.0
             validate_public_payload(public_goal)
             rows.append(public_goal)
         rows.sort(key=lambda item: float(item.get("updated_at_unix", 0)), reverse=True)
         return rows[:limit]
 
-    def update_goal(self, goal_id: str, **updates: Any) -> GoalState:
+    def update_goal(self, goal_id: str, *args: Any, **kwargs: Any) -> GoalState:
+        with self._mutation_lock():
+            return self._update_goal_locked(goal_id, *args, **kwargs)
+
+    def _update_goal_locked(self, goal_id: str, **updates: Any) -> GoalState:
         allowed = {
             "status",
             "phase",
@@ -136,36 +194,44 @@ class GoalStore:
         unknown = set(updates).difference(allowed)
         if unknown:
             raise ValueError(f"unknown_goal_update_fields:{','.join(sorted(unknown))}")
-        with self._lock:
-            goal = replace(self.load_goal(goal_id), **updates)
-            self._write_goal(goal)
-            return goal
+        goal = replace(self.load_goal(goal_id), **updates)
+        self._write_goal(goal)
+        return goal
 
-    def append_public_event(
+    def append_public_event(self, goal_id: str, *args: Any, **kwargs: Any) -> PublicEventEnvelope:
+        with self._mutation_lock():
+            return self._append_public_event_locked(goal_id, *args, **kwargs)
+
+    def _append_public_event_locked(
         self,
         goal_id: str,
         event_type: str,
         public_payload: dict[str, Any] | None = None,
     ) -> PublicEventEnvelope:
-        with self._lock:
-            goal = self.load_goal(goal_id)
-            seq = goal.last_public_seq + 1
-            event = PublicEventEnvelope(
-                event_id=f"{goal.goal_id}-event-{seq:06d}",
-                goal_id=goal.goal_id,
-                seq=seq,
-                event_type=event_type,
-                public_payload=public_payload or {},
-            )
+        goal = self.load_goal(goal_id)
+        seq = goal.last_public_seq + 1
+        event = PublicEventEnvelope(
+            event_id=f"{goal.goal_id}-event-{seq:06d}",
+            goal_id=goal.goal_id,
+            seq=seq,
+            event_type=event_type,
+            public_payload=public_payload or {},
+        )
 
-            public_event = event.to_public_dict()
-            path = self._events_path(goal.goal_id)
-            with path.open("a", encoding="utf-8") as handle:
-                handle.write(json.dumps(public_event, ensure_ascii=False, sort_keys=True) + "\n")
-            self._write_goal(replace(goal, last_public_seq=seq, last_public_event_id=event.event_id))
-            return event
+        public_event = event.to_public_dict()
+        path = self._events_path(goal.goal_id)
+        with path.open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(public_event, ensure_ascii=False, sort_keys=True) + "\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        self._write_goal(replace(goal, last_public_seq=seq, last_public_event_id=event.event_id))
+        return event
 
-    def propose_step(
+    def propose_step(self, goal_id: str, *args: Any, **kwargs: Any) -> StepProposal:
+        with self._mutation_lock():
+            return self._propose_step_locked(goal_id, *args, **kwargs)
+
+    def _propose_step_locked(
         self,
         goal_id: str,
         *,
@@ -235,7 +301,11 @@ class GoalStore:
         )
         return proposal
 
-    def approve_proposal(self, goal_id: str, step_id: str, proposal_hash: str) -> GoalState:
+    def approve_proposal(self, goal_id: str, *args: Any, **kwargs: Any) -> GoalState:
+        with self._mutation_lock():
+            return self._approve_proposal_locked(goal_id, *args, **kwargs)
+
+    def _approve_proposal_locked(self, goal_id: str, step_id: str, proposal_hash: str) -> GoalState:
         goal = self.load_goal(goal_id)
         if goal.status == "completed" or goal.phase == "completed":
             raise ValueError("goal_completed")
@@ -259,7 +329,11 @@ class GoalStore:
         self.append_public_event(goal.goal_id, "proposal_approved", {"step_id": step_id, "proposal_hash": proposal_hash})
         return self.load_goal(goal.goal_id)
 
-    def acknowledge_data_preflight_review(self, goal_id: str, *, reason: str) -> PublicEventEnvelope:
+    def acknowledge_data_preflight_review(self, goal_id: str, *args: Any, **kwargs: Any) -> PublicEventEnvelope:
+        with self._mutation_lock():
+            return self._acknowledge_data_preflight_review_locked(goal_id, *args, **kwargs)
+
+    def _acknowledge_data_preflight_review_locked(self, goal_id: str, *, reason: str) -> PublicEventEnvelope:
         goal = self.load_goal(goal_id)
         if goal.status == "completed" or goal.phase == "completed":
             raise ValueError("goal_completed")
@@ -284,7 +358,11 @@ class GoalStore:
             },
         )
 
-    def consume_approved_step(self, goal_id: str, step_id: str) -> StepProposal:
+    def consume_approved_step(self, goal_id: str, *args: Any, **kwargs: Any) -> StepProposal:
+        with self._mutation_lock():
+            return self._consume_approved_step_locked(goal_id, *args, **kwargs)
+
+    def _consume_approved_step_locked(self, goal_id: str, step_id: str) -> StepProposal:
         goal = self.load_goal(goal_id)
         proposal = self.get_approved_step(goal_id, step_id)
         consumed = proposal.mark_consumed()
@@ -313,9 +391,30 @@ class GoalStore:
             raise ProposalApprovalError("proposal_already_consumed")
         if goal.approved_step_id != step_id or proposal.approved_at_unix is None:
             raise ProposalApprovalError("approval_required")
+        # [SECURITY][Risk:High][Scope:approval_execution_ttl]
+        # Optional execution-time TTL (M-13): an approved step that was never run
+        # should not stay executable forever. Opt-in via env so the default (and
+        # the retry-after-resume flow) is unchanged; production can bound the
+        # window between approval and execution.
+        exec_ttl = _approval_exec_ttl_seconds()
+        # Skip the TTL while the step is paused waiting for the local LLM: that is
+        # a system-not-ready pause, not operator delay, and the run handler retries
+        # it. Counting it would expire a legitimately-approved step and deadlock
+        # (re-approval is rejected as already-approved). The TTL still bounds the
+        # approval -> first execution window (phase is "running" then).
+        if (
+            exec_ttl is not None
+            and goal.phase != "waiting_for_llm"
+            and time.time() > proposal.approved_at_unix + exec_ttl
+        ):
+            raise ProposalApprovalError("approval_execution_expired")
         return proposal
 
-    def resume_goal(self, goal_id: str, *, target_phase: str, reason: str) -> GoalState:
+    def resume_goal(self, goal_id: str, *args: Any, **kwargs: Any) -> GoalState:
+        with self._mutation_lock():
+            return self._resume_goal_locked(goal_id, *args, **kwargs)
+
+    def _resume_goal_locked(self, goal_id: str, *, target_phase: str, reason: str) -> GoalState:
         goal = self.load_goal(goal_id)
         if goal.phase != "blocked" or goal.status != "blocked":
             raise ValueError("goal_not_blocked")
@@ -362,11 +461,20 @@ class GoalStore:
 
     @staticmethod
     def _atomic_write_text(path: Path, text: str) -> None:
-        # Write to a sibling temp file then os.replace (atomic on the same
-        # filesystem) so a concurrent reader never sees a half-written file.
-        tmp = path.with_name(f"{path.name}.{os.getpid()}.{secrets.token_hex(4)}.tmp")
-        tmp.write_text(text, encoding="utf-8")
-        os.replace(tmp, path)
+        # [SECURITY][Risk:High][Scope:persistence_durability]
+        # Write to a sibling temp file, fsync, then os.replace() — an atomic
+        # rename on POSIX — so a crash never leaves a half-written goal/proposal
+        # that would desync approval state. Callers hold the goal-store lock.
+        tmp = path.with_name(f".{path.name}.tmp-{os.getpid()}")
+        try:
+            with tmp.open("w", encoding="utf-8") as handle:
+                handle.write(text)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(tmp, path)
+        except BaseException:
+            tmp.unlink(missing_ok=True)
+            raise
 
     def _write_goal(self, goal: GoalState) -> None:
         payload = goal.to_storage_dict()

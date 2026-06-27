@@ -1,118 +1,64 @@
 # 설치 방법
 
-이 문서는 Secure PI Co-Scientist를 실행하기 위한 최소 설치 절차입니다.
+가장 빠른 길은 **설치 없이 한 명령으로 실행**하는 것입니다. 개발용 설치와
+local LLM 연결은 선택입니다.
 
-## 1. 기본 요구사항
+## 0. 빠른 시작 (설치 불필요)
 
-| 항목 | 요구사항 |
-| --- | --- |
-| Python | 3.10 이상 |
-| Python package | backend/runtime 코드는 stdlib 중심 |
-| Node.js/npm | React/Vite UI source를 수정하거나 다시 build할 때 필요 |
-| OS | macOS, Linux, Windows 지원 목표 |
-| local LLM | `llama.cpp` server |
-| 데이터 | `examples/`의 synthetic 예시 파일 |
-
-Windows에서는 PowerShell 또는 WSL을 사용할 수 있습니다. 문서의 `export`
-명령은 macOS/Linux 기준이며, Windows PowerShell에서는 아래처럼 씁니다.
-
-```powershell
-$env:LLAMA_CPP_BASE_URL = "http://127.0.0.1:8080"
-$env:LLAMA_CPP_MODEL = "qwen3.5-4b"
-```
-
-## 2. 저장소 받기
+요구사항은 Python 3.10+ 하나입니다.
 
 ```bash
 git clone https://github.com/RURUGURU/secure-pi-coscientist.git
 cd secure-pi-coscientist
+PYTHONPATH=src python3 scripts/run_local_user_flow.py
 ```
 
-private repository이므로 GitHub 계정 권한이 필요합니다.
+터미널에 `web_url=http://127.0.0.1:8765`가 보이면 브라우저로 엽니다. 이 한
+명령이 PC1 Web UI와 loopback secure worker를 함께 띄워, 포함된 공개 예시로
+**goal → 승인 → 데이터 분석 → public report** 흐름 전체를 보여줍니다. local
+LLM이 없으면 LLM 단계는 `waiting_for_llm`으로 표시되고 나머지는 정상 동작합니다.
 
-## 3. Python 설치와 동작 확인
+## 요구사항
 
-개발 checkout에서는 editable install을 권장합니다. Python backend는 stdlib
-중심이고, 이 설정을 해두면 `PYTHONPATH` 없이도 `pi_agent` package를 import할 수
-있습니다.
+| 항목 | 필요 시점 |
+| --- | --- |
+| Python 3.10+ | 항상 |
+| Node.js / npm | UI source를 다시 build할 때만 |
+| `llama.cpp` | 실제 local LLM 단계까지 볼 때만 |
+
+Windows는 PowerShell 또는 WSL을 쓸 수 있습니다. 아래 `export X=Y`는
+PowerShell에서 `$env:X = "Y"`로 바꿔 씁니다.
+
+## (선택) 개발용 설치와 검증
+
+`PYTHONPATH=src` 없이 `pi_agent`를 import하려면 editable install을 합니다.
 
 ```bash
-python3 --version
 python3 -m pip install -e .
-python3 -m unittest discover -s tests -v
+python3 -m unittest discover -s tests
 python3 scripts/check_plan_consistency.py
 ```
 
-설치 없이 확인해야 하는 환경에서는 아래처럼 `PYTHONPATH=src`를 붙여 실행합니다.
+설치 없이 소스만 검증하려면 같은 명령에 `PYTHONPATH=src`를 붙입니다.
 
 ```bash
-PYTHONPATH=src python3 -m unittest discover -s tests -v
+PYTHONPATH=src python3 -m unittest discover -s tests
 PYTHONPATH=src python3 scripts/check_plan_consistency.py
 ```
 
-현재 소스 검증 기준은 위 명령이 `OK`로 종료되는 것입니다. 테스트 개수와 실행
-시간은 기능 추가와 장비 부하에 따라 달라질 수 있습니다.
+두 명령이 `OK`로 끝나면 소스 검증은 통과입니다.
 
-fresh checkout 기준으로 같은 최소 실행성을 확인하려면 아래 smoke를 사용합니다.
-이 명령은 현재 checkout을 임시 디렉터리에 복사한 뒤 `compileall`,
-`check_plan_consistency`, `run_local_user_flow.py --self-check`를 새 checkout 안에서
-실행합니다.
+## (선택) local LLM 연결
 
-```bash
-PYTHONPATH=src python3 scripts/run_fresh_checkout_smoke.py
-```
-
-정상 출력의 핵심은 아래입니다.
-
-```text
-fresh_checkout_smoke=started
-step=copy_source ok
-step=compileall ok
-plan_consistency=ok
-step=plan_consistency ok
-local_user_flow_check=ok
-step=local_user_flow ok
-fresh_checkout_smoke=ok
-```
-
-## 4. React/Vite UI build
-
-일반 사용자는 이미 build된 UI를 `run_local_user_flow.py` 또는
-`run_remote_ui_demo.py`로 바로 볼 수 있습니다. UI
-source를 수정한 경우에만 아래 명령으로 `src/pi_agent/web/static/` build output을
-갱신합니다.
-
-```bash
-cd frontend
-npm install
-npm run build
-cd ..
-```
-
-## 5. llama.cpp 설치
-
-macOS 예시:
-
-```bash
-brew install llama.cpp
-```
-
-Linux/Windows에서는 `llama.cpp` 공식 빌드 또는 사전 빌드 binary를 준비한 뒤
-`llama-server` 명령이 PATH에서 실행되는지 확인합니다.
-
-```bash
-llama-server --help
-```
-
-## 6. local LLM 서버 실행
-
-PC2 또는 local test machine에서 실행합니다.
+LLM 가설 제안까지 포함한 전체 loop를 보려면 PC2 역할에서 `llama.cpp`를
+loopback으로 띄웁니다. macOS는 `brew install llama.cpp`, Linux/Windows는 공식
+빌드의 `llama-server`를 PATH에 둡니다.
 
 ```bash
 llama-server -hf unsloth/Qwen3.5-4B-GGUF:UD-Q4_K_XL --host 127.0.0.1 --port 8080
 ```
 
-다른 터미널에서:
+다른 터미널에서 연결을 확인합니다.
 
 ```bash
 export LLAMA_CPP_BASE_URL=http://127.0.0.1:8080
@@ -120,42 +66,20 @@ export LLAMA_CPP_MODEL=qwen3.5-4b
 PYTHONPATH=src python3 scripts/check_llama_cpp.py
 ```
 
-기본 정책:
+`LLAMA_CPP_BASE_URL`은 loopback 주소만 허용하고, 외부 endpoint는 차단하며, LLM이
+없으면 가짜 응답 없이 명확히 실패합니다.
 
-- `LLAMA_CPP_BASE_URL`은 loopback 주소만 허용합니다.
-- 외부 LLM endpoint는 기본 차단됩니다.
-- LLM이 없으면 가짜 응답으로 조용히 넘어가지 않고 명확히 실패합니다.
+## (선택) UI 다시 build
 
-## 6. local LLM 실행 확인
-
-`llama.cpp` 서버가 준비된 환경에서 실제 local LLM 경로를 확인합니다.
+이미 build된 UI가 포함되어 있으므로 보통은 필요 없습니다. `frontend/` source를
+수정한 경우에만 `src/pi_agent/web/static/`을 갱신합니다.
 
 ```bash
-export LLAMA_CPP_BASE_URL=http://127.0.0.1:8080
-export LLAMA_CPP_MODEL=qwen3.5-4b
-
-PYTHONPATH=src python3 scripts/run_coscientist_demo.py --case safe_demo --backend llama_cpp
-```
-
-예상 상태:
-
-```text
-completed
-```
-
-## 7. loopback 계약 검증
-
-PC1/PC2를 네트워크로 분리하기 전, 같은 public contract를 loopback에서 빠르게
-확인할 수 있습니다. 이 명령은 worker/client/report 계약과 public output
-검증을 확인합니다.
-
-```bash
-PYTHONPATH=src python3 scripts/run_loopback_contract_check.py \
-  --session-id local-check-install
+cd frontend && npm install && npm run build && cd ..
 ```
 
 ## 다음 단계
 
 - [usage.ko.md](usage.ko.md): CLI, Web UI, goal mode 사용
 - [examples.ko.md](examples.ko.md): 실행 예시
-- [two_machine_setup.ko.md](two_machine_setup.ko.md): PC1/PC2 연결
+- [two_machine_setup.ko.md](two_machine_setup.ko.md): 역할을 두 장비로 분리

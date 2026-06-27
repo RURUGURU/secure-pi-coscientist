@@ -11,12 +11,32 @@ from pi_agent.contracts.cards import COUNT_SUPPRESSION_THRESHOLD, SUPPRESSED_COU
 
 PUBLIC_ANALYSIS_SCOPE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:-]{2,95}$")
 
+# Small-cell suppression threshold bounds. A caller (PC1) may request a stricter
+# threshold, but never below the minimum (would expose small cells) nor above the
+# maximum (would over-suppress and hide real data behind a privacy-looking veil).
+MIN_SUPPRESS_BELOW = 5
+MAX_SUPPRESS_BELOW = 100
+
 # Allowlist for values that may be released verbatim as public count-table keys
 # (e.g. split/label classes). Single-character class codes like "0"/"1" are
 # allowed; anything with spaces or other characters (free-text diagnoses, names,
-# "Smith^John") is bucketed instead of leaking raw manifest cell values to PC1.
+# "Smith^John", leading-symbol labels) is bucketed instead of leaking raw
+# manifest cell values to PC1.
 PUBLIC_TABLE_KEY_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$")
 REDACTED_TABLE_KEY = "other_unreleased"
+
+
+def clamp_suppress_below(
+    requested: object,
+    *,
+    minimum: int = MIN_SUPPRESS_BELOW,
+    maximum: int = MAX_SUPPRESS_BELOW,
+) -> int:
+    try:
+        value = int(requested)
+    except (TypeError, ValueError):
+        value = minimum
+    return min(maximum, max(minimum, value))
 
 
 def _sanitize_count_keys(counts: dict[str, int]) -> dict[str, int]:
@@ -28,8 +48,15 @@ def _sanitize_count_keys(counts: dict[str, int]) -> dict[str, int]:
 
 
 def load_manifest(path: str) -> list[dict[str, str]]:
-    with Path(path).open("r", encoding="utf-8", newline="") as handle:
-        return list(csv.DictReader(handle))
+    # utf-8-sig strips a UTF-8 BOM so a leading column header (e.g. "patient_id")
+    # is not silently corrupted into "﻿patient_id" by Windows tooling, which
+    # would make per-row lookups return empty and defeat leakage/quality checks.
+    with Path(path).open("r", encoding="utf-8-sig", newline="") as handle:
+        reader = csv.DictReader(handle)
+        fieldnames = reader.fieldnames or []
+        if len(fieldnames) != len(set(fieldnames)):
+            raise ValueError("manifest_has_duplicate_columns")
+        return list(reader)
 
 
 def count_by(rows: Iterable[dict[str, str]], field: str) -> dict[str, int]:
@@ -63,7 +90,11 @@ def safe_count_table(
     return [{key_name: key, "n": count} for key, count in counts.items()], False
 
 
-def safe_count_metric(count: int | float, *, suppress_below: int = COUNT_SUPPRESSION_THRESHOLD) -> int | float | str:
+def safe_count_metric(
+    count: int | float,
+    *,
+    suppress_below: int = COUNT_SUPPRESSION_THRESHOLD,
+) -> int | float | str:
     """Return a public-safe count metric value.
 
     Accepts ``int`` or ``float`` counts (booleans are not counts) and applies the

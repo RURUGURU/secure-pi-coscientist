@@ -30,5 +30,5 @@ def is_authorized(headers: HTTPMessage, token: str | None) -> bool:
         return False
     auth = headers.get("Authorization", "")
     explicit = headers.get("X-PI-Agent-Token", "")
-    # Constant-time comparison to avoid leaking the token via timing.
+    # Constant-time comparison: a plain `==` leaks token bytes via response timing.
     return hmac.compare_digest(auth, f"Bearer {token}") or hmac.compare_digest(explicit, token)

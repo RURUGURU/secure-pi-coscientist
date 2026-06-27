@@ -205,6 +205,23 @@ class RemoteClientTests(unittest.TestCase):
         self.assertEqual("client_not_allowed", caught.exception.code)
         self.assertEqual(403, caught.exception.http_status)
 
+    def test_unsafe_worker_response_is_rejected_at_ingress(self) -> None:
+        # A compromised/buggy PC2 leaking a private path in an extra top-level
+        # field must be rejected by PC1 before it is returned to a caller.
+        ConfigurableHandler.payload = {
+            "status": "ok",
+            "command": "analyze_data",
+            "debug_manifest_path": "/data/fundus/private.csv",
+        }
+        with self.assertRaises(RemoteWorkerError) as caught:
+            self.client.run_step("analyze_data", {"manifest_id": "synthetic-demo"})
+        self.assertEqual("worker_unsafe_response", caught.exception.code)
+
+    def test_safe_worker_response_passes_ingress(self) -> None:
+        ConfigurableHandler.payload = {"status": "ok", "command": "analyze_data", "public_output_type": "DataAnalysisCard"}
+        response = self.client.run_step("analyze_data", {"manifest_id": "synthetic-demo"})
+        self.assertEqual("ok", response["status"])
+
     def test_http_409_proposal_hash_mismatch_remains_visible(self) -> None:
         ConfigurableHandler.status = HTTPStatus.CONFLICT
         ConfigurableHandler.payload = {"error": "proposal_hash_mismatch", "status": "failed"}

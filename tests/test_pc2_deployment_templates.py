@@ -115,7 +115,10 @@ class PC2DeploymentTemplateTests(unittest.TestCase):
 
             result = subprocess.run(
                 [
-                    "python3",
+                    # Use this interpreter (not PATH "python3") so the script's
+                    # sys.executable matches the value asserted below regardless of
+                    # the test runner (pytest vs unittest vs a multi-interpreter CI).
+                    sys.executable,
                     str(self.root / "scripts" / "prepare_pc2_runtime.py"),
                     "--repo-dir",
                     str(self.root),

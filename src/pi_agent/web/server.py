@@ -13,10 +13,14 @@ from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
 from pi_agent.contracts.cards import validate_public_data_analysis_card_payload, validate_public_report_card_payload
+from pi_agent.audit import audit
+from pi_agent.tls import maybe_wrap_server_socket
+from pi_agent.contracts.events import EVENT_SPECS
 from pi_agent.contracts.frontend import frontend_contract
 from pi_agent.contracts.release import PublicReleaseError, validate_public_payload
 from pi_agent.goals.approval import ProposalApprovalError
 from pi_agent.goals.store import GOAL_ID_RE, GoalStore
+from pi_agent.ratelimit import AuthThrottle
 from pi_agent.harness.coscientist import run_coscientist_demo
 from pi_agent.harness.trace import read_trace
 from pi_agent.remote.client import RemoteWorkerClient, RemoteWorkerError
@@ -25,20 +29,37 @@ from pi_agent.worker.commands import get_command_spec, list_command_specs
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 TRACE_ID_RE = re.compile(r"^demo-[0-9a-f]{12}$")
-MAX_REQUEST_BODY_BYTES = 1_000_000
+# A blocked-goal reason must be a short snake_case machine code; anything else
+# (uppercase/spaces/odd chars) is replaced before it is persisted/emitted.
 _SAFE_REASON_RE = re.compile(r"[a-z0-9_]{1,64}")
-# Blocked-goal reasons that are themselves registered public event types.
-_SPECIFIC_BLOCK_EVENT_TYPES = frozenset(
-    {
-        "insufficient_evidence",
-        "release_validation_failed",
-        "worker_unavailable",
-        "worker_protocol_error",
-        "worker_step_failed",
-        "worker_step_blocked",
-        "final_report_failed",
-    }
+
+# Public-event types that carry a single {"reason"} payload — the only shapes a
+# goal-block event may use. Worker/transport codes outside this set (e.g.
+# worker_unauthorized, client_not_allowed, worker_http_5xx, worker_unsafe_response)
+# are mapped to a generic block event so recording never raises an unknown-type
+# PublicReleaseError and desyncs the goal.
+_BLOCK_EVENT_TYPES = frozenset(
+    spec.event_type for spec in EVENT_SPECS if spec.required_payload_keys == ("reason",)
 )
+
+# [SECURITY][Risk:Medium][Scope:request_dos]
+# Hard ceiling on any request body. The browser-facing PI server only receives
+# small JSON (goals, proposals, report-finalize bundles); a much larger body, a
+# negative Content-Length, or a non-numeric header is treated as a bad request
+# instead of being read into memory or blocking the handler thread.
+MAX_REQUEST_BODY_BYTES = 5_000_000
+
+
+def validated_content_length(raw_value: str | None, *, limit: int = MAX_REQUEST_BODY_BYTES) -> int:
+    try:
+        length = int(raw_value or "0")
+    except (TypeError, ValueError):
+        raise ValueError("invalid_content_length")
+    if length < 0:
+        raise ValueError("invalid_content_length")
+    if length > limit:
+        raise ValueError("request_body_too_large")
+    return length
 
 
 def _is_relative_to(path: Path, root: Path) -> bool:
@@ -450,12 +471,37 @@ def _worker_public_outputs_are_release_safe(worker_result: dict[str, Any]) -> bo
     return True
 
 
+WORKER_RESULT_PUBLIC_FIELDS = (
+    "status",
+    "command",
+    "public_output_type",
+    "public_card",
+    "public_event",
+    "public_report",
+)
+
+
+def _public_worker_result_view(worker_result: dict[str, Any]) -> dict[str, Any]:
+    # [SECURITY][Risk:High][Scope:pc2_to_pc1_egress]
+    # Forward only the known public-contract fields to the browser. The remote
+    # client already release-validates the whole response, but rebuilding the
+    # view from an allowlist means PC1 never echoes unexpected worker keys even
+    # if the contract grows or a field slips past a future validator change.
+    return {key: worker_result[key] for key in WORKER_RESULT_PUBLIC_FIELDS if key in worker_result}
+
+
 def make_handler(output_root: str | Path):
     root = Path(output_root).resolve()
     goal_store = GoalStore(root / "goals")
+    auth_throttle = AuthThrottle()
 
     class CoScientistHandler(BaseHTTPRequestHandler):
         server_version = "PICoScientist/0.1"
+        # [SECURITY][Risk:Medium][Scope:slowloris]
+        # Bound how long a single client connection may stall during request
+        # read or response write so a slow/partial sender cannot pin a handler
+        # thread indefinitely.
+        timeout = 60
 
         def log_message(self, fmt: str, *args: Any) -> None:
             return
@@ -628,6 +674,7 @@ def make_handler(output_root: str | Path):
             except (ValueError, json.JSONDecodeError):
                 self._send_json({"error": "bad_request"}, HTTPStatus.BAD_REQUEST)
                 return
+            audit("goal_created", goal_id=goal.goal_id, client=self.client_address[0])
             self._send_json({"goal": goal.to_public_dict()}, HTTPStatus.CREATED)
 
         def _handle_goal_message(self, path: str) -> None:
@@ -703,6 +750,7 @@ def make_handler(output_root: str | Path):
             except (KeyError, ValueError, json.JSONDecodeError):
                 self._send_json({"error": "bad_request"}, HTTPStatus.BAD_REQUEST)
                 return
+            audit("proposal_approved", goal_id=goal_id, step_id=step_id, client=self.client_address[0])
             self._send_json({"goal": goal.to_public_dict()})
 
         def _handle_run_approved_step(self, path: str) -> None:
@@ -846,6 +894,14 @@ def make_handler(output_root: str | Path):
                 # before any worker response must leave the approved step retryable
                 # after an explicit operator resume.
                 consumed = goal_store.consume_approved_step(goal_id, proposal.step_id)
+                audit(
+                    "step_run",
+                    goal_id=goal_id,
+                    step_id=consumed.step_id,
+                    command=worker_command,
+                    status=worker_status,
+                    client=self.client_address[0],
+                )
                 goal_store.append_public_event(
                     goal_id,
                     "step_result_card",
@@ -891,15 +947,16 @@ def make_handler(output_root: str | Path):
                 return
 
             # Defense-in-depth: validate the ENTIRE worker_result envelope (not
-            # just its known public_* sub-objects) before echoing it to the
-            # browser, so any unexpected extra key cannot smuggle private data.
+            # just its known public_* sub-objects), then forward only the
+            # allowlisted public-contract fields to the browser, so no unexpected
+            # extra key can smuggle private data even if validation has a gap.
             try:
                 validate_public_payload(worker_result)
             except PublicReleaseError:
                 goal = self._mark_goal_blocked(goal_id, "release_validation_failed")
                 self._send_json({"error": "release_validation_failed", "goal": goal.to_public_dict()}, HTTPStatus.BAD_GATEWAY)
                 return
-            self._send_json({"goal": goal.to_public_dict(), "worker_result": worker_result})
+            self._send_json({"goal": goal.to_public_dict(), "worker_result": _public_worker_result_view(worker_result)})
 
         def _handle_finalize_report(self, path: str) -> None:
             if not self._is_authorized():
@@ -993,6 +1050,7 @@ def make_handler(output_root: str | Path):
                     },
                 )
                 goal = goal_store.update_goal(goal_id, status="completed", phase="completed", blocked_reason=None)
+                audit("final_report", goal_id=goal_id, status="completed", client=self.client_address[0])
             except RemoteWorkerError as exc:
                 goal = self._mark_goal_blocked(goal_id, exc.code)
                 status = HTTPStatus.SERVICE_UNAVAILABLE if exc.code == "worker_unavailable" else HTTPStatus.BAD_GATEWAY
@@ -1004,15 +1062,16 @@ def make_handler(output_root: str | Path):
                 return
 
             # Defense-in-depth: validate the ENTIRE worker_result envelope (not
-            # just its known public_* sub-objects) before echoing it to the
-            # browser, so any unexpected extra key cannot smuggle private data.
+            # just its known public_* sub-objects), then forward only the
+            # allowlisted public-contract fields to the browser, so no unexpected
+            # extra key can smuggle private data even if validation has a gap.
             try:
                 validate_public_payload(worker_result)
             except PublicReleaseError:
                 goal = self._mark_goal_blocked(goal_id, "release_validation_failed")
                 self._send_json({"error": "release_validation_failed", "goal": goal.to_public_dict()}, HTTPStatus.BAD_GATEWAY)
                 return
-            self._send_json({"goal": goal.to_public_dict(), "worker_result": worker_result})
+            self._send_json({"goal": goal.to_public_dict(), "worker_result": _public_worker_result_view(worker_result)})
 
         def _handle_acknowledge_data_review(self, path: str) -> None:
             if not self._is_authorized():
@@ -1089,24 +1148,40 @@ def make_handler(output_root: str | Path):
 
         def _mark_goal_blocked(self, goal_id: str, reason: str):
             # Worker/transport error codes (e.g. worker_unauthorized, worker_http_502)
-            # are NOT registered public event types. Using them verbatim as an
+            # are NOT registered public event types; using one verbatim as an
             # event_type raised PublicReleaseError inside append_public_event and
-            # crashed the handler. Sanitize the reason and only use it as the event
-            # type when it is a registered blocked-event type; otherwise fall back
-            # to the generic "goal_blocked" event.
+            # crashed the handler. Sanitize the reason, map unknown codes to a
+            # registered block event, and make recording best-effort so it can
+            # never raise out of an except block and desync the goal. The precise
+            # (sanitized) reason stays authoritative on the goal + event payload.
             clean_reason = reason if _SAFE_REASON_RE.fullmatch(reason or "") else "worker_error"
-            event_type = clean_reason if clean_reason in _SPECIFIC_BLOCK_EVENT_TYPES else "goal_blocked"
             goal = goal_store.update_goal(goal_id, status="blocked", phase="blocked", blocked_reason=clean_reason)
-            goal_store.append_public_event(goal_id, event_type, {"reason": clean_reason})
+            event_type = clean_reason if clean_reason in _BLOCK_EVENT_TYPES else "worker_unavailable"
+            try:
+                goal_store.append_public_event(goal_id, event_type, {"reason": clean_reason})
+            except Exception:
+                pass
+            audit("goal_blocked", goal_id=goal_id, reason=clean_reason, client=self.client_address[0])
             return goal
 
         def _read_json_body(self) -> dict[str, Any]:
-            length = int(self.headers.get("Content-Length", "0"))
-            if length < 0 or length > MAX_REQUEST_BODY_BYTES:
-                raise ValueError("request body too large")
+            length = validated_content_length(self.headers.get("Content-Length"))
             raw = self.rfile.read(length).decode("utf-8")
+            # [SECURITY][Risk:High][Scope:csrf]
+            # Require application/json. A browser cross-site form can only send
+            # text/plain / urlencoded / multipart as a "simple request" (no CORS
+            # preflight), so enforcing JSON blocks form-based CSRF on these
+            # state-changing endpoints. Checked BEFORE the empty-body shortcut so a
+            # zero/whitespace-body form (e.g. against finalize-report) cannot
+            # bypass it. A body with no Content-Type at all is allowed only when it
+            # is empty (no forgeable content rides along).
+            media_type = self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
+            if media_type and media_type != "application/json":
+                raise ValueError("content_type_must_be_application_json")
             if not raw.strip():
                 return {}
+            if media_type != "application/json":
+                raise ValueError("content_type_must_be_application_json")
             parsed = json.loads(raw)
             if not isinstance(parsed, dict):
                 raise ValueError("request body must be a JSON object")
@@ -1130,10 +1205,44 @@ def make_handler(output_root: str | Path):
             expected = os.environ.get("PI_AGENT_WEB_TOKEN")
             if not expected:
                 return True
+            client_ip = self.client_address[0]
+            # During a lockout every attempt fails regardless of the token, so a
+            # brute-forcer cannot make progress within the window.
+            if auth_throttle.is_locked(client_ip):
+                audit("web_auth_locked", client=client_ip)
+                return False
             auth = self.headers.get("Authorization", "")
             token = self.headers.get("X-PI-Agent-Token", "")
-            # Constant-time comparison to avoid leaking the web token via timing.
-            return hmac.compare_digest(auth, f"Bearer {expected}") or hmac.compare_digest(token, expected)
+            # Constant-time comparison to avoid leaking the token via timing.
+            ok = hmac.compare_digest(auth, f"Bearer {expected}") or hmac.compare_digest(token, expected)
+            if ok:
+                auth_throttle.register_success(client_ip)
+            else:
+                auth_throttle.register_failure(client_ip)
+                # Log only the path (no query string) so a future query param
+                # never lands raw in the audit log.
+                audit("web_auth_denied", client=client_ip, path=urlparse(self.path).path[:128])
+            return ok
+
+        # [SECURITY][Risk:Medium][Scope:browser_hardening]
+        # Sent on every response. The CSP keeps the operator console to
+        # same-origin scripts/connections (the Vite bundle has no inline script;
+        # React inline style attributes need style 'unsafe-inline'; the favicon
+        # is a data: URI). frame-ancestors/X-Frame-Options block clickjacking.
+        SECURITY_HEADERS = {
+            "X-Content-Type-Options": "nosniff",
+            "X-Frame-Options": "DENY",
+            "Referrer-Policy": "no-referrer",
+            "Content-Security-Policy": (
+                "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+                "script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; "
+                "frame-ancestors 'none'"
+            ),
+        }
+
+        def _apply_security_headers(self) -> None:
+            for name, value in self.SECURITY_HEADERS.items():
+                self.send_header(name, value)
 
         def _send_file(self, path: Path, content_type: str) -> None:
             if not path.exists():
@@ -1143,6 +1252,7 @@ def make_handler(output_root: str | Path):
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(data)))
+            self._apply_security_headers()
             self.end_headers()
             self.wfile.write(data)
 
@@ -1167,6 +1277,7 @@ def make_handler(output_root: str | Path):
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Cache-Control", "no-store")
             self.send_header("Content-Length", str(len(data)))
+            self._apply_security_headers()
             self.end_headers()
             self.wfile.write(data)
 
@@ -1179,7 +1290,9 @@ def run_server(host: str = "127.0.0.1", port: int = 8765, output_root: str | Pat
     validate_web_bind_security(host)
     handler = make_handler(output_root)
     server = ThreadingHTTPServer((host, port), handler)
-    print(f"PI Agent Co-Scientist web demo: http://{host}:{port}")
+    tls_on = maybe_wrap_server_socket(server, "PI_AGENT_WEB")
+    scheme = "https" if tls_on else "http"
+    print(f"PI Agent Co-Scientist web demo: {scheme}://{host}:{port}")
     print("Press Ctrl+C to stop.")
     try:
         server.serve_forever()

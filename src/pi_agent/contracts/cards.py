@@ -30,6 +30,19 @@ _PUBLIC_TABLE_NUMERIC_METRIC_COLUMNS: frozenset[str] = frozenset(
     {"auc", "accuracy", "sensitivity", "specificity"}
 )
 
+# Total-like metric names used to detect complement/differencing small cells.
+_TOTAL_METRIC_NAMES = (
+    "n_rows",
+    "n_total",
+    "n_samples",
+    "n_records",
+    "n_patients",
+    "n_cases",
+    "n_examples",
+    "n_subjects",
+    "n_observations",
+)
+
 
 def _public_table_key_value_is_allowed(value: Any) -> bool:
     if value == SUPPRESSED_COUNT:
@@ -49,27 +62,56 @@ def _validate_public_count_value(name: str, value: Any, path: str) -> None:
         raise PublicReleaseError(f"public_release_blocked:boolean_count:{path}.{name}")
     if isinstance(value, (int, float)):
         # [SECURITY][Risk:High][Scope:small_cell_suppression]
-        # Float counts (e.g. 3.0, 2.0) must be subject to the same small-cell
-        # policy as ints; otherwise a count serialized as a float would bypass
-        # suppression. NaN/Inf are rejected outright as non-aggregate values.
+        # Float counts (e.g. 3.0, 2.0) get the same small-cell policy as ints so a
+        # count serialized as a float cannot bypass suppression. NaN/Inf are
+        # rejected outright as non-aggregate values.
         if isinstance(value, float) and not math.isfinite(value):
             raise PublicReleaseError(f"public_release_blocked:non_finite_count:{path}.{name}")
         if value < 0:
             raise PublicReleaseError(f"public_release_blocked:negative_count:{path}.{name}")
-        # Count-like metrics can bypass table-level suppression unless checked at
-        # the card boundary. Positive counts below the release threshold must be
-        # represented as "suppressed" before PC2 sends them to PC1.
         if 0 < value < COUNT_SUPPRESSION_THRESHOLD:
             raise PublicReleaseError(f"public_release_blocked:small_count:{path}.{name}")
+        return
+    # [SECURITY][Risk:High][Scope:fail_closed_count]
+    # A count must be an int/float or the literal "suppressed". Any other type
+    # (numeric string "4", None, list, dict) is a release violation, not a no-op.
+    raise PublicReleaseError(f"public_release_blocked:non_numeric_count:{path}.{name}")
 
 
 def _validate_public_count_metrics(metrics: Any, path: str) -> None:
+    # Permissive on type here (the generic recursive scan pre-checks the type);
+    # the card/report validators below fail closed on a wrong container type.
     if not isinstance(metrics, dict):
         return
     for key, value in metrics.items():
         metric_name = str(key)
         if _is_count_metric_name(metric_name):
             _validate_public_count_value(metric_name, value, path)
+
+
+def _validate_metric_complement_small_cells(metrics: Any, path: str) -> None:
+    # [SECURITY][Risk:High][Scope:complement_differencing]
+    # When a total (n_rows/n_total/...) and a missing_* count are both released as
+    # visible integers, the complement total - missing_X = records that HAVE field
+    # X can be a protected small cell even though both endpoints clear the
+    # threshold (e.g. n_rows=100, missing_label=98 -> only 2 labeled rows).
+    if not isinstance(metrics, dict):
+        return
+    missing = {
+        str(k): v
+        for k, v in metrics.items()
+        if str(k).startswith("missing_") and isinstance(v, int) and not isinstance(v, bool)
+    }
+    if not missing:
+        return
+    for total_name in _TOTAL_METRIC_NAMES:
+        total = metrics.get(total_name)
+        if isinstance(total, bool) or not isinstance(total, int):
+            continue
+        for name, value in missing.items():
+            present = total - value
+            if 0 < present < COUNT_SUPPRESSION_THRESHOLD:
+                raise PublicReleaseError(f"public_release_blocked:complement_small_cell:{path}.{name}")
 
 
 def _has_numeric_public_count_metric(metrics: Any) -> bool:
@@ -89,10 +131,14 @@ def _has_numeric_public_count_metric(metrics: Any) -> bool:
 
 
 def _validate_public_table_rows(rows: Any, path: str) -> None:
+    # Permissive on container type here (the generic scan pre-checks). The
+    # card/report validators below fail closed on a non-list rows container.
     if not isinstance(rows, list):
         return
     for row_index, row in enumerate(rows):
         if not isinstance(row, dict):
+            # A non-dict row carries no columns to leak structurally; any string
+            # content is still caught by the regex text scan in validate_public_payload.
             continue
         row_path = f"{path}[{row_index}]"
         if "n" not in row:
@@ -158,14 +204,24 @@ def _rows_mix_visible_and_suppressed_counts(rows: Any) -> bool:
 def validate_public_data_analysis_card_payload(payload: dict[str, Any]) -> None:
     """Validate DataAnalysisCard-specific release invariants."""
 
-    _validate_public_count_metrics(payload.get("metrics", {}), "$.metrics")
+    metrics = payload.get("metrics", {})
+    # [SECURITY][Risk:High][Scope:fail_closed_container]
+    # A wrong container type must not silently skip the count/suppression checks.
+    if not isinstance(metrics, dict):
+        raise PublicReleaseError("public_release_blocked:metrics_not_object:$.metrics")
+    _validate_public_count_metrics(metrics, "$.metrics")
+    _validate_metric_complement_small_cells(metrics, "$.metrics")
 
     tables = payload.get("tables", [])
-    if isinstance(tables, list):
-        for table_index, table in enumerate(tables):
-            if not isinstance(table, dict):
-                continue
-            _validate_public_table_rows(table.get("rows", []), f"$.tables[{table_index}].rows")
+    if not isinstance(tables, list):
+        raise PublicReleaseError("public_release_blocked:tables_not_list:$.tables")
+    for table_index, table in enumerate(tables):
+        if not isinstance(table, dict):
+            raise PublicReleaseError(f"public_release_blocked:table_not_object:$.tables[{table_index}]")
+        rows = table.get("rows", [])
+        if not isinstance(rows, list):
+            raise PublicReleaseError(f"public_release_blocked:rows_not_list:$.tables[{table_index}].rows")
+        _validate_public_table_rows(rows, f"$.tables[{table_index}].rows")
 
 
 def validate_public_report_card_payload(payload: dict[str, Any]) -> None:
@@ -174,29 +230,36 @@ def validate_public_report_card_payload(payload: dict[str, Any]) -> None:
     validate_public_payload(payload)
     has_numeric_total = False
     sections = payload.get("sections", [])
-    if isinstance(sections, list):
-        for section_index, section in enumerate(sections):
-            if not isinstance(section, dict):
-                continue
-            metrics = section.get("metrics", {})
-            _validate_public_count_metrics(metrics, f"$.sections[{section_index}].metrics")
-            has_numeric_total = has_numeric_total or _has_numeric_public_count_metric(metrics)
-            # [SECURITY][Risk:High][Scope:report_boundary]
-            # PC1 must not trust a remote worker's final report blindly. Report
-            # sections can mirror DataAnalysisCard fields, so count-like metrics
-            # need the same small-cell release policy at the PC1 receive boundary.
+    if not isinstance(sections, list):
+        raise PublicReleaseError("public_release_blocked:sections_not_list:$.sections")
+    for section_index, section in enumerate(sections):
+        if not isinstance(section, dict):
+            raise PublicReleaseError(f"public_release_blocked:section_not_object:$.sections[{section_index}]")
+        metrics = section.get("metrics", {})
+        if not isinstance(metrics, dict):
+            raise PublicReleaseError(f"public_release_blocked:metrics_not_object:$.sections[{section_index}].metrics")
+        _validate_public_count_metrics(metrics, f"$.sections[{section_index}].metrics")
+        _validate_metric_complement_small_cells(metrics, f"$.sections[{section_index}].metrics")
+        has_numeric_total = has_numeric_total or _has_numeric_public_count_metric(metrics)
+        # [SECURITY][Risk:High][Scope:report_boundary]
+        # PC1 must not trust a remote worker's final report blindly. Report
+        # sections can mirror DataAnalysisCard fields, so count-like metrics
+        # need the same small-cell release policy at the PC1 receive boundary.
 
     charts = payload.get("charts", [])
     has_mixed_visible_and_suppressed_counts = False
-    if isinstance(charts, list):
-        for chart_index, chart in enumerate(charts):
-            if not isinstance(chart, dict):
-                continue
-            rows = chart.get("rows", [])
-            _validate_public_table_rows(rows, f"$.charts[{chart_index}].rows")
-            has_mixed_visible_and_suppressed_counts = (
-                has_mixed_visible_and_suppressed_counts or _rows_mix_visible_and_suppressed_counts(rows)
-            )
+    if not isinstance(charts, list):
+        raise PublicReleaseError("public_release_blocked:charts_not_list:$.charts")
+    for chart_index, chart in enumerate(charts):
+        if not isinstance(chart, dict):
+            raise PublicReleaseError(f"public_release_blocked:chart_not_object:$.charts[{chart_index}]")
+        rows = chart.get("rows", [])
+        if not isinstance(rows, list):
+            raise PublicReleaseError(f"public_release_blocked:rows_not_list:$.charts[{chart_index}].rows")
+        _validate_public_table_rows(rows, f"$.charts[{chart_index}].rows")
+        has_mixed_visible_and_suppressed_counts = (
+            has_mixed_visible_and_suppressed_counts or _rows_mix_visible_and_suppressed_counts(rows)
+        )
 
     if has_numeric_total and has_mixed_visible_and_suppressed_counts:
         raise PublicReleaseError("public_release_blocked:report_cross_card_small_cell_reconstruction")
@@ -215,6 +278,7 @@ def _scan_release_invariants(value: Any, path: str) -> None:
         metrics = value.get("metrics")
         if isinstance(metrics, dict):
             _validate_public_count_metrics(metrics, f"{path}.metrics")
+            _validate_metric_complement_small_cells(metrics, f"{path}.metrics")
 
         rows = value.get("rows")
         if isinstance(rows, list):

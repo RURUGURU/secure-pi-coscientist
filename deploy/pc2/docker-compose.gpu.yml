@@ -5,6 +5,12 @@ services:
     network_mode: host
     gpus: all
     restart: unless-stopped
+    # [SECURITY] Do not silently re-pull a moved tag once the (ideally
+    # digest-pinned) image is present locally, and never let the container gain
+    # new privileges. The model GGUF stays on the bind-mounted HF cache.
+    pull_policy: missing
+    security_opt:
+      - "no-new-privileges:true"
     volumes:
       - type: bind
         source: ${HF_CACHE_DIR}

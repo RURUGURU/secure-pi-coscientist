@@ -9,6 +9,9 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlparse
 
+from pi_agent.audit import audit
+from pi_agent.ratelimit import AuthThrottle
+from pi_agent.tls import maybe_wrap_server_socket
 from pi_agent.addons.class_balance import ClassBalanceAddon
 from pi_agent.addons.dataset_preflight import DatasetPreflightAddon
 from pi_agent.addons.error_analysis import ErrorAnalysisAddon
@@ -29,6 +32,25 @@ class WorkerInputError(ValueError):
     def __init__(self, code: str) -> None:
         super().__init__(code)
         self.code = code
+
+
+# [SECURITY][Risk:Medium][Scope:request_dos]
+# Hard ceiling on the PC1->PC2 request body. Worker commands carry small JSON
+# (ids, public evidence refs). A larger body, a negative Content-Length, or a
+# non-numeric header is rejected before it is read into memory.
+MAX_REQUEST_BODY_BYTES = 5_000_000
+
+
+def validated_content_length(raw_value: str | None, *, limit: int = MAX_REQUEST_BODY_BYTES) -> int:
+    try:
+        length = int(raw_value or "0")
+    except (TypeError, ValueError):
+        raise ValueError("invalid_content_length")
+    if length < 0:
+        raise ValueError("invalid_content_length")
+    if length > limit:
+        raise ValueError("request_body_too_large")
+    return length
 
 
 def _json_bytes(payload: dict[str, Any]) -> bytes:
@@ -95,9 +117,6 @@ def _public_gpu_status() -> dict[str, str]:
     if os.environ.get("PI_AGENT_GPU_HINT"):
         return {"status": "configured", "summary": "PC2 operator reported GPU mode"}
     return {"status": "not_reported", "summary": "GPU status is not reported by the worker process"}
-
-
-MAX_REQUEST_BODY_BYTES = 1_000_000
 
 
 def _compact_public_text(value: str, *, max_chars: int = 420) -> str:
@@ -332,18 +351,44 @@ def make_worker_handler(
     dataset_registry = dataset_manifests if dataset_manifests is not None else {}
     metrics_registry = metrics_files if metrics_files is not None else {}
     public_artifact_registry = {key: Path(value) for key, value in (public_artifacts or {}).items()}
+    auth_throttle = AuthThrottle()
 
     class PIWorkerHandler(BaseHTTPRequestHandler):
         server_version = "PIAgentSecureWorker/0.1"
+        # [SECURITY][Risk:Medium][Scope:slowloris]
+        # Bound stalled request-read/response-write time. Generous enough for a
+        # slow local LLM round trip (CPU time during inference is not socket I/O,
+        # so it is not affected) while still capping truly stuck connections.
+        timeout = 120
 
         def log_message(self, fmt: str, *args: Any) -> None:
             return
 
+        def _passes_auth(self, *, path: str) -> bool:
+            client_ip = self.client_address[0]
+            if not is_client_allowed(client_ip, client_allowlist):
+                audit("worker_client_denied", client=client_ip, path=path)
+                self._send_json({"error": "client_not_allowed"}, HTTPStatus.FORBIDDEN)
+                return False
+            if auth_throttle.is_locked(client_ip):
+                audit("worker_auth_locked", client=client_ip, path=path)
+                self._send_json({"error": "too_many_auth_failures"}, HTTPStatus.TOO_MANY_REQUESTS)
+                return False
+            if not is_authorized(self.headers, expected_token):
+                auth_throttle.register_failure(client_ip)
+                audit("worker_auth_denied", client=client_ip, path=path)
+                self._send_json({"error": "unauthorized"}, HTTPStatus.UNAUTHORIZED)
+                return False
+            auth_throttle.register_success(client_ip)
+            return True
+
         def do_GET(self) -> None:
             parsed = urlparse(self.path)
             if parsed.path == "/api/health":
-                # Restrict reconnaissance: only allowlisted clients (default
-                # loopback) may read the worker command/registry/LLM topology.
+                # [SECURITY][Risk:Medium][Scope:worker_fingerprinting]
+                # Gate health behind the client IP allowlist (like the other
+                # routes) so an arbitrary external host cannot fingerprint the
+                # command set, registry sizes, and GPU/LLM status.
                 if not is_client_allowed(self.client_address[0], client_allowlist):
                     self._send_json({"error": "client_not_allowed"}, HTTPStatus.FORBIDDEN)
                     return
@@ -368,11 +413,7 @@ def make_worker_handler(
                 return
 
             if parsed.path.startswith("/api/artifacts/"):
-                if not is_client_allowed(self.client_address[0], client_allowlist):
-                    self._send_json({"error": "client_not_allowed"}, HTTPStatus.FORBIDDEN)
-                    return
-                if not is_authorized(self.headers, expected_token):
-                    self._send_json({"error": "unauthorized"}, HTTPStatus.UNAUTHORIZED)
+                if not self._passes_auth(path="/api/artifacts/"):
                     return
                 artifact_id = unquote(parsed.path.removeprefix("/api/artifacts/"))
                 status, payload = _load_public_artifact(artifact_id, public_artifact_registry)
@@ -386,11 +427,7 @@ def make_worker_handler(
             if parsed.path != "/api/worker/step":
                 self._send_json({"error": "not_found"}, HTTPStatus.NOT_FOUND)
                 return
-            if not is_client_allowed(self.client_address[0], client_allowlist):
-                self._send_json({"error": "client_not_allowed"}, HTTPStatus.FORBIDDEN)
-                return
-            if not is_authorized(self.headers, expected_token):
-                self._send_json({"error": "unauthorized"}, HTTPStatus.UNAUTHORIZED)
+            if not self._passes_auth(path="/api/worker/step"):
                 return
 
             try:
@@ -410,12 +447,17 @@ def make_worker_handler(
                 metrics_files=metrics_registry,
                 llm_backend=llm_backend,
             )
+            audit(
+                "worker_dispatch",
+                command=command,
+                status=str(response.get("status", "")) if isinstance(response, dict) else "",
+                http=int(status),
+                client=self.client_address[0],
+            )
             self._send_json(response, status)
 
         def _read_json_body(self) -> dict[str, Any]:
-            length = int(self.headers.get("Content-Length", "0"))
-            if length < 0 or length > MAX_REQUEST_BODY_BYTES:
-                raise ValueError("request body too large")
+            length = validated_content_length(self.headers.get("Content-Length"))
             raw = self.rfile.read(length).decode("utf-8")
             if not raw.strip():
                 raise ValueError("empty request body")
@@ -456,7 +498,9 @@ def run_worker_server(
         llm_backend=llm_backend,
     )
     server = ThreadingHTTPServer((host, port), handler)
-    print(f"PI Agent secure worker: http://{host}:{port}")
+    tls_on = maybe_wrap_server_socket(server, "PI_AGENT_WORKER")
+    scheme = "https" if tls_on else "http"
+    print(f"PI Agent secure worker: {scheme}://{host}:{port}")
     print(f"Allowed clients: {', '.join(sorted(allowed_clients))}")
     print("Press Ctrl+C to stop.")
     try:

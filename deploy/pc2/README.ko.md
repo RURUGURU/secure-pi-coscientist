@@ -160,6 +160,35 @@ loginctl enable-linger "$USER"
 
 `enable-linger` 권한이 없으면 관리자에게 요청합니다.
 
+### 공급망 고정 (supply chain pinning)
+
+GPU 이미지는 코드를 실행하고, GGUF는 신뢰 추론 코어입니다. 가변 태그
+(`:server-cuda`)나 repo ref는 업스트림에서 백도어 빌드로 바뀔 수 있고, 그러면
+다음 배포에서 조용히 로드됩니다. production에서는 아래를 고정합니다.
+
+1. 이미지를 **immutable digest**로 고정합니다.
+
+   ```bash
+   docker buildx imagetools inspect ghcr.io/ggml-org/llama.cpp:server-cuda
+   # 신뢰하는 digest를 env-file에 고정
+   # LLAMA_CPP_IMAGE=ghcr.io/ggml-org/llama.cpp:server-cuda@sha256:<digest>
+   ```
+
+2. 다운로드된 GGUF의 **SHA256**을 확인하고 `LLAMA_CPP_GGUF_SHA256`에 기록한 뒤,
+   serve 전에 검증 스크립트로 자동 확인합니다.
+
+   ```bash
+   # 기대 해시를 env에 기록한 상태에서:
+   PYTHONPATH=src python3 scripts/verify_model_integrity.py
+   # 정상: model_integrity=ok / 불일치: model_integrity=mismatch(비정상 종료)
+   # 미설정 시 model_integrity=not_pinned 으로 현재 해시를 출력만 합니다.
+   ```
+
+`docker-compose.gpu.yml`은 `pull_policy: missing`과 `no-new-privileges`를
+적용합니다. 따라서 이미지가 이미 로컬에 있으면 이동된 태그가 자동으로 다시
+pull되지 않고, 컨테이너는 추가 권한을 얻지 못합니다. 추가로 cap drop이나
+read-only rootfs가 필요하면 사용 중인 GPU 런타임에서 검증한 뒤 적용합니다.
+
 ## 4. PC2 readiness 확인
 
 ```bash
