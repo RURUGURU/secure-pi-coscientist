@@ -90,11 +90,23 @@ class FakeWorkerHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    # When set, the worker rejects POSTs with this HTTP status (simulates a PC2
+    # auth/transport failure such as 401/403/502).
+    force_post_status: int | None = None
+
     def do_POST(self) -> None:
         type(self).last_headers = {key: value for key, value in self.headers.items()}
         length = int(self.headers.get("Content-Length", "0"))
         raw = self.rfile.read(length).decode("utf-8")
         type(self).last_body = json.loads(raw) if raw else {}
+        if type(self).force_post_status is not None:
+            data = json.dumps({"error": "unauthorized"}).encode("utf-8")
+            self.send_response(type(self).force_post_status)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
         data = json.dumps(type(self).payload, ensure_ascii=False, sort_keys=True).encode("utf-8")
         self.send_response(HTTPStatus.OK)
         self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -173,6 +185,60 @@ class WebGoalFlowTests(unittest.TestCase):
             conn.request(method, path, body=raw_body, headers=request_headers)
             response = conn.getresponse()
             return response.status, response.read().decode("utf-8")
+        finally:
+            conn.close()
+
+    def test_worker_auth_failure_blocks_goal_without_crashing(self) -> None:
+        # Regression: a PC2 401/403 maps to an unregistered worker code; blocking
+        # the goal must not raise an unknown-event-type error out of the except
+        # block (which would drop the connection and desync the goal).
+        worker, worker_thread, worker_url = self._start_fake_worker()
+        old_url = os.environ.get("PI_WORKER_URL")
+        old_tok = os.environ.get("PI_AGENT_WORKER_TOKEN")
+        os.environ["PI_WORKER_URL"] = worker_url
+        os.environ["PI_AGENT_WORKER_TOKEN"] = "worker-token"
+        try:
+            goal = self._create_goal()
+            proposal = self._propose_step(goal["goal_id"])
+            self._request(
+                "POST",
+                f"/api/goals/{goal['goal_id']}/approve-proposal",
+                {"step_id": proposal["step_id"], "proposal_hash": proposal["proposal_hash"]},
+            )
+            FakeWorkerHandler.force_post_status = 401
+            status, payload = self._request(
+                "POST",
+                f"/api/goals/{goal['goal_id']}/run-approved-step",
+                {"step_id": proposal["step_id"], "proposal_hash": proposal["proposal_hash"]},
+            )
+            # A clean error response is returned (not a dropped connection) and the
+            # goal is consistently blocked.
+            self.assertEqual(502, status)
+            self.assertEqual("worker_unauthorized", payload["error"])
+            self.assertEqual("blocked", payload["goal"]["status"])
+        finally:
+            FakeWorkerHandler.force_post_status = None
+            worker.shutdown()
+            worker.server_close()
+            worker_thread.join(timeout=5)
+            if old_url is None:
+                os.environ.pop("PI_WORKER_URL", None)
+            else:
+                os.environ["PI_WORKER_URL"] = old_url
+            if old_tok is None:
+                os.environ.pop("PI_AGENT_WORKER_TOKEN", None)
+            else:
+                os.environ["PI_AGENT_WORKER_TOKEN"] = old_tok
+
+    def test_empty_body_with_form_content_type_is_rejected_csrf(self) -> None:
+        # MED-1: a zero/whitespace body with a non-JSON content type (a browser
+        # form simple-request) must be rejected before the empty-body shortcut.
+        conn = http.client.HTTPConnection(self.host, self.port, timeout=10)
+        try:
+            conn.request("POST", "/api/goals", body=b"", headers={"Content-Type": "text/plain"})
+            response = conn.getresponse()
+            response.read()
+            self.assertEqual(400, response.status)
         finally:
             conn.close()
 

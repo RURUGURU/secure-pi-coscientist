@@ -15,6 +15,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 from pi_agent.contracts.cards import validate_public_data_analysis_card_payload, validate_public_report_card_payload
 from pi_agent.audit import audit
 from pi_agent.tls import maybe_wrap_server_socket
+from pi_agent.contracts.events import EVENT_SPECS
 from pi_agent.contracts.frontend import frontend_contract
 from pi_agent.contracts.release import PublicReleaseError, validate_public_payload
 from pi_agent.goals.approval import ProposalApprovalError
@@ -27,6 +28,15 @@ from pi_agent.worker.commands import get_command_spec, list_command_specs
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 TRACE_ID_RE = re.compile(r"^demo-[0-9a-f]{12}$")
+
+# Public-event types that carry a single {"reason"} payload — the only shapes a
+# goal-block event may use. Worker/transport codes outside this set (e.g.
+# worker_unauthorized, client_not_allowed, worker_http_5xx, worker_unsafe_response)
+# are mapped to a generic block event so recording never raises an unknown-type
+# PublicReleaseError and desyncs the goal.
+_BLOCK_EVENT_TYPES = frozenset(
+    spec.event_type for spec in EVENT_SPECS if spec.required_payload_keys == ("reason",)
+)
 
 # [SECURITY][Risk:Medium][Scope:request_dos]
 # Hard ceiling on any request body. The browser-facing PI server only receives
@@ -1113,22 +1123,35 @@ def make_handler(output_root: str | Path):
 
         def _mark_goal_blocked(self, goal_id: str, reason: str):
             goal = goal_store.update_goal(goal_id, status="blocked", phase="blocked", blocked_reason=reason)
-            goal_store.append_public_event(goal_id, reason, {"reason": reason})
+            # The precise reason is authoritative on the goal (blocked_reason) and
+            # echoed in the event payload. The event TYPE must be a registered
+            # public-event spec, so unknown worker/transport codes are mapped to a
+            # generic block event. Event recording is best-effort: it must never
+            # raise out of an except block and kill the handler / desync the goal.
+            event_type = reason if reason in _BLOCK_EVENT_TYPES else "worker_unavailable"
+            try:
+                goal_store.append_public_event(goal_id, event_type, {"reason": reason})
+            except Exception:
+                pass
             audit("goal_blocked", goal_id=goal_id, reason=reason, client=self.client_address[0])
             return goal
 
         def _read_json_body(self) -> dict[str, Any]:
             length = validated_content_length(self.headers.get("Content-Length"))
             raw = self.rfile.read(length).decode("utf-8")
+            # [SECURITY][Risk:High][Scope:csrf]
+            # Require application/json. A browser cross-site form can only send
+            # text/plain / urlencoded / multipart as a "simple request" (no CORS
+            # preflight), so enforcing JSON blocks form-based CSRF on these
+            # state-changing endpoints. Checked BEFORE the empty-body shortcut so a
+            # zero/whitespace-body form (e.g. against finalize-report) cannot
+            # bypass it. A body with no Content-Type at all is allowed only when it
+            # is empty (no forgeable content rides along).
+            media_type = self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
+            if media_type and media_type != "application/json":
+                raise ValueError("content_type_must_be_application_json")
             if not raw.strip():
                 return {}
-            # [SECURITY][Risk:High][Scope:csrf]
-            # Require application/json for any request body. A browser cross-site
-            # form can only send text/plain / urlencoded / multipart as a "simple
-            # request" (no CORS preflight), so enforcing JSON blocks form-based
-            # CSRF against these state-changing endpoints. All first-party clients
-            # already set this header.
-            media_type = self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
             if media_type != "application/json":
                 raise ValueError("content_type_must_be_application_json")
             parsed = json.loads(raw)
@@ -1159,7 +1182,9 @@ def make_handler(output_root: str | Path):
             # Constant-time comparison to avoid leaking the token via timing.
             ok = hmac.compare_digest(auth, f"Bearer {expected}") or hmac.compare_digest(token, expected)
             if not ok:
-                audit("web_auth_denied", client=self.client_address[0], path=self.path[:128])
+                # Log only the path (no query string) so a future query param
+                # never lands raw in the audit log.
+                audit("web_auth_denied", client=self.client_address[0], path=urlparse(self.path).path[:128])
             return ok
 
         # [SECURITY][Risk:Medium][Scope:browser_hardening]

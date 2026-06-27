@@ -394,7 +394,16 @@ class GoalStore:
         # the retry-after-resume flow) is unchanged; production can bound the
         # window between approval and execution.
         exec_ttl = _approval_exec_ttl_seconds()
-        if exec_ttl is not None and time.time() > proposal.approved_at_unix + exec_ttl:
+        # Skip the TTL while the step is paused waiting for the local LLM: that is
+        # a system-not-ready pause, not operator delay, and the run handler retries
+        # it. Counting it would expire a legitimately-approved step and deadlock
+        # (re-approval is rejected as already-approved). The TTL still bounds the
+        # approval -> first execution window (phase is "running" then).
+        if (
+            exec_ttl is not None
+            and goal.phase != "waiting_for_llm"
+            and time.time() > proposal.approved_at_unix + exec_ttl
+        ):
             raise ProposalApprovalError("approval_execution_expired")
         return proposal
 
@@ -454,11 +463,15 @@ class GoalStore:
         # rename on POSIX — so a crash never leaves a half-written goal/proposal
         # that would desync approval state. Callers hold the goal-store lock.
         tmp = path.with_name(f".{path.name}.tmp-{os.getpid()}")
-        with tmp.open("w", encoding="utf-8") as handle:
-            handle.write(text)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(tmp, path)
+        try:
+            with tmp.open("w", encoding="utf-8") as handle:
+                handle.write(text)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(tmp, path)
+        except BaseException:
+            tmp.unlink(missing_ok=True)
+            raise
 
     def _write_goal(self, goal: GoalState) -> None:
         payload = goal.to_storage_dict()

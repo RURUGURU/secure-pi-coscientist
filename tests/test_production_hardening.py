@@ -150,6 +150,20 @@ class ApprovalExecutionTTLTests(unittest.TestCase):
                 store.get_approved_step(goal.goal_id, proposal.step_id)
             self.assertEqual("approval_execution_expired", caught.exception.code)
 
+    def test_exec_ttl_is_skipped_while_waiting_for_llm(self) -> None:
+        # A step paused for the local LLM is a system-not-ready pause; the TTL must
+        # not expire it (that would deadlock the retry). Regression for HIGH-2.
+        with TemporaryDirectory() as tmp:
+            store = GoalStore(Path(tmp))
+            goal, proposal = self._approved(store)
+            store.update_goal(goal.goal_id, phase="waiting_for_llm")
+            os.environ["PI_AGENT_APPROVAL_EXEC_TTL_SECONDS"] = "0.0001"
+            time.sleep(0.02)
+            self.assertEqual(
+                proposal.step_id,
+                store.get_approved_step(goal.goal_id, proposal.step_id).step_id,
+            )
+
 
 class ModelIntegrityScriptTests(unittest.TestCase):
     def _run(self, args: list[str]) -> subprocess.CompletedProcess[str]:
