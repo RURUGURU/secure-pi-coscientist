@@ -165,6 +165,59 @@ class ApprovalExecutionTTLTests(unittest.TestCase):
             )
 
 
+class AuthThrottleTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self._keys = (
+            "PI_AGENT_AUTH_MAX_FAILURES",
+            "PI_AGENT_AUTH_LOCKOUT_SECONDS",
+            "PI_AGENT_AUTH_FAILURE_WINDOW_SECONDS",
+        )
+        self._old = {k: os.environ.get(k) for k in self._keys}
+        for k in self._keys:
+            os.environ.pop(k, None)
+
+    def tearDown(self) -> None:
+        for k, v in self._old.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+    def test_disabled_by_default(self) -> None:
+        from pi_agent.ratelimit import AuthThrottle
+
+        throttle = AuthThrottle()
+        self.assertFalse(throttle.enabled())
+        for _ in range(50):
+            throttle.register_failure("1.2.3.4")
+        self.assertFalse(throttle.is_locked("1.2.3.4"))
+
+    def test_locks_after_threshold_per_ip(self) -> None:
+        from pi_agent.ratelimit import AuthThrottle
+
+        os.environ["PI_AGENT_AUTH_MAX_FAILURES"] = "3"
+        os.environ["PI_AGENT_AUTH_LOCKOUT_SECONDS"] = "60"
+        throttle = AuthThrottle()
+        for _ in range(3):
+            throttle.register_failure("10.0.0.1")
+        self.assertTrue(throttle.is_locked("10.0.0.1"))
+        self.assertFalse(throttle.is_locked("10.0.0.2"))  # per-IP
+        throttle.register_success("10.0.0.1")
+        self.assertFalse(throttle.is_locked("10.0.0.1"))  # success clears
+
+    def test_lockout_expires(self) -> None:
+        from pi_agent.ratelimit import AuthThrottle
+
+        os.environ["PI_AGENT_AUTH_MAX_FAILURES"] = "2"
+        os.environ["PI_AGENT_AUTH_LOCKOUT_SECONDS"] = "0.05"
+        throttle = AuthThrottle()
+        throttle.register_failure("10.0.0.9")
+        throttle.register_failure("10.0.0.9")
+        self.assertTrue(throttle.is_locked("10.0.0.9"))
+        time.sleep(0.08)
+        self.assertFalse(throttle.is_locked("10.0.0.9"))
+
+
 class ModelIntegrityScriptTests(unittest.TestCase):
     def _run(self, args: list[str]) -> subprocess.CompletedProcess[str]:
         env = {k: v for k, v in os.environ.items() if k not in ("HF_CACHE_DIR", "LLAMA_CPP_GGUF_SHA256")}
@@ -206,6 +259,67 @@ class ModelIntegrityScriptTests(unittest.TestCase):
             result = self._run(["--cache-dir", tmp])
             self.assertEqual(2, result.returncode)
             self.assertIn("no_gguf_found", result.stdout)
+
+
+class ImagePinTests(unittest.TestCase):
+    def _module(self):
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location(
+            "pin_image_digest", ROOT / "scripts" / "pin_image_digest.py"
+        )
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)  # type: ignore[union-attr]
+        return module
+
+    def test_is_digest_pinned(self) -> None:
+        m = self._module()
+        self.assertFalse(m.is_digest_pinned("ghcr.io/ggml-org/llama.cpp:server-cuda"))
+        self.assertTrue(m.is_digest_pinned("ghcr.io/ggml-org/llama.cpp@sha256:abc"))
+
+    def test_image_repo_strips_tag_and_digest(self) -> None:
+        m = self._module()
+        self.assertEqual("ghcr.io/ggml-org/llama.cpp", m.image_repo("ghcr.io/ggml-org/llama.cpp:server-cuda"))
+        self.assertEqual("host:5000/x/y", m.image_repo("host:5000/x/y@sha256:abc"))
+        self.assertEqual("repo", m.image_repo("repo"))
+
+    def test_pinned_reference(self) -> None:
+        m = self._module()
+        self.assertEqual(
+            "ghcr.io/o/r@sha256:abc",
+            m.pinned_reference("ghcr.io/o/r:tag", "sha256:abc"),
+        )
+        self.assertEqual("ghcr.io/o/r@sha256:def", m.pinned_reference("ghcr.io/o/r", "def"))
+
+    def test_select_repo_digest(self) -> None:
+        m = self._module()
+        digests = ["ghcr.io/ggml-org/llama.cpp@sha256:aaa", "other/x@sha256:bbb"]
+        self.assertEqual("sha256:aaa", m.select_repo_digest(digests, "ghcr.io/ggml-org/llama.cpp"))
+        self.assertEqual("sha256:aaa", m.select_repo_digest(digests, "unmatched/repo"))  # fallback
+        self.assertIsNone(m.select_repo_digest([], "x"))
+
+    def test_rewrite_env_image(self) -> None:
+        m = self._module()
+        env = "A=1\nLLAMA_CPP_IMAGE=ghcr.io/o/r:tag\nB=2\n"
+        out = m.rewrite_env_image(env, "ghcr.io/o/r@sha256:abc")
+        self.assertIn("LLAMA_CPP_IMAGE=ghcr.io/o/r@sha256:abc", out)
+        self.assertNotIn(":tag", out)
+        self.assertIn("A=1", out)
+        self.assertIn("B=2", out)
+        # appended when absent
+        self.assertIn("LLAMA_CPP_IMAGE=ghcr.io/o/r@sha256:abc", m.rewrite_env_image("A=1\n", "ghcr.io/o/r@sha256:abc"))
+
+    def test_script_errors_without_image(self) -> None:
+        env = {k: v for k, v in os.environ.items() if k != "LLAMA_CPP_IMAGE"}
+        result = subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "pin_image_digest.py")],
+            capture_output=True,
+            text=True,
+            env=env,
+            check=False,
+        )
+        self.assertEqual(2, result.returncode)
+        self.assertIn("no_image", result.stdout)
 
 
 if __name__ == "__main__":

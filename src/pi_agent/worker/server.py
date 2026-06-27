@@ -10,6 +10,7 @@ from typing import Any
 from urllib.parse import unquote, urlparse
 
 from pi_agent.audit import audit
+from pi_agent.ratelimit import AuthThrottle
 from pi_agent.tls import maybe_wrap_server_socket
 from pi_agent.addons.class_balance import ClassBalanceAddon
 from pi_agent.addons.dataset_preflight import DatasetPreflightAddon
@@ -347,6 +348,7 @@ def make_worker_handler(
     dataset_registry = dataset_manifests if dataset_manifests is not None else {}
     metrics_registry = metrics_files if metrics_files is not None else {}
     public_artifact_registry = {key: Path(value) for key, value in (public_artifacts or {}).items()}
+    auth_throttle = AuthThrottle()
 
     class PIWorkerHandler(BaseHTTPRequestHandler):
         server_version = "PIAgentSecureWorker/0.1"
@@ -358,6 +360,24 @@ def make_worker_handler(
 
         def log_message(self, fmt: str, *args: Any) -> None:
             return
+
+        def _passes_auth(self, *, path: str) -> bool:
+            client_ip = self.client_address[0]
+            if not is_client_allowed(client_ip, client_allowlist):
+                audit("worker_client_denied", client=client_ip, path=path)
+                self._send_json({"error": "client_not_allowed"}, HTTPStatus.FORBIDDEN)
+                return False
+            if auth_throttle.is_locked(client_ip):
+                audit("worker_auth_locked", client=client_ip, path=path)
+                self._send_json({"error": "too_many_auth_failures"}, HTTPStatus.TOO_MANY_REQUESTS)
+                return False
+            if not is_authorized(self.headers, expected_token):
+                auth_throttle.register_failure(client_ip)
+                audit("worker_auth_denied", client=client_ip, path=path)
+                self._send_json({"error": "unauthorized"}, HTTPStatus.UNAUTHORIZED)
+                return False
+            auth_throttle.register_success(client_ip)
+            return True
 
         def do_GET(self) -> None:
             parsed = urlparse(self.path)
@@ -390,11 +410,7 @@ def make_worker_handler(
                 return
 
             if parsed.path.startswith("/api/artifacts/"):
-                if not is_client_allowed(self.client_address[0], client_allowlist):
-                    self._send_json({"error": "client_not_allowed"}, HTTPStatus.FORBIDDEN)
-                    return
-                if not is_authorized(self.headers, expected_token):
-                    self._send_json({"error": "unauthorized"}, HTTPStatus.UNAUTHORIZED)
+                if not self._passes_auth(path="/api/artifacts/"):
                     return
                 artifact_id = unquote(parsed.path.removeprefix("/api/artifacts/"))
                 status, payload = _load_public_artifact(artifact_id, public_artifact_registry)
@@ -408,13 +424,7 @@ def make_worker_handler(
             if parsed.path != "/api/worker/step":
                 self._send_json({"error": "not_found"}, HTTPStatus.NOT_FOUND)
                 return
-            if not is_client_allowed(self.client_address[0], client_allowlist):
-                audit("worker_client_denied", client=self.client_address[0], path="/api/worker/step")
-                self._send_json({"error": "client_not_allowed"}, HTTPStatus.FORBIDDEN)
-                return
-            if not is_authorized(self.headers, expected_token):
-                audit("worker_auth_denied", client=self.client_address[0], path="/api/worker/step")
-                self._send_json({"error": "unauthorized"}, HTTPStatus.UNAUTHORIZED)
+            if not self._passes_auth(path="/api/worker/step"):
                 return
 
             try:

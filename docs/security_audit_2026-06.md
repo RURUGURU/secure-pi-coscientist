@@ -188,8 +188,8 @@
 | ~~CRITICAL~~ → 해결 | **전송 보안(TLS/mTLS)** | ✅ 메커니즘 구현 | `PI_AGENT_{WEB,WORKER}_TLS_CERT/KEY`로 HTTPS, `*_TLS_CLIENT_CA`로 mTLS(`pi_agent/tls.py`). 인증서 발급·수명주기는 기관 운영 |
 | ~~CRITICAL~~ → 해결 | **감사 로그** | ✅ 구현 | `PI_AGENT_AUDIT_LOG`로 거버넌스 결정 기록(`pi_agent/audit.py`). 로그 보존·SIEM 연동은 기관 운영 |
 | ~~CRITICAL~~ → 해결 | **ACID 영속성** | ✅ 구현 | goal/proposal를 temp+fsync+`os.replace`로 원자적 기록(`goals/store.py`). 추가 내구성은 SQLite 마이그레이션(선택) |
-| ~~HIGH~~ → 해결 | **CSRF/보안 헤더(M-9)** | ✅ 구현 | JSON-only 본문 강제(CSRF) + CSP/XFO/nosniff/Referrer 응답 헤더. 인증 rate-limit/lockout은 미구현(후속) |
-| ~~HIGH~~ → 부분해결 | **이미지/GGUF 무결성(H-3)** | ✅ 스크립트 | `scripts/verify_model_integrity.py`가 `LLAMA_CPP_GGUF_SHA256` 대조(불일치 시 실패). 이미지 digest 핀·first-pull TOFU는 운영 |
+| ~~HIGH~~ → 해결 | **CSRF/보안 헤더(M-9) + 인증 rate-limit** | ✅ 구현 | JSON-only 본문 강제(CSRF) + CSP/XFO/nosniff/Referrer; per-IP 인증 throttle/lockout(opt-in `PI_AGENT_AUTH_MAX_FAILURES`, web+worker) |
+| ~~HIGH~~ → 해결 | **이미지/GGUF 무결성(H-3)** | ✅ 스크립트 | `verify_model_integrity.py`(GGUF SHA256) + `pin_image_digest.py`(이미지 digest resolve/verify/write). first-pull TOFU는 운영 |
 | ~~HIGH~~ → 해결 | **승인 실행 TTL(M-13)** | ✅ 구현(opt-in) | `PI_AGENT_APPROVAL_EXEC_TTL_SECONDS`로 승인↔실행 창 제한(default 무제한=resume 보존) |
 | MEDIUM | **HIPAA Safe Harbor 18식별자** — blacklist 한계(이름/DOB/전화) | 부분 | 구조화 출력/탈식별 필요(M-8 잔여) |
 | MEDIUM | **per-user 신원/RBAC/토큰 폐기** — 단일 공유 토큰 | 운영 | IdM은 기관 운영 |

@@ -62,6 +62,26 @@ class SecureWorkerTests(unittest.TestCase):
         finally:
             conn.close()
 
+    def test_repeated_auth_failures_trigger_lockout(self) -> None:
+        keys = ("PI_AGENT_AUTH_MAX_FAILURES", "PI_AGENT_AUTH_LOCKOUT_SECONDS")
+        old = {key: os.environ.get(key) for key in keys}
+        os.environ["PI_AGENT_AUTH_MAX_FAILURES"] = "3"
+        os.environ["PI_AGENT_AUTH_LOCKOUT_SECONDS"] = "60"
+        try:
+            for _ in range(3):
+                status, _ = self._request("POST", "/api/worker/step", {"command": "analyze_data"}, token="wrong")
+                self.assertEqual(401, status)
+            # Locked out: even the correct token now gets 429, not 401.
+            status, payload = self._request("POST", "/api/worker/step", {"command": "analyze_data"}, token=self.token)
+            self.assertEqual(429, status)
+            self.assertEqual("too_many_auth_failures", payload["error"])
+        finally:
+            for key, value in old.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
+
     def test_health_does_not_require_token_or_expose_private_state(self) -> None:
         status, payload = self._request("GET", "/api/health")
 

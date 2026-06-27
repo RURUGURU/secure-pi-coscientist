@@ -20,6 +20,7 @@ from pi_agent.contracts.frontend import frontend_contract
 from pi_agent.contracts.release import PublicReleaseError, validate_public_payload
 from pi_agent.goals.approval import ProposalApprovalError
 from pi_agent.goals.store import GOAL_ID_RE, GoalStore
+from pi_agent.ratelimit import AuthThrottle
 from pi_agent.harness.coscientist import run_coscientist_demo
 from pi_agent.harness.trace import read_trace
 from pi_agent.remote.client import RemoteWorkerClient, RemoteWorkerError
@@ -489,6 +490,7 @@ def _public_worker_result_view(worker_result: dict[str, Any]) -> dict[str, Any]:
 def make_handler(output_root: str | Path):
     root = Path(output_root).resolve()
     goal_store = GoalStore(root / "goals")
+    auth_throttle = AuthThrottle()
 
     class CoScientistHandler(BaseHTTPRequestHandler):
         server_version = "PICoScientist/0.1"
@@ -1177,14 +1179,23 @@ def make_handler(output_root: str | Path):
             expected = os.environ.get("PI_AGENT_WEB_TOKEN")
             if not expected:
                 return True
+            client_ip = self.client_address[0]
+            # During a lockout every attempt fails regardless of the token, so a
+            # brute-forcer cannot make progress within the window.
+            if auth_throttle.is_locked(client_ip):
+                audit("web_auth_locked", client=client_ip)
+                return False
             auth = self.headers.get("Authorization", "")
             token = self.headers.get("X-PI-Agent-Token", "")
             # Constant-time comparison to avoid leaking the token via timing.
             ok = hmac.compare_digest(auth, f"Bearer {expected}") or hmac.compare_digest(token, expected)
-            if not ok:
+            if ok:
+                auth_throttle.register_success(client_ip)
+            else:
+                auth_throttle.register_failure(client_ip)
                 # Log only the path (no query string) so a future query param
                 # never lands raw in the audit log.
-                audit("web_auth_denied", client=self.client_address[0], path=urlparse(self.path).path[:128])
+                audit("web_auth_denied", client=client_ip, path=urlparse(self.path).path[:128])
             return ok
 
         # [SECURITY][Risk:Medium][Scope:browser_hardening]

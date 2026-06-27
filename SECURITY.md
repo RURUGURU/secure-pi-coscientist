@@ -16,6 +16,8 @@ Security controls in scope:
   ASCII keys, NFKC normalization, bounded recursion/length),
 - browser hardening: JSON-only request bodies (CSRF defense) and security
   response headers (CSP, X-Frame-Options, X-Content-Type-Options, Referrer),
+- optional per-IP auth rate-limit / lockout on the web and worker token
+  endpoints (brute-force throttle),
 - small-cell suppression,
 - opaque public artifact IDs,
 - durable human approval gates with atomic goal-store persistence and a
@@ -51,6 +53,15 @@ for patient-adjacent deployments.
 - **Model integrity** — pin the GGUF checksum in `LLAMA_CPP_GGUF_SHA256` and run
   `python3 scripts/verify_model_integrity.py` before serving; it fails on a
   checksum mismatch and warns when the model is not pinned.
+- **Image digest pin** — `python3 scripts/pin_image_digest.py` resolves the GPU
+  image's immutable digest and (with `--write-env <file>`) pins
+  `LLAMA_CPP_IMAGE` to `repo@sha256:...`; `--verify` confirms a configured pin
+  still matches the local image.
+- **Auth rate-limit / lockout** — set `PI_AGENT_AUTH_MAX_FAILURES=<n>` (with
+  optional `PI_AGENT_AUTH_LOCKOUT_SECONDS`, default 300, and
+  `PI_AGENT_AUTH_FAILURE_WINDOW_SECONDS`, default 60) to lock a client IP out of
+  the web and worker token endpoints after `n` failures in the window
+  (brute-force throttle; default unset = disabled).
 
 ## Reporting
 
