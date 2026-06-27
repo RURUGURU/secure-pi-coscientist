@@ -444,7 +444,14 @@ export function formatMetricValue(value) {
 }
 
 function escapeMarkdown(value) {
-  return String(value ?? "").replace(/[\\`*_{}[\]()#+\-.!|]/g, "\\$&");
+  // Neutralize HTML first (many Markdown renderers pass raw HTML through, so an
+  // unescaped <img onerror=...> from a compromised worker would execute), then
+  // escape Markdown control characters.
+  return String(value ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replace(/[\\`*_{}[\]()#+\-.!|]/g, "\\$&");
 }
 
 function escapeHtml(value) {
