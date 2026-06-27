@@ -14,6 +14,8 @@ Security controls in scope:
 - PC1 ingress validation of every worker response (single chokepoint),
 - public release validation (fail-closed counts, complement-differencing guard,
   ASCII keys, NFKC normalization, bounded recursion/length),
+- browser hardening: JSON-only request bodies (CSRF defense) and security
+  response headers (CSP, X-Frame-Options, X-Content-Type-Options, Referrer),
 - small-cell suppression,
 - opaque public artifact IDs,
 - durable human approval gates with atomic goal-store persistence and a
@@ -43,6 +45,12 @@ for patient-adjacent deployments.
   goal creation, approvals, step execution, worker dispatch outcomes, and
   auth/release denials (with client IP). The log is private and PHI-safe by
   construction (operational fields only); keep its file mode restricted.
+- **Approval execution TTL** — set `PI_AGENT_APPROVAL_EXEC_TTL_SECONDS=<n>` to
+  reject an approved step that is executed more than `n` seconds after approval
+  (default unset = no execution expiry, preserving retry-after-resume).
+- **Model integrity** — pin the GGUF checksum in `LLAMA_CPP_GGUF_SHA256` and run
+  `python3 scripts/verify_model_integrity.py` before serving; it fails on a
+  checksum mismatch and warns when the model is not pinned.
 
 ## Reporting
 

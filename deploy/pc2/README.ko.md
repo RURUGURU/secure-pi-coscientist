@@ -174,12 +174,14 @@ GPU 이미지는 코드를 실행하고, GGUF는 신뢰 추론 코어입니다. 
    # LLAMA_CPP_IMAGE=ghcr.io/ggml-org/llama.cpp:server-cuda@sha256:<digest>
    ```
 
-2. 다운로드된 GGUF의 **SHA256**을 확인하고 `LLAMA_CPP_GGUF_SHA256`에 기록합니다.
+2. 다운로드된 GGUF의 **SHA256**을 확인하고 `LLAMA_CPP_GGUF_SHA256`에 기록한 뒤,
+   serve 전에 검증 스크립트로 자동 확인합니다.
 
    ```bash
-   # HF 캐시에서 받은 .gguf 파일 경로를 확인한 뒤
-   sha256sum "$HF_CACHE_DIR"/**/*.gguf
-   # 값이 기대와 일치하지 않으면 serve하지 않습니다.
+   # 기대 해시를 env에 기록한 상태에서:
+   PYTHONPATH=src python3 scripts/verify_model_integrity.py
+   # 정상: model_integrity=ok / 불일치: model_integrity=mismatch(비정상 종료)
+   # 미설정 시 model_integrity=not_pinned 으로 현재 해시를 출력만 합니다.
    ```
 
 `docker-compose.gpu.yml`은 `pull_policy: missing`과 `no-new-privileges`를

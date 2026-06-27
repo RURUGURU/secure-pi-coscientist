@@ -3,18 +3,24 @@ opt-in audit log, and optional TLS/mTLS context construction."""
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
 import ssl
 import subprocess
+import sys
+import time
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from pi_agent.audit import audit
+from pi_agent.goals.approval import ProposalApprovalError
 from pi_agent.goals.store import GoalStore
 from pi_agent.tls import TLSConfigError, server_ssl_context
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 class AtomicPersistenceTests(unittest.TestCase):
@@ -109,6 +115,83 @@ class TLSContextTests(unittest.TestCase):
             self.assertIsNotNone(context)
             self.assertEqual(ssl.TLSVersion.TLSv1_2, context.minimum_version)
             self.assertEqual(ssl.CERT_REQUIRED, context.verify_mode)  # mTLS engaged
+
+
+class ApprovalExecutionTTLTests(unittest.TestCase):
+    def _approved(self, store: GoalStore):
+        goal = store.create_goal("TTL goal", "Bound execution window.")
+        proposal = store.propose_step(
+            goal.goal_id,
+            command="analyze_data",
+            command_args={"manifest_id": "synthetic-demo"},
+            evidence_refs=["operator-question"],
+            summary="preflight",
+        )
+        store.approve_proposal(goal.goal_id, proposal.step_id, proposal.proposal_hash)
+        return goal, proposal
+
+    def tearDown(self) -> None:
+        os.environ.pop("PI_AGENT_APPROVAL_EXEC_TTL_SECONDS", None)
+
+    def test_no_ttl_by_default(self) -> None:
+        with TemporaryDirectory() as tmp:
+            store = GoalStore(Path(tmp))
+            goal, proposal = self._approved(store)
+            # No env -> approved step stays executable (retry-after-resume intact).
+            self.assertEqual(proposal.step_id, store.get_approved_step(goal.goal_id, proposal.step_id).step_id)
+
+    def test_approved_step_expires_after_exec_ttl(self) -> None:
+        with TemporaryDirectory() as tmp:
+            store = GoalStore(Path(tmp))
+            goal, proposal = self._approved(store)
+            os.environ["PI_AGENT_APPROVAL_EXEC_TTL_SECONDS"] = "0.0001"
+            time.sleep(0.02)
+            with self.assertRaises(ProposalApprovalError) as caught:
+                store.get_approved_step(goal.goal_id, proposal.step_id)
+            self.assertEqual("approval_execution_expired", caught.exception.code)
+
+
+class ModelIntegrityScriptTests(unittest.TestCase):
+    def _run(self, args: list[str]) -> subprocess.CompletedProcess[str]:
+        env = {k: v for k, v in os.environ.items() if k not in ("HF_CACHE_DIR", "LLAMA_CPP_GGUF_SHA256")}
+        return subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "verify_model_integrity.py"), *args],
+            capture_output=True,
+            text=True,
+            env=env,
+            check=False,
+        )
+
+    def test_matching_checksum_passes(self) -> None:
+        with TemporaryDirectory() as tmp:
+            gguf = Path(tmp) / "model.gguf"
+            gguf.write_bytes(b"weights")
+            sha = hashlib.sha256(b"weights").hexdigest()
+            result = self._run(["--gguf", str(gguf), "--expected-sha256", sha])
+            self.assertEqual(0, result.returncode, result.stderr)
+            self.assertIn("model_integrity=ok", result.stdout)
+
+    def test_mismatched_checksum_fails(self) -> None:
+        with TemporaryDirectory() as tmp:
+            gguf = Path(tmp) / "model.gguf"
+            gguf.write_bytes(b"weights")
+            result = self._run(["--gguf", str(gguf), "--expected-sha256", "0" * 64])
+            self.assertEqual(3, result.returncode)
+            self.assertIn("model_integrity=mismatch", result.stdout)
+
+    def test_unpinned_warns_but_passes(self) -> None:
+        with TemporaryDirectory() as tmp:
+            gguf = Path(tmp) / "model.gguf"
+            gguf.write_bytes(b"weights")
+            result = self._run(["--cache-dir", tmp])
+            self.assertEqual(0, result.returncode)
+            self.assertIn("model_integrity=not_pinned", result.stdout)
+
+    def test_missing_gguf_errors(self) -> None:
+        with TemporaryDirectory() as tmp:
+            result = self._run(["--cache-dir", tmp])
+            self.assertEqual(2, result.returncode)
+            self.assertIn("no_gguf_found", result.stdout)
 
 
 if __name__ == "__main__":

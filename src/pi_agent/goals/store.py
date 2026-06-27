@@ -36,6 +36,19 @@ RESUME_TARGET_PHASES = {
 NON_PROPOSABLE_COMMANDS = {"run_approved_step", "finalize_report"}
 
 
+def _approval_exec_ttl_seconds() -> float | None:
+    """Optional TTL (seconds) between approval and execution. None = disabled."""
+
+    raw = os.environ.get("PI_AGENT_APPROVAL_EXEC_TTL_SECONDS", "").strip()
+    if not raw:
+        return None
+    try:
+        value = float(raw)
+    except ValueError:
+        return None
+    return value if value > 0 else None
+
+
 @dataclass(frozen=True)
 class GoalState:
     """Durable public goal state shared with PC1.
@@ -375,6 +388,14 @@ class GoalStore:
             raise ProposalApprovalError("proposal_already_consumed")
         if goal.approved_step_id != step_id or proposal.approved_at_unix is None:
             raise ProposalApprovalError("approval_required")
+        # [SECURITY][Risk:High][Scope:approval_execution_ttl]
+        # Optional execution-time TTL (M-13): an approved step that was never run
+        # should not stay executable forever. Opt-in via env so the default (and
+        # the retry-after-resume flow) is unchanged; production can bound the
+        # window between approval and execution.
+        exec_ttl = _approval_exec_ttl_seconds()
+        if exec_ttl is not None and time.time() > proposal.approved_at_unix + exec_ttl:
+            raise ProposalApprovalError("approval_execution_expired")
         return proposal
 
     def resume_goal(self, goal_id: str, *args: Any, **kwargs: Any) -> GoalState:

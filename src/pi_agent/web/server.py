@@ -1122,6 +1122,15 @@ def make_handler(output_root: str | Path):
             raw = self.rfile.read(length).decode("utf-8")
             if not raw.strip():
                 return {}
+            # [SECURITY][Risk:High][Scope:csrf]
+            # Require application/json for any request body. A browser cross-site
+            # form can only send text/plain / urlencoded / multipart as a "simple
+            # request" (no CORS preflight), so enforcing JSON blocks form-based
+            # CSRF against these state-changing endpoints. All first-party clients
+            # already set this header.
+            media_type = self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
+            if media_type != "application/json":
+                raise ValueError("content_type_must_be_application_json")
             parsed = json.loads(raw)
             if not isinstance(parsed, dict):
                 raise ValueError("request body must be a JSON object")
@@ -1153,6 +1162,26 @@ def make_handler(output_root: str | Path):
                 audit("web_auth_denied", client=self.client_address[0], path=self.path[:128])
             return ok
 
+        # [SECURITY][Risk:Medium][Scope:browser_hardening]
+        # Sent on every response. The CSP keeps the operator console to
+        # same-origin scripts/connections (the Vite bundle has no inline script;
+        # React inline style attributes need style 'unsafe-inline'; the favicon
+        # is a data: URI). frame-ancestors/X-Frame-Options block clickjacking.
+        SECURITY_HEADERS = {
+            "X-Content-Type-Options": "nosniff",
+            "X-Frame-Options": "DENY",
+            "Referrer-Policy": "no-referrer",
+            "Content-Security-Policy": (
+                "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+                "script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; "
+                "frame-ancestors 'none'"
+            ),
+        }
+
+        def _apply_security_headers(self) -> None:
+            for name, value in self.SECURITY_HEADERS.items():
+                self.send_header(name, value)
+
         def _send_file(self, path: Path, content_type: str) -> None:
             if not path.exists():
                 self._send_json({"error": "static_file_not_found"}, HTTPStatus.NOT_FOUND)
@@ -1161,6 +1190,7 @@ def make_handler(output_root: str | Path):
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(data)))
+            self._apply_security_headers()
             self.end_headers()
             self.wfile.write(data)
 
@@ -1185,6 +1215,7 @@ def make_handler(output_root: str | Path):
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Cache-Control", "no-store")
             self.send_header("Content-Length", str(len(data)))
+            self._apply_security_headers()
             self.end_headers()
             self.wfile.write(data)
 

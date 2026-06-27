@@ -176,6 +176,29 @@ class WebGoalFlowTests(unittest.TestCase):
         finally:
             conn.close()
 
+    def test_non_json_content_type_is_rejected_csrf(self) -> None:
+        # A browser cross-site form can only send text/plain as a simple request;
+        # the JSON API must reject it so form-based CSRF cannot forge a goal.
+        status, _ = self._request(
+            "POST",
+            "/api/goals",
+            {"title": "x", "objective": "y"},
+            headers={"Content-Type": "text/plain"},
+        )
+        self.assertEqual(400, status)
+
+    def test_security_headers_present(self) -> None:
+        conn = http.client.HTTPConnection(self.host, self.port, timeout=10)
+        try:
+            conn.request("GET", "/api/health")
+            response = conn.getresponse()
+            response.read()
+            self.assertIn("default-src 'self'", response.getheader("Content-Security-Policy") or "")
+            self.assertEqual("DENY", response.getheader("X-Frame-Options"))
+            self.assertEqual("nosniff", response.getheader("X-Content-Type-Options"))
+        finally:
+            conn.close()
+
     def _create_goal(self) -> dict[str, Any]:
         status, payload = self._request(
             "POST",
