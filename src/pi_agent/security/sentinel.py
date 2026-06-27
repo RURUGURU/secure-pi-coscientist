@@ -5,12 +5,26 @@ import re
 from pi_agent.schemas.messages import SentinelResult
 
 
+# Kept intentionally as a SUPERSET of the public release text patterns
+# (pi_agent.contracts.release.SENSITIVE_TEXT_PATTERNS): anything the release
+# validator would block must also be redactable in the audit trace. Path
+# patterns consume the whole token so redaction removes the full path, not just
+# its prefix.
 BLOCK_PATTERNS: tuple[tuple[str, str], ...] = (
     ("mrn_like", r"\bMRN[:\s-]*[A-Za-z0-9]{4,}\b"),
     ("patient_id_like", r"\bpatient[_ -]?id\b[:\s-]*[A-Za-z0-9_-]{3,}\b"),
+    ("patient_code_like", r"\bP\d{3,}\b"),
     ("accession_like", r"\baccession[:\s-]*[A-Za-z0-9_-]{4,}\b"),
-    ("local_absolute_path", r"(/Users/|/home/|/mnt/|/data/|[A-Za-z]:\\)"),
+    ("local_absolute_path", r"/(?:Users|home|root|mnt|media|data|var|opt|srv|etc|usr|private|tmp|proc|sys|dev)/[^\s\"']*"),
+    ("windows_absolute_path", r"[A-Za-z]:[\\/][^\s\"']*"),
+    ("unc_path", r"\\\\[^\\\s\"']+\\[^\s\"']*"),
+    ("file_uri", r"file://[^\s\"']*"),
+    ("path_traversal", r"(?:^|[\\/])\.\.(?:[\\/]|$)"),
+    ("private_artifact_id", r"\bprivate[-_][A-Za-z0-9_.:-]+\b"),
     ("raw_image_filename", r"\b[A-Za-z0-9_-]+\.(dcm|dicom|nii|nii\.gz|png|jpg|jpeg|tif|tiff)\b"),
+    ("http_url", r"https?://[^\s\"']+"),
+    ("bearer_token", r"\bbearer\s+[A-Za-z0-9._~+/-]{6,}"),
+    ("authorization_header", r"\bauthorization\s*:"),
 )
 
 

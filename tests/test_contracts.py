@@ -327,5 +327,64 @@ class PublicReleaseContractTests(unittest.TestCase):
             report.to_public_dict()
 
 
+class PublicReleaseHardeningTests(unittest.TestCase):
+    """Regression tests for the post-review release/Sentinel hardening."""
+
+    def test_bytes_leaf_is_rejected(self) -> None:
+        with self.assertRaises(PublicReleaseError):
+            validate_public_payload({"thumbnail": b"\x89PNG raw bytes"})
+
+    def test_additional_path_roots_are_rejected(self) -> None:
+        for value in (
+            "/var/data/phi.csv",
+            "/tmp/patient_export.json",
+            "/etc/secrets",
+            "/opt/private/study",
+            "/srv/data/img.dcm",
+            "C:/Users/jun/phi",
+            "file:///etc/shadow",
+        ):
+            with self.subTest(value=value):
+                with self.assertRaises(PublicReleaseError):
+                    validate_public_payload({"note": f"see {value}"})
+
+    def test_additional_sensitive_keys_are_rejected(self) -> None:
+        for key in ("dob", "date_of_birth", "ssn", "password", "client_secret", "study_uid", "email", "phone_number"):
+            with self.subTest(key=key):
+                with self.assertRaises(PublicReleaseError):
+                    validate_public_payload({key: "x"})
+
+    def test_safe_aggregate_values_still_pass(self) -> None:
+        # No false positives on legitimate public payloads.
+        validate_public_payload(
+            {
+                "split": "train",
+                "label": "0",
+                "metrics": {"n_rows": 50, "auc": 0.73},
+                "analysis_scope": "dataset:synthetic-demo",
+                "endpoint_kind": "loopback",
+                "summary": "50 manifest rows summarized without row-level records.",
+            }
+        )
+
+    def test_sentinel_redacts_full_path_not_just_prefix(self) -> None:
+        from pi_agent.security.sentinel import inspect_message
+
+        result = inspect_message("raw at /var/data/patients/study_notes.csv")
+        self.assertFalse(result.is_allowed)
+        self.assertNotIn("study_notes", result.redacted_content)
+        self.assertNotIn("/var/data", result.redacted_content)
+
+    def test_count_table_buckets_non_allowlisted_label_values(self) -> None:
+        from pi_agent.addons.data_common import REDACTED_TABLE_KEY, safe_count_table
+
+        rows, _ = safe_count_table({"Smith^John": 9, "metastatic note": 7, "0": 11}, "label")
+        keys = {row["label"] for row in rows}
+        self.assertIn(REDACTED_TABLE_KEY, keys)
+        self.assertIn("0", keys)
+        self.assertNotIn("Smith^John", keys)
+        self.assertNotIn("metastatic note", keys)
+
+
 if __name__ == "__main__":
     unittest.main()

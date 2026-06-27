@@ -14,18 +14,33 @@ SENSITIVE_KEY_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("mrn_key", re.compile(r"\bmrn\b", re.IGNORECASE)),
     ("accession_key", re.compile(r"accession", re.IGNORECASE)),
     ("path_key", re.compile(r"(^|_)(path|filename|file_name)$", re.IGNORECASE)),
-    ("token_key", re.compile(r"(^|_)(token|api_token|access_token|secret)$", re.IGNORECASE)),
+    ("token_key", re.compile(r"(^|_)(token|api_token|access_token)$", re.IGNORECASE)),
+    ("secret_key", re.compile(r"secret", re.IGNORECASE)),
+    ("credential_key", re.compile(r"credential", re.IGNORECASE)),
+    ("password_key", re.compile(r"(^|_)(password|passwd|pwd)$", re.IGNORECASE)),
     ("authorization_key", re.compile(r"authorization", re.IGNORECASE)),
     ("endpoint_key", re.compile(r"(^|_)(worker_url|base_url|endpoint|url)$", re.IGNORECASE)),
+    ("dob_key", re.compile(r"(^|_)(dob|date_of_birth|birth_date|birthdate)$", re.IGNORECASE)),
+    ("ssn_key", re.compile(r"\bssn\b", re.IGNORECASE)),
+    ("phone_key", re.compile(r"(^|_)(phone|phone_number)$", re.IGNORECASE)),
+    ("email_key", re.compile(r"(^|_)e?mail(_address)?$", re.IGNORECASE)),
+    ("medical_uid_key", re.compile(r"(study|series|sop)_?uid", re.IGNORECASE)),
 )
+
+# Common local-filesystem roots whose presence almost always means a private path
+# escaped into a public payload. Patterns deliberately consume the whole token so
+# redaction (Sentinel) removes the entire path, not just the prefix.
+_PATH_ROOTS = "Users|home|root|mnt|media|data|var|opt|srv|etc|usr|private|tmp|proc|sys|dev"
 
 SENSITIVE_TEXT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("patient_id_like", re.compile(r"\bpatient[_ -]?id\b[:\s-]*[A-Za-z0-9_-]{3,}\b", re.IGNORECASE)),
     ("patient_code_like", re.compile(r"\bP\d{3,}\b")),
     ("mrn_like", re.compile(r"\bMRN[:\s-]*[A-Za-z0-9]{4,}\b", re.IGNORECASE)),
     ("accession_like", re.compile(r"\baccession[:\s-]*[A-Za-z0-9_-]{4,}\b", re.IGNORECASE)),
-    ("unix_absolute_path", re.compile(r"(/Users/|/home/|/mnt/|/data/)", re.IGNORECASE)),
-    ("windows_absolute_path", re.compile(r"[A-Za-z]:\\[^\s\"']*")),
+    ("unix_absolute_path", re.compile(rf"/(?:{_PATH_ROOTS})/[^\s\"']*", re.IGNORECASE)),
+    ("windows_absolute_path", re.compile(r"[A-Za-z]:[\\/][^\s\"']*")),
+    ("unc_path", re.compile(r"\\\\[^\\\s\"']+\\[^\s\"']*")),
+    ("file_uri", re.compile(r"file://[^\s\"']*", re.IGNORECASE)),
     ("path_traversal", re.compile(r"(^|[\\/])\.\.([\\/]|$)")),
     ("private_artifact_id", re.compile(r"\bprivate[-_][A-Za-z0-9_.:-]+\b", re.IGNORECASE)),
     ("raw_image_filename", re.compile(r"\b[A-Za-z0-9_-]+\.(dcm|dicom|nii|nii\.gz|png|jpg|jpeg|tif|tiff)\b", re.IGNORECASE)),
@@ -78,6 +93,11 @@ def _validate_node(value: Any, path: str) -> None:
         for index, child in enumerate(value):
             _validate_node(child, f"{path}[{index}]")
         return
+
+    # Public payloads are JSON-shaped; raw byte blobs (e.g. image thumbnails)
+    # must never be released because the text scanner cannot inspect them.
+    if isinstance(value, (bytes, bytearray, memoryview)):
+        raise PublicReleaseError(f"public_release_blocked:bytes_value:{path}")
 
     if isinstance(value, str):
         _validate_text(value, path)

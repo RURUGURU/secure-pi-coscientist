@@ -10,6 +10,21 @@ from pi_agent.contracts.cards import COUNT_SUPPRESSION_THRESHOLD, SUPPRESSED_COU
 
 PUBLIC_ANALYSIS_SCOPE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:-]{2,95}$")
 
+# Allowlist for values that may be released verbatim as public count-table keys
+# (e.g. split/label classes). Single-character class codes like "0"/"1" are
+# allowed; anything with spaces or other characters (free-text diagnoses, names,
+# "Smith^John") is bucketed instead of leaking raw manifest cell values to PC1.
+PUBLIC_TABLE_KEY_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$")
+REDACTED_TABLE_KEY = "other_unreleased"
+
+
+def _sanitize_count_keys(counts: dict[str, int]) -> dict[str, int]:
+    sanitized: dict[str, int] = {}
+    for key, count in counts.items():
+        safe_key = key if PUBLIC_TABLE_KEY_RE.fullmatch(str(key)) else REDACTED_TABLE_KEY
+        sanitized[safe_key] = sanitized.get(safe_key, 0) + count
+    return dict(sorted(sanitized.items()))
+
 
 def load_manifest(path: str) -> list[dict[str, str]]:
     with Path(path).open("r", encoding="utf-8", newline="") as handle:
@@ -35,6 +50,10 @@ def safe_count_table(
     If any group is below the suppression threshold, all exact group counts are
     suppressed to avoid complement/differencing reconstruction.
     """
+
+    # Bucket any non-allowlisted (potentially identifying) cell values before
+    # they are released as public table keys.
+    counts = _sanitize_count_keys(counts)
 
     has_small_cell = any(0 < count < suppress_below for count in counts.values())
     if has_small_cell:

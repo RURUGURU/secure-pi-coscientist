@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from http.client import HTTPMessage
+import hmac
 import ipaddress
 
 
@@ -29,4 +30,5 @@ def is_authorized(headers: HTTPMessage, token: str | None) -> bool:
         return False
     auth = headers.get("Authorization", "")
     explicit = headers.get("X-PI-Agent-Token", "")
-    return auth == f"Bearer {token}" or explicit == token
+    # Constant-time comparison to avoid leaking the token via timing.
+    return hmac.compare_digest(auth, f"Bearer {token}") or hmac.compare_digest(explicit, token)

@@ -108,6 +108,12 @@ class RemoteWorkerClient:
         payload = self._parse_json(raw)
         if not 200 <= status < 300:
             raise self._map_http_error(status, payload)
+        # Defense-in-depth: PC1 does not trust the worker blindly. Re-validate the
+        # response against the same public-release contract before surfacing it.
+        try:
+            validate_public_payload(payload)
+        except PublicReleaseError as exc:
+            raise RemoteWorkerError("worker_unsafe_response", goal_phase="blocked") from exc
         return payload
 
     def _parse_json(self, raw: str) -> dict[str, Any]:

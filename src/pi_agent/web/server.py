@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hmac
 import json
 import os
 import re
@@ -24,6 +25,20 @@ from pi_agent.worker.commands import get_command_spec, list_command_specs
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 TRACE_ID_RE = re.compile(r"^demo-[0-9a-f]{12}$")
+MAX_REQUEST_BODY_BYTES = 1_000_000
+_SAFE_REASON_RE = re.compile(r"[a-z0-9_]{1,64}")
+# Blocked-goal reasons that are themselves registered public event types.
+_SPECIFIC_BLOCK_EVENT_TYPES = frozenset(
+    {
+        "insufficient_evidence",
+        "release_validation_failed",
+        "worker_unavailable",
+        "worker_protocol_error",
+        "worker_step_failed",
+        "worker_step_blocked",
+        "final_report_failed",
+    }
+)
 
 
 def _is_relative_to(path: Path, root: Path) -> bool:
@@ -875,6 +890,15 @@ def make_handler(output_root: str | Path):
                 self._send_json({"error": "release_validation_failed", "goal": goal.to_public_dict()}, HTTPStatus.BAD_GATEWAY)
                 return
 
+            # Defense-in-depth: validate the ENTIRE worker_result envelope (not
+            # just its known public_* sub-objects) before echoing it to the
+            # browser, so any unexpected extra key cannot smuggle private data.
+            try:
+                validate_public_payload(worker_result)
+            except PublicReleaseError:
+                goal = self._mark_goal_blocked(goal_id, "release_validation_failed")
+                self._send_json({"error": "release_validation_failed", "goal": goal.to_public_dict()}, HTTPStatus.BAD_GATEWAY)
+                return
             self._send_json({"goal": goal.to_public_dict(), "worker_result": worker_result})
 
         def _handle_finalize_report(self, path: str) -> None:
@@ -979,6 +1003,15 @@ def make_handler(output_root: str | Path):
                 self._send_json({"error": "release_validation_failed", "goal": goal.to_public_dict()}, HTTPStatus.BAD_GATEWAY)
                 return
 
+            # Defense-in-depth: validate the ENTIRE worker_result envelope (not
+            # just its known public_* sub-objects) before echoing it to the
+            # browser, so any unexpected extra key cannot smuggle private data.
+            try:
+                validate_public_payload(worker_result)
+            except PublicReleaseError:
+                goal = self._mark_goal_blocked(goal_id, "release_validation_failed")
+                self._send_json({"error": "release_validation_failed", "goal": goal.to_public_dict()}, HTTPStatus.BAD_GATEWAY)
+                return
             self._send_json({"goal": goal.to_public_dict(), "worker_result": worker_result})
 
         def _handle_acknowledge_data_review(self, path: str) -> None:
@@ -1055,12 +1088,22 @@ def make_handler(output_root: str | Path):
             self._send_json({"goal": goal.to_public_dict()})
 
         def _mark_goal_blocked(self, goal_id: str, reason: str):
-            goal = goal_store.update_goal(goal_id, status="blocked", phase="blocked", blocked_reason=reason)
-            goal_store.append_public_event(goal_id, reason, {"reason": reason})
+            # Worker/transport error codes (e.g. worker_unauthorized, worker_http_502)
+            # are NOT registered public event types. Using them verbatim as an
+            # event_type raised PublicReleaseError inside append_public_event and
+            # crashed the handler. Sanitize the reason and only use it as the event
+            # type when it is a registered blocked-event type; otherwise fall back
+            # to the generic "goal_blocked" event.
+            clean_reason = reason if _SAFE_REASON_RE.fullmatch(reason or "") else "worker_error"
+            event_type = clean_reason if clean_reason in _SPECIFIC_BLOCK_EVENT_TYPES else "goal_blocked"
+            goal = goal_store.update_goal(goal_id, status="blocked", phase="blocked", blocked_reason=clean_reason)
+            goal_store.append_public_event(goal_id, event_type, {"reason": clean_reason})
             return goal
 
         def _read_json_body(self) -> dict[str, Any]:
             length = int(self.headers.get("Content-Length", "0"))
+            if length < 0 or length > MAX_REQUEST_BODY_BYTES:
+                raise ValueError("request body too large")
             raw = self.rfile.read(length).decode("utf-8")
             if not raw.strip():
                 return {}
@@ -1089,7 +1132,8 @@ def make_handler(output_root: str | Path):
                 return True
             auth = self.headers.get("Authorization", "")
             token = self.headers.get("X-PI-Agent-Token", "")
-            return auth == f"Bearer {expected}" or token == expected
+            # Constant-time comparison to avoid leaking the web token via timing.
+            return hmac.compare_digest(auth, f"Bearer {expected}") or hmac.compare_digest(token, expected)
 
         def _send_file(self, path: Path, content_type: str) -> None:
             if not path.exists():

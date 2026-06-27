@@ -97,16 +97,22 @@ def _public_gpu_status() -> dict[str, str]:
     return {"status": "not_reported", "summary": "GPU status is not reported by the worker process"}
 
 
+MAX_REQUEST_BODY_BYTES = 1_000_000
+
+
 def _compact_public_text(value: str, *, max_chars: int = 420) -> str:
     return " ".join(value.split())[:max_chars].strip()
 
 
 def _safe_public_llm_hypothesis(raw_model_text: str, command: str) -> tuple[str, str]:
-    candidate = _compact_public_text(raw_model_text)
-    if candidate:
+    collapsed = " ".join(raw_model_text.split())
+    if collapsed:
         try:
-            validate_public_payload({"hypothesis": candidate})
-            return candidate, "validated_model_summary"
+            # Validate the FULL model text BEFORE truncating for display, so a
+            # length-thresholded sensitive pattern (e.g. MRN/accession) cannot be
+            # split by truncation into a fragment that slips past the validator.
+            validate_public_payload({"hypothesis": collapsed})
+            return collapsed[:420].strip(), "validated_model_summary"
         except PublicReleaseError:
             pass
     return (
@@ -336,6 +342,11 @@ def make_worker_handler(
         def do_GET(self) -> None:
             parsed = urlparse(self.path)
             if parsed.path == "/api/health":
+                # Restrict reconnaissance: only allowlisted clients (default
+                # loopback) may read the worker command/registry/LLM topology.
+                if not is_client_allowed(self.client_address[0], client_allowlist):
+                    self._send_json({"error": "client_not_allowed"}, HTTPStatus.FORBIDDEN)
+                    return
                 specs = list_command_specs()
                 self._send_json(
                     {
@@ -403,6 +414,8 @@ def make_worker_handler(
 
         def _read_json_body(self) -> dict[str, Any]:
             length = int(self.headers.get("Content-Length", "0"))
+            if length < 0 or length > MAX_REQUEST_BODY_BYTES:
+                raise ValueError("request body too large")
             raw = self.rfile.read(length).decode("utf-8")
             if not raw.strip():
                 raise ValueError("empty request body")

@@ -50,6 +50,9 @@ EVENT_SPECS: tuple[EventSpec, ...] = (
     EventSpec("final_report_ready", ("worker_status", "command", "public_output_type", "public_report")),
     EventSpec("final_report_failed", ("reason",)),
     EventSpec("goal_resumed", ("target_phase", "reason", "previous_blocked_reason")),
+    # Generic blocked-goal event for worker/transport error codes that are not
+    # themselves specific public event types (prevents handler crash on 401/403/5xx).
+    EventSpec("goal_blocked", ("reason",)),
 )
 
 EVENT_SPECS_BY_TYPE = {spec.event_type: spec for spec in EVENT_SPECS}

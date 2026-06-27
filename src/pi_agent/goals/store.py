@@ -2,9 +2,11 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, replace
 import json
+import os
 from pathlib import Path
 import re
 import secrets
+import threading
 import time
 from typing import Any
 
@@ -70,6 +72,10 @@ class GoalStore:
     def __init__(self, root: str | Path) -> None:
         self.root = Path(root).resolve()
         self.root.mkdir(parents=True, exist_ok=True)
+        # Serializes read-modify-write sequences (event append, goal update) so
+        # concurrent requests under ThreadingHTTPServer cannot lose events or
+        # clobber goal state. Reentrant so nested store calls are safe.
+        self._lock = threading.RLock()
 
     def create_goal(self, title: str, objective: str) -> GoalState:
         goal = GoalState.create(title=title, objective=objective)
@@ -100,14 +106,15 @@ class GoalStore:
             if not goal_dir.is_dir() or not GOAL_ID_RE.fullmatch(goal_dir.name):
                 continue
             goal_path = goal_dir / "goal.json"
-            if not goal_path.exists():
-                continue
             try:
                 goal = self.load_goal(goal_dir.name)
-            except (TypeError, ValueError, json.JSONDecodeError):
+                updated_at_unix = goal_path.stat().st_mtime
+            except (TypeError, ValueError, json.JSONDecodeError, OSError):
+                # Skip goals removed or rewritten concurrently instead of
+                # crashing the whole listing endpoint.
                 continue
             public_goal = goal.to_public_dict()
-            public_goal["updated_at_unix"] = goal_path.stat().st_mtime
+            public_goal["updated_at_unix"] = updated_at_unix
             validate_public_payload(public_goal)
             rows.append(public_goal)
         rows.sort(key=lambda item: float(item.get("updated_at_unix", 0)), reverse=True)
@@ -129,9 +136,10 @@ class GoalStore:
         unknown = set(updates).difference(allowed)
         if unknown:
             raise ValueError(f"unknown_goal_update_fields:{','.join(sorted(unknown))}")
-        goal = replace(self.load_goal(goal_id), **updates)
-        self._write_goal(goal)
-        return goal
+        with self._lock:
+            goal = replace(self.load_goal(goal_id), **updates)
+            self._write_goal(goal)
+            return goal
 
     def append_public_event(
         self,
@@ -139,22 +147,23 @@ class GoalStore:
         event_type: str,
         public_payload: dict[str, Any] | None = None,
     ) -> PublicEventEnvelope:
-        goal = self.load_goal(goal_id)
-        seq = goal.last_public_seq + 1
-        event = PublicEventEnvelope(
-            event_id=f"{goal.goal_id}-event-{seq:06d}",
-            goal_id=goal.goal_id,
-            seq=seq,
-            event_type=event_type,
-            public_payload=public_payload or {},
-        )
+        with self._lock:
+            goal = self.load_goal(goal_id)
+            seq = goal.last_public_seq + 1
+            event = PublicEventEnvelope(
+                event_id=f"{goal.goal_id}-event-{seq:06d}",
+                goal_id=goal.goal_id,
+                seq=seq,
+                event_type=event_type,
+                public_payload=public_payload or {},
+            )
 
-        public_event = event.to_public_dict()
-        path = self._events_path(goal.goal_id)
-        with path.open("a", encoding="utf-8") as handle:
-            handle.write(json.dumps(public_event, ensure_ascii=False, sort_keys=True) + "\n")
-        self._write_goal(replace(goal, last_public_seq=seq, last_public_event_id=event.event_id))
-        return event
+            public_event = event.to_public_dict()
+            path = self._events_path(goal.goal_id)
+            with path.open("a", encoding="utf-8") as handle:
+                handle.write(json.dumps(public_event, ensure_ascii=False, sort_keys=True) + "\n")
+            self._write_goal(replace(goal, last_public_seq=seq, last_public_event_id=event.event_id))
+            return event
 
     def propose_step(
         self,
@@ -351,13 +360,21 @@ class GoalStore:
                     events.append(event)
         return events
 
+    @staticmethod
+    def _atomic_write_text(path: Path, text: str) -> None:
+        # Write to a sibling temp file then os.replace (atomic on the same
+        # filesystem) so a concurrent reader never sees a half-written file.
+        tmp = path.with_name(f"{path.name}.{os.getpid()}.{secrets.token_hex(4)}.tmp")
+        tmp.write_text(text, encoding="utf-8")
+        os.replace(tmp, path)
+
     def _write_goal(self, goal: GoalState) -> None:
         payload = goal.to_storage_dict()
         goal_dir = self._goal_dir(goal.goal_id)
         goal_dir.mkdir(parents=True, exist_ok=True)
-        (goal_dir / "goal.json").write_text(
+        self._atomic_write_text(
+            goal_dir / "goal.json",
             json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True),
-            encoding="utf-8",
         )
 
     def _events_path(self, goal_id: str) -> Path:
@@ -367,10 +384,9 @@ class GoalStore:
         return self._goal_dir(goal_id) / "pending_proposal.json"
 
     def _write_proposal(self, proposal: StepProposal) -> None:
-        proposal_path = self._proposal_path(proposal.goal_id)
-        proposal_path.write_text(
+        self._atomic_write_text(
+            self._proposal_path(proposal.goal_id),
             json.dumps(proposal.to_public_dict(), ensure_ascii=False, indent=2, sort_keys=True),
-            encoding="utf-8",
         )
 
     def _load_proposal(self, goal_id: str) -> StepProposal:
