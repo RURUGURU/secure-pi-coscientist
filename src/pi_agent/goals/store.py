@@ -1,12 +1,19 @@
 from __future__ import annotations
 
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass, replace
 import json
 from pathlib import Path
 import re
 import secrets
+import threading
 import time
-from typing import Any
+from typing import Any, Iterator
+
+try:  # POSIX advisory locking; absent on Windows.
+    import fcntl
+except ImportError:  # pragma: no cover - non-POSIX fallback
+    fcntl = None  # type: ignore[assignment]
 
 from pi_agent.contracts.events import validate_public_event_dict
 from pi_agent.contracts.cards import PublicEventEnvelope
@@ -70,12 +77,49 @@ class GoalStore:
     def __init__(self, root: str | Path) -> None:
         self.root = Path(root).resolve()
         self.root.mkdir(parents=True, exist_ok=True)
+        # [SECURITY][Risk:High][Scope:goal_store_concurrency]
+        # The store is read-modify-write over JSON/JSONL files and is driven by a
+        # threaded HTTP server (and possibly several processes sharing the dir).
+        # A reentrant in-process lock serializes threads; an advisory flock on a
+        # single lock file serializes processes. Together they prevent seq
+        # duplication and approve/consume TOCTOU races.
+        self._mutation_rlock = threading.RLock()
+        self._lock_file = self.root / ".store.lock"
+        self._flock_depth = threading.local()
+
+    @contextmanager
+    def _mutation_lock(self) -> Iterator[None]:
+        self._mutation_rlock.acquire()
+        depth = getattr(self._flock_depth, "value", 0)
+        self._flock_depth.value = depth + 1
+        handle = None
+        try:
+            # Acquire the cross-process advisory lock only on the outermost entry
+            # for this thread; nested locked calls reuse it via the RLock.
+            if depth == 0 and fcntl is not None:
+                try:
+                    handle = self._lock_file.open("w")
+                    fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+                except OSError:
+                    if handle is not None:
+                        handle.close()
+                    handle = None
+            yield
+        finally:
+            self._flock_depth.value = depth
+            if handle is not None:
+                try:
+                    fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+                finally:
+                    handle.close()
+            self._mutation_rlock.release()
 
     def create_goal(self, title: str, objective: str) -> GoalState:
-        goal = GoalState.create(title=title, objective=objective)
-        goal.to_public_dict()
-        self._write_goal(goal)
-        return goal
+        with self._mutation_lock():
+            goal = GoalState.create(title=title, objective=objective)
+            goal.to_public_dict()
+            self._write_goal(goal)
+            return goal
 
     def load_goal(self, goal_id: str) -> GoalState:
         goal_path = self._goal_dir(goal_id) / "goal.json"
@@ -113,7 +157,11 @@ class GoalStore:
         rows.sort(key=lambda item: float(item.get("updated_at_unix", 0)), reverse=True)
         return rows[:limit]
 
-    def update_goal(self, goal_id: str, **updates: Any) -> GoalState:
+    def update_goal(self, goal_id: str, *args: Any, **kwargs: Any) -> GoalState:
+        with self._mutation_lock():
+            return self._update_goal_locked(goal_id, *args, **kwargs)
+
+    def _update_goal_locked(self, goal_id: str, **updates: Any) -> GoalState:
         allowed = {
             "status",
             "phase",
@@ -133,7 +181,11 @@ class GoalStore:
         self._write_goal(goal)
         return goal
 
-    def append_public_event(
+    def append_public_event(self, goal_id: str, *args: Any, **kwargs: Any) -> PublicEventEnvelope:
+        with self._mutation_lock():
+            return self._append_public_event_locked(goal_id, *args, **kwargs)
+
+    def _append_public_event_locked(
         self,
         goal_id: str,
         event_type: str,
@@ -156,7 +208,11 @@ class GoalStore:
         self._write_goal(replace(goal, last_public_seq=seq, last_public_event_id=event.event_id))
         return event
 
-    def propose_step(
+    def propose_step(self, goal_id: str, *args: Any, **kwargs: Any) -> StepProposal:
+        with self._mutation_lock():
+            return self._propose_step_locked(goal_id, *args, **kwargs)
+
+    def _propose_step_locked(
         self,
         goal_id: str,
         *,
@@ -226,7 +282,11 @@ class GoalStore:
         )
         return proposal
 
-    def approve_proposal(self, goal_id: str, step_id: str, proposal_hash: str) -> GoalState:
+    def approve_proposal(self, goal_id: str, *args: Any, **kwargs: Any) -> GoalState:
+        with self._mutation_lock():
+            return self._approve_proposal_locked(goal_id, *args, **kwargs)
+
+    def _approve_proposal_locked(self, goal_id: str, step_id: str, proposal_hash: str) -> GoalState:
         goal = self.load_goal(goal_id)
         if goal.status == "completed" or goal.phase == "completed":
             raise ValueError("goal_completed")
@@ -250,7 +310,11 @@ class GoalStore:
         self.append_public_event(goal.goal_id, "proposal_approved", {"step_id": step_id, "proposal_hash": proposal_hash})
         return self.load_goal(goal.goal_id)
 
-    def acknowledge_data_preflight_review(self, goal_id: str, *, reason: str) -> PublicEventEnvelope:
+    def acknowledge_data_preflight_review(self, goal_id: str, *args: Any, **kwargs: Any) -> PublicEventEnvelope:
+        with self._mutation_lock():
+            return self._acknowledge_data_preflight_review_locked(goal_id, *args, **kwargs)
+
+    def _acknowledge_data_preflight_review_locked(self, goal_id: str, *, reason: str) -> PublicEventEnvelope:
         goal = self.load_goal(goal_id)
         if goal.status == "completed" or goal.phase == "completed":
             raise ValueError("goal_completed")
@@ -275,7 +339,11 @@ class GoalStore:
             },
         )
 
-    def consume_approved_step(self, goal_id: str, step_id: str) -> StepProposal:
+    def consume_approved_step(self, goal_id: str, *args: Any, **kwargs: Any) -> StepProposal:
+        with self._mutation_lock():
+            return self._consume_approved_step_locked(goal_id, *args, **kwargs)
+
+    def _consume_approved_step_locked(self, goal_id: str, step_id: str) -> StepProposal:
         goal = self.load_goal(goal_id)
         proposal = self.get_approved_step(goal_id, step_id)
         consumed = proposal.mark_consumed()
@@ -306,7 +374,11 @@ class GoalStore:
             raise ProposalApprovalError("approval_required")
         return proposal
 
-    def resume_goal(self, goal_id: str, *, target_phase: str, reason: str) -> GoalState:
+    def resume_goal(self, goal_id: str, *args: Any, **kwargs: Any) -> GoalState:
+        with self._mutation_lock():
+            return self._resume_goal_locked(goal_id, *args, **kwargs)
+
+    def _resume_goal_locked(self, goal_id: str, *, target_phase: str, reason: str) -> GoalState:
         goal = self.load_goal(goal_id)
         if goal.phase != "blocked" or goal.status != "blocked":
             raise ValueError("goal_not_blocked")

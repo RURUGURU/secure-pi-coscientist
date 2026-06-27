@@ -455,6 +455,25 @@ def _worker_public_outputs_are_release_safe(worker_result: dict[str, Any]) -> bo
     return True
 
 
+WORKER_RESULT_PUBLIC_FIELDS = (
+    "status",
+    "command",
+    "public_output_type",
+    "public_card",
+    "public_event",
+    "public_report",
+)
+
+
+def _public_worker_result_view(worker_result: dict[str, Any]) -> dict[str, Any]:
+    # [SECURITY][Risk:High][Scope:pc2_to_pc1_egress]
+    # Forward only the known public-contract fields to the browser. The remote
+    # client already release-validates the whole response, but rebuilding the
+    # view from an allowlist means PC1 never echoes unexpected worker keys even
+    # if the contract grows or a field slips past a future validator change.
+    return {key: worker_result[key] for key in WORKER_RESULT_PUBLIC_FIELDS if key in worker_result}
+
+
 def make_handler(output_root: str | Path):
     root = Path(output_root).resolve()
     goal_store = GoalStore(root / "goals")
@@ -900,7 +919,7 @@ def make_handler(output_root: str | Path):
                 self._send_json({"error": "release_validation_failed", "goal": goal.to_public_dict()}, HTTPStatus.BAD_GATEWAY)
                 return
 
-            self._send_json({"goal": goal.to_public_dict(), "worker_result": worker_result})
+            self._send_json({"goal": goal.to_public_dict(), "worker_result": _public_worker_result_view(worker_result)})
 
         def _handle_finalize_report(self, path: str) -> None:
             if not self._is_authorized():
@@ -1004,7 +1023,7 @@ def make_handler(output_root: str | Path):
                 self._send_json({"error": "release_validation_failed", "goal": goal.to_public_dict()}, HTTPStatus.BAD_GATEWAY)
                 return
 
-            self._send_json({"goal": goal.to_public_dict(), "worker_result": worker_result})
+            self._send_json({"goal": goal.to_public_dict(), "worker_result": _public_worker_result_view(worker_result)})
 
         def _handle_acknowledge_data_review(self, path: str) -> None:
             if not self._is_authorized():

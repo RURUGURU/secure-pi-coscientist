@@ -167,6 +167,63 @@ class WorkerErrorCodeSanitizerTests(unittest.TestCase):
         self.assertEqual("fallback", _safe_worker_error_code("Error: MRN 9988776", "fallback"))
 
 
+class WorkerResultViewTests(unittest.TestCase):
+    def test_unknown_fields_are_stripped_before_browser(self) -> None:
+        from pi_agent.web.server import _public_worker_result_view
+
+        view = _public_worker_result_view(
+            {
+                "status": "ok",
+                "command": "analyze_data",
+                "public_output_type": "DataAnalysisCard",
+                "public_card": {"card_id": "c1"},
+                "debug_manifest_path": "/data/fundus/private.csv",
+                "raw_model_output": "patient_id: P12345",
+            }
+        )
+        self.assertEqual(
+            {"status", "command", "public_output_type", "public_card"}, set(view)
+        )
+        self.assertNotIn("debug_manifest_path", view)
+        self.assertNotIn("raw_model_output", view)
+
+
+class GoalStoreConcurrencyTests(unittest.TestCase):
+    def test_concurrent_appends_get_unique_sequential_seqs(self) -> None:
+        import tempfile
+        import threading
+        from pathlib import Path
+
+        from pi_agent.goals.store import GoalStore
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = GoalStore(Path(tmp))
+            goal = store.create_goal("Concurrency probe", "Stress the public event log.")
+            count = 30
+            errors: list[Exception] = []
+            barrier = threading.Barrier(count)
+
+            def worker() -> None:
+                try:
+                    barrier.wait()
+                    store.append_public_event(goal.goal_id, "worker_step_failed", {"reason": "probe"})
+                except Exception as exc:  # noqa: BLE001 - surfaced via assertion
+                    errors.append(exc)
+
+            threads = [threading.Thread(target=worker) for _ in range(count)]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join()
+
+            self.assertEqual([], errors)
+            events = store.read_events(goal.goal_id, cursor=0)
+            seqs = [event["seq"] for event in events]
+            self.assertEqual(count, len(events))
+            self.assertEqual(count, len(set(seqs)))  # no duplicated/lost seqs
+            self.assertEqual(list(range(1, count + 1)), sorted(seqs))
+
+
 class ContentLengthGuardTests(unittest.TestCase):
     def test_accepts_normal_length(self) -> None:
         for guard in (web_content_length, worker_content_length):
