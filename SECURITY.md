@@ -57,11 +57,16 @@ for patient-adjacent deployments.
   image's immutable digest and (with `--write-env <file>`) pins
   `LLAMA_CPP_IMAGE` to `repo@sha256:...`; `--verify` confirms a configured pin
   still matches the local image.
-- **Auth rate-limit / lockout** — set `PI_AGENT_AUTH_MAX_FAILURES=<n>` (with
-  optional `PI_AGENT_AUTH_LOCKOUT_SECONDS`, default 300, and
+- **Auth rate-limit / lockout** — set `PI_AGENT_AUTH_MAX_FAILURES=<n>` (an
+  integer; with optional `PI_AGENT_AUTH_LOCKOUT_SECONDS`, default 300, and
   `PI_AGENT_AUTH_FAILURE_WINDOW_SECONDS`, default 60) to lock a client IP out of
-  the web and worker token endpoints after `n` failures in the window
-  (brute-force throttle; default unset = disabled).
+  the token-protected routes after `n` failures in the window (brute-force
+  throttle; default unset = disabled). It applies to every authenticated route
+  (not a dedicated endpoint): during lockout the web server returns 401 (every
+  attempt fails) and the worker returns 429. The client IP comes from the socket
+  only (no `X-Forwarded-For` trust); the counters are in-memory per process, so
+  behind multiple worker processes or a load balancer, enforce the limit at the
+  proxy/ingress layer as well.
 
 ## Reporting
 

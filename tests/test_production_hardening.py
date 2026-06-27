@@ -205,7 +205,7 @@ class AuthThrottleTests(unittest.TestCase):
         throttle.register_success("10.0.0.1")
         self.assertFalse(throttle.is_locked("10.0.0.1"))  # success clears
 
-    def test_lockout_expires(self) -> None:
+    def test_lockout_expires_and_is_evicted(self) -> None:
         from pi_agent.ratelimit import AuthThrottle
 
         os.environ["PI_AGENT_AUTH_MAX_FAILURES"] = "2"
@@ -214,8 +214,22 @@ class AuthThrottleTests(unittest.TestCase):
         throttle.register_failure("10.0.0.9")
         throttle.register_failure("10.0.0.9")
         self.assertTrue(throttle.is_locked("10.0.0.9"))
+        # lockout left no empty-list residue in the failures map
+        self.assertNotIn("10.0.0.9", throttle._failures)
         time.sleep(0.08)
         self.assertFalse(throttle.is_locked("10.0.0.9"))
+        # elapsed lockout entry is evicted, not retained
+        self.assertNotIn("10.0.0.9", throttle._locked_until)
+
+    def test_non_integer_max_failures_disables(self) -> None:
+        from pi_agent.ratelimit import AuthThrottle
+
+        os.environ["PI_AGENT_AUTH_MAX_FAILURES"] = "0.9"
+        throttle = AuthThrottle()
+        self.assertFalse(throttle.enabled())
+        for _ in range(20):
+            throttle.register_failure("10.0.0.5")
+        self.assertFalse(throttle.is_locked("10.0.0.5"))
 
 
 class ModelIntegrityScriptTests(unittest.TestCase):

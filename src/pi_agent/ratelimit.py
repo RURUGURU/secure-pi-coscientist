@@ -18,6 +18,11 @@ import threading
 import time
 
 
+# Cap on distinct tracked IPs; beyond this, expired entries are pruned so a
+# spray of unique source IPs cannot grow the maps without bound.
+_MAX_TRACKED = 4096
+
+
 class AuthThrottle:
     def __init__(
         self,
@@ -34,7 +39,7 @@ class AuthThrottle:
         self._window_env = window_env
 
     def _config(self) -> tuple[int, float, float]:
-        def _num(name: str, default: float) -> float:
+        def _float(name: str, default: float) -> float:
             raw = os.environ.get(name, "").strip()
             if not raw:
                 return default
@@ -43,20 +48,37 @@ class AuthThrottle:
             except ValueError:
                 return default
 
-        max_failures = int(_num(self._max_failures_env, 0))
-        lockout = _num(self._lockout_env, 300.0)
-        window = _num(self._window_env, 60.0)
+        # Failures must be a whole number; a non-integer (e.g. "0.9") is treated
+        # as misconfigured -> disabled, never silently truncated to enable/weaken.
+        raw_max = os.environ.get(self._max_failures_env, "").strip()
+        try:
+            max_failures = int(raw_max) if raw_max else 0
+        except ValueError:
+            max_failures = 0
+        lockout = _float(self._lockout_env, 300.0)
+        window = _float(self._window_env, 60.0)
         return max_failures, lockout, window
 
     def enabled(self) -> bool:
         return self._config()[0] > 0
+
+    def _prune_locked(self) -> None:
+        now = time.time()
+        for ip in [ip for ip, until in self._locked_until.items() if now >= until]:
+            del self._locked_until[ip]
 
     def is_locked(self, client_ip: str) -> bool:
         max_failures, _, _ = self._config()
         if max_failures <= 0:
             return False
         with self._lock:
-            return time.time() < self._locked_until.get(client_ip, 0.0)
+            until = self._locked_until.get(client_ip)
+            if until is None:
+                return False
+            if time.time() >= until:
+                del self._locked_until[client_ip]  # evict elapsed lockout
+                return False
+            return True
 
     def register_failure(self, client_ip: str) -> None:
         max_failures, lockout, window = self._config()
@@ -64,11 +86,15 @@ class AuthThrottle:
             return
         now = time.time()
         with self._lock:
+            if len(self._failures) > _MAX_TRACKED or len(self._locked_until) > _MAX_TRACKED:
+                self._prune_locked()
+                for ip in [ip for ip, stamps in self._failures.items() if all(now - s >= window for s in stamps)]:
+                    del self._failures[ip]
             recent = [stamp for stamp in self._failures.get(client_ip, []) if now - stamp < window]
             recent.append(now)
             if len(recent) >= max_failures:
                 self._locked_until[client_ip] = now + lockout
-                self._failures[client_ip] = []
+                self._failures.pop(client_ip, None)  # no empty-list residue
             else:
                 self._failures[client_ip] = recent
 

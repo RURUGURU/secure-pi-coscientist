@@ -130,7 +130,12 @@ def main() -> int:
             return 3
         local = select_repo_digest(repo_digests, repo)
         want = configured_digest(image)
-        print(f"repo={repo} configured={want} local={local or '<none>'}")
+        if local is None:
+            print(f"repo={repo} configured={want} local=<none>")
+            print("image_pin=not_found")
+            print(f"error=image_not_present_locally (docker pull {image})")
+            return 2
+        print(f"repo={repo} configured={want} local={local}")
         if local == want:
             print("image_pin=ok")
             return 0
@@ -149,7 +154,18 @@ def main() -> int:
         from pathlib import Path
 
         path = Path(args.write_env)
-        path.write_text(rewrite_env_image(path.read_text(encoding="utf-8"), pinned), encoding="utf-8")
+        new_text = rewrite_env_image(path.read_text(encoding="utf-8"), pinned)
+        # Atomic rewrite so a crash never truncates/corrupts the operator env file.
+        tmp = path.with_name(f".{path.name}.tmp-{os.getpid()}")
+        try:
+            with tmp.open("w", encoding="utf-8") as handle:
+                handle.write(new_text)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(tmp, path)
+        except BaseException:
+            tmp.unlink(missing_ok=True)
+            raise
         print(f"wrote={path.name}")
     return 0
 

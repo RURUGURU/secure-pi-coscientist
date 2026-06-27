@@ -181,7 +181,7 @@
 
 ## 9. Production 준비도 (open beta → production)
 
-**현재 상태**: synthetic 데모/내부 평가용으로는 boundary 설계가 견고하다(인그레스 초크포인트 + fail-closed validator + 락 + 다층 방어, 390 테스트). **그러나 real-PHI production 전환은 아래 운영 블로커 해소가 선행되어야 한다.** 대부분은 코드가 의도적으로 기관 운영에 위임한 영역이다.
+**현재 상태**: synthetic 데모/내부 평가용으로는 boundary 설계가 견고하다(인그레스 초크포인트 + fail-closed validator + 락 + 다층 방어, 최종 418 테스트). **그러나 real-PHI production 전환은 아래 운영 블로커 해소가 선행되어야 한다.** 대부분은 코드가 의도적으로 기관 운영에 위임한 영역이다.
 
 | 우선순위 | 블로커 | 상태 | 비고 |
 |---|---|---|---|
@@ -211,3 +211,18 @@ production 통제·HIGH 후속을 다시 적대적으로 검증한 결과 **신�
 | **LOW** | 원자적 쓰기 실패 시 temp 잔존 / auth-denied 감사 로그에 쿼리 포함 | try/finally로 temp 정리 / `parsed.path`만 기록 |
 
 이로써 신규 통제는 PC2 인증·전송 실패 같은 **흔한 운영 장애 모드에서도 안전하게 실패(fail-safe)**한다.
+
+---
+
+## 11. 최종 후속 + 머지 준비 (final review)
+
+추가 HIGH 후속 2종을 구현했다.
+
+- **인증 rate-limit/lockout** (`pi_agent/ratelimit.py`) — opt-in per-IP throttle을 web(`_is_authorized`)·worker(`_passes_auth`)에 연결. lockout 중 web은 401(모든 시도 실패), worker는 429. `PI_AGENT_AUTH_MAX_FAILURES`(정수, 미설정=비활성) + lockout/window. 만료 lockout·빈 실패목록 eviction, 추적 IP 상한으로 메모리 bound. X-Forwarded-For 등 IP 헤더 미신뢰(`client_address`만) → 스푸핑 우회 불가.
+- **이미지 digest 핀** (`scripts/pin_image_digest.py`) — digest resolve/`--write-env`(원자적)/`--verify`(불일치 exit 3, 로컬 부재 `not_found` exit 2).
+
+**최종 적대적 리뷰(머지 전) 판정: GO-with-nits.** boundary는 **CLEAN**(PC2→PC1 사적 데이터 누출 경로 없음 재확인, IP 헤더 스푸핑 lockout 우회 불가). 신규 코드에 false-pass·우회·경계 위반 없음. 정규 실행 기준 **전체 418 테스트 통과**, `plan_consistency=ok`, frontend build 성공, 프론트 번들=소스 일치.
+
+> 참고: `test_pc2_deployment_templates`의 한 케이스는 멀티-인터프리터 환경(예: pytest interp ≠ PATH `python3`)에서만 실패하는 환경 의존 아티팩트이며 이 브랜치에서 미변경. 단일 인터프리터(`python3 -m unittest`) 실행에서는 통과. CI는 동일 인터프리터로 고정 권장.
+
+남은 항목은 전부 **기관 운영/거버넌스 영역**(인증서 발급·수명주기, 로그 보존·SIEM, IdM/RBAC, 비밀관리, HIPAA 탈식별)이며 코드 사안이 아니다.
