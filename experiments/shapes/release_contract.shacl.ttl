@@ -1,0 +1,80 @@
+@prefix sh:  <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix c:   <https://secure-pi.example/contract#> .
+
+# =====================================================================
+# Release-Grounding Contract (SHACL) — experiment E1
+#
+# These shapes re-express the PC2->PC1 release validator
+# (src/pi_agent/contracts/cards.py + release.py) as a declarative contract.
+# DESIGN (non-circular): the card->RDF mapper only does NAME-based routing
+# (the same syntactic dispatch the Python validator uses to pick a rule:
+# _is_count_metric_name, categorical/numeric column allowlists). EVERY value
+# verdict (the actual disclosure-control decision) is made HERE in SHACL.
+#
+# Covered in this iteration:
+#   - small-cell count suppression  (n>=5, or ==0, or "suppressed")
+#   - positive table-column allowlist + categorical value regex
+#   - aggregate-only tables (row must carry a count "n")
+# Planned (iteration 2, SHACL-SPARQL): complement-differencing guard,
+#   PHI key/text denylist, cross-card reconstruction.
+# =====================================================================
+
+# A releasable count value: the literal "suppressed", exactly 0, or >= 5.
+# (0 < v < 5 is a protected small cell; negative is not a count.)
+c:CountValueShape a sh:NodeShape ;
+    sh:or (
+        [ sh:in ( "suppressed" ) ]
+        [ sh:minInclusive 0 ; sh:maxInclusive 0 ]
+        [ sh:minInclusive 5 ]
+    ) .
+
+# Count metrics (names like n_*, missing_*, *_count) must carry a releasable count.
+c:CountMetricShape a sh:NodeShape ;
+    sh:targetObjectsOf c:countMetric ;
+    sh:property [
+        sh:path c:value ;
+        sh:minCount 1 ;
+        sh:node c:CountValueShape ;
+        sh:message "small_or_bad_count_metric"
+    ] .
+
+# Aggregate count-table rows: must have a count "n"; only allowlisted columns;
+# categorical values must match the public key regex; numeric metrics must be numeric.
+c:RowShape a sh:NodeShape ;
+    sh:targetObjectsOf c:row ;
+    sh:property [
+        sh:path c:hasN ; sh:minCount 1 ;
+        sh:message "non_aggregate_table (row missing count n)"
+    ] ;
+    sh:property [
+        sh:path c:otherCell ; sh:maxCount 0 ;
+        sh:message "unexpected_table_column (not in positive allowlist)"
+    ] ;
+    sh:property [
+        sh:path ( c:hasN c:value ) ; sh:node c:CountValueShape ;
+        sh:message "small_cell_count_n"
+    ] ;
+    sh:property [
+        sh:path ( c:countCell c:value ) ; sh:node c:CountValueShape ;
+        sh:message "small_cell_count_column"
+    ] ;
+    sh:property [
+        sh:path ( c:catCell c:value ) ;
+        sh:or (
+            [ sh:in ( "suppressed" ) ]
+            [ sh:datatype xsd:string ;
+              sh:pattern "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$" ]
+        ) ;
+        sh:message "non_public_table_key_value"
+    ] ;
+    sh:property [
+        sh:path ( c:numCell c:value ) ;
+        sh:or (
+            [ sh:in ( "suppressed" ) ]
+            [ sh:datatype xsd:integer ]
+            [ sh:datatype xsd:decimal ]
+            [ sh:datatype xsd:double ]
+        ) ;
+        sh:message "non_numeric_table_metric"
+    ] .

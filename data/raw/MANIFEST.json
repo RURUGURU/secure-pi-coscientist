@@ -1,0 +1,65 @@
+{
+  "kqa": {
+    "files": [
+      {
+        "bytes": 380918,
+        "path": "data/raw/kqa/questions_w_answers.jsonl",
+        "sha256": "1d4204665e2c9e50c3c348b8ad1de2ddf5d90205c3efaea0eb38135192272c6f"
+      },
+      {
+        "bytes": 258904,
+        "path": "data/raw/kqa/questions.jsonl",
+        "sha256": "8038e1f0a173ffcbf918de3d7161e09d16c6ef77252d54995d0ffe6b07770887"
+      },
+      {
+        "bytes": 388292,
+        "path": "data/raw/kqa/NLI_medical_annotator.csv",
+        "sha256": "98372a3feea2ac7b445357ec2ab2e6f6251ecd72ad03a102ea4e4cdf53956779"
+      }
+    ],
+    "license": "MIT",
+    "role": "entailment/hallucination eval: Must-Have entailment (coverage) + contradiction (hallucination)",
+    "source": "https://github.com/Itaymanes/K-QA"
+  },
+  "medhallu": {
+    "files": [
+      {
+        "bytes": 1116475,
+        "path": "data/raw/medhallu/pqa_labeled.parquet",
+        "sha256": "ac963f9aaeb163f494edd4dbfec04086c3e35c7cc55e3f9c8b1d7b31188fa34c"
+      }
+    ],
+    "license": "MIT",
+    "role": "binary hallucination-detection benchmark (parquet; parse in the experiments venv)",
+    "source": "https://huggingface.co/datasets/UTAustin-AIHealth/MedHallu"
+  },
+  "pubmedqa": {
+    "files": [
+      {
+        "bytes": 2584787,
+        "path": "data/raw/pubmedqa/ori_pqal.json",
+        "sha256": "8b3276be8942ebbd77f3ddcda12c1749bf0e490045a736fd8438ee40cf37a41d"
+      }
+    ],
+    "license": "MIT",
+    "role": "shared evidence corpus for K-QA / MedHallu; yes/no/maybe class-balanced cards",
+    "source": "https://github.com/pubmedqa/pubmedqa"
+  },
+  "retinamnist": {
+    "files": [
+      {
+        "bytes": 3291041,
+        "path": "data/raw/retinamnist/retinamnist.npz",
+        "sha256": "254915f5f0a2074665c4676356824cf4ef4a3bcab233894b4bafcaf48962bd69"
+      },
+      {
+        "bytes": 19846,
+        "path": "data/raw/retinamnist/manifest.csv",
+        "sha256": "09edb1b9fbce64df0e963340737e3d02e01a0911a22f33f09ef4896a5340c9c7"
+      }
+    ],
+    "license": "CC BY 4.0 (MedMNIST v2)",
+    "role": "PC2 source data -> aggregate cards (class balance, split leakage, subgroup AUC)",
+    "source": "https://zenodo.org/records/10519652"
+  }
+}

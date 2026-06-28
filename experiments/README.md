@@ -1,0 +1,64 @@
+# Experiments — Release-Grounding Contract ("Releasable = Citable")
+
+These experiments produce the poster's evidence. They are grounded in the **real**
+PC1/PC2 release validator (`src/pi_agent/contracts/`) and the open datasets in
+[`../data`](../data). The novelty claim and its honesty caveats live in
+[`../docs/poster_novelty_2026.md`](../docs/poster_novelty_2026.md).
+
+## Setup
+
+```bash
+python3 -m venv experiments/.venv
+experiments/.venv/bin/pip install -r experiments/requirements.txt
+python3 data/download_all.py     # if you have not already
+```
+
+The main `pi_agent` package stays **stdlib-only**; all third-party deps
+(rdflib, pyshacl, pyarrow) are confined to `experiments/.venv`.
+
+## The three experiments
+
+### E1 — The Release-Grounding Contract is sound (`e1_contract/`)
+**Claim:** the disclosure-control gate and the LLM grounding gate are *one* SHACL
+contract — a card is `release-admissible` **iff** it is `citable`.
+- `shapes/release_contract.shacl.ttl` — SHACL shapes encoding the validator rules
+  (small-cell suppression `n>=5`, positive table-column allowlist, complement-
+  differencing guard, PHI key/text denylist).
+- `e1_contract/run_equivalence.py` — feed a corpus of safe + deliberately-unsafe
+  cards through **both** the Python validator (`cards.validate_public_release`)
+  and the SHACL shapes; report agreement (target: identical accept/reject).
+- **Headline figure:** the single card that passes a generic grounding check but
+  is `WITHHELD` because it violates the disclosure-control SHACL shape.
+- **Metrics:** release-soundness (% unsafe blocked, target 100%), validator↔SHACL
+  agreement, leakage-blocked-rate, ungrounded-claim-reaches-PC1 (target 0).
+
+### E2 — Closed-world grounding admissibility (`e2_admissibility/`)
+**Claim:** because the privacy boundary makes the released set the *complete*
+universe, `claim admissible ⇔ every cited term resolves into ReleasedRefs` is a
+**sound, terminating, O(claims×refs)** check — no OWL-DL reasoning needed.
+- Reuses `store._released_evidence_refs` semantics; instruments admit/withhold.
+- **Metrics:** grounding-completeness, admit/withhold accuracy vs ground truth,
+  per-payload latency vs an (optional) HermiT/ELK DL baseline as ontology size grows.
+
+### E3 — Hallucination is gated, not just measured (`e3_hallucination/`)
+**Claim:** routing answers through the contract reduces hallucination that
+reaches PC1 to ~0 for *grounding* failures (not factuality).
+- K-QA: contradiction of gold statements = hallucination; Must-Have entailment =
+  grounding coverage. MedHallu: can the gate block plausible-but-hallucinated
+  answers across difficulty tiers?
+- **Metrics:** hallucination rate (gate **off** raw LLM vs **on**), entailment
+  coverage; report by MedHallu difficulty tier.
+
+### (Cross-cutting) Auditable certificate (`option C/D`)
+- Content-addressed card IDs (sha256 of the validated public dict, reusing
+  `approval._sha256_hex`) + a PROV-O graph of `source → de-id/aggregate → card →
+  hypothesis`, packaged as an RO-Crate so a reviewer re-verifies offline.
+- **Metric:** tamper-detection (1-cell change ⇒ hash mismatch, 100%);
+  coverage-vs-suppression curve (option D).
+
+## Honesty (must appear on the poster)
+The guarantee is **reference-grounding/admissibility** — every admitted citation
+dereferences to a public typed node. It is **not** a claim about the factual
+accuracy of the underlying statistics, the faithfulness of the prose, or defence
+against a bug in the validator. `suppression ≠ differential privacy`. The
+SHACL≡Python equivalence is shown **empirically** (formal proof = future work).

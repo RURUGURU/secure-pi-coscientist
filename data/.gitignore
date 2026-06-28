@@ -1,0 +1,9 @@
+# Raw datasets are reproducible via download_all.py + raw/MANIFEST.json (sha256).
+# Do not commit the data itself (size + license redistribution hygiene).
+raw/*
+!raw/MANIFEST.json
+
+# Derived/processed artifacts
+processed/
+*.npz
+*.parquet

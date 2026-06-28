@@ -1,0 +1,17 @@
+# Experiment-only dependencies. Installed into experiments/.venv so the main
+# pi_agent package stays stdlib-only. Set up with:
+#   python3 -m venv experiments/.venv
+#   experiments/.venv/bin/pip install -r experiments/requirements.txt
+
+# E1 — Release-Grounding Contract (OWL/SHACL)
+rdflib>=7.0
+pyshacl>=0.26
+
+# E3 — hallucination/entailment benchmarks (MedHallu parquet, tabular handling)
+pyarrow>=15.0
+pandas>=2.0
+numpy>=1.26
+
+# Optional: E2 OWL-DL latency baseline (HermiT/ELK via owlready2). Heavy; only
+# needed to produce the "closed-world vs DL reasoner" timing figure.
+# owlready2>=0.46
