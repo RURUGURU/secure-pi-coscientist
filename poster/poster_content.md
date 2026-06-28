@@ -76,17 +76,24 @@ FHIR R5 \cite{fhir-r5} + PROV-O + SHACL \cite{shacl-w3c}.
 
 | Axis | Metric | Baseline | Result |
 |---|---|---|---|
-| Release soundness | % unsafe payloads blocked | gate-off | **[E1]** (target 100%) |
-| Contract fidelity | SHACL ⇔ Python validator agreement | — | **[E1]** |
-| Hallucination | rate reaching PC1, gate-off vs gate-on | raw LLM | **[E3]** |
-| Grounding | entailment coverage (K-QA Must-Have) | — | **[E3]** |
-| de-id | small-cell leak rate; split-leakage rate | gate-off | **[E1]** |
-| Admissibility | admit/withhold accuracy; latency vs DL | HermiT/ELK | **[E2]** |
-| Audit | tamper-detection; coverage-vs-suppression | — | **[C/D]** |
+| Release soundness | % unsafe payloads blocked | gate-off | **8/8 (100%)** [E1] |
+| Contract fidelity | SHACL ⇔ Python validator agreement | — | **12/12 (100%)** [E1] |
+| Admissibility | admit/withhold accuracy; ungrounded reaching PC1 | gate-off | **6/6; 0 vs 3** [E2] |
+| Latency | per-check, vs released-set size | OWL-DL (HermiT/ELK) | **linear, ~0.2 ms/event, reasoner-free** [E2] |
+| Hallucination (structural) | ungrounded *references* reaching PC1 | gate-off | **0** [E2] |
+| Hallucination (semantic) | lexical attestation separates real medical hallucinations? | — | **AUC 0.47 → insufficient; out of scope** [E3] |
+| Grounding metric | entailment coverage (K-QA Must-Have) | — | **892 stmts, mean 4.4/q** [E3] |
+| Audit | tamper-detection; coverage-vs-suppression | — | [C/D] (next) |
 
 **Headline figure:** a hypothesis that passes a generic grounding check yet is
 `WITHHELD` because it violates the disclosure-control SHACL shape — one image
-showing privacy and grounding are the *same* decision.
+showing privacy and grounding are the *same* decision (E1 `HEADLINE_small_class`).
+
+**E3 (honest, design-justifying):** a *lexical* attestation gate cannot separate
+plausible medical hallucinations from ground truth (AUC≈0.47 on MedHallu — they
+reuse the evidence's vocabulary). This is *why* the guarantee is **structural
+reference grounding** (E2: invented refs blocked 100%, 0 false admits), and why
+**semantic faithfulness of prose is explicitly out of scope**.
 
 ## 5. Limitations (honesty)
 
