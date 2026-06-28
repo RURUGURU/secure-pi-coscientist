@@ -83,7 +83,8 @@ FHIR R5 \cite{fhir-r5} + PROV-O + SHACL \cite{shacl-w3c}.
 | Hallucination (structural) | ungrounded *references* reaching PC1 | gate-off | **0** [E2] |
 | Hallucination (semantic) | lexical attestation separates real medical hallucinations? | — | **AUC 0.47 → insufficient; out of scope** [E3] |
 | Grounding metric | entailment coverage (K-QA Must-Have) | — | **892 stmts, mean 4.4/q** [E3] |
-| Audit | tamper-detection; coverage-vs-suppression | — | [C/D] (next) |
+| Audit (C) | tamper-detection; offline replay | — | **200/200 hash + 200/200 re-validate** [C] |
+| Coverage (D) | grounding coverage vs suppression | — | **1.25%@N=20 → 76%@N=5000** [D] |
 
 **Headline figure:** a hypothesis that passes a generic grounding check yet is
 `WITHHELD` because it violates the disclosure-control SHACL shape — one image
