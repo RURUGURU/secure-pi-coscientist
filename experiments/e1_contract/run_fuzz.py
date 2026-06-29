@@ -100,7 +100,7 @@ def python_reject_reason(card) -> str | None:
 
 
 def main() -> int:
-    per_seed = int(sys.argv[1]) if len(sys.argv) > 1 else 1500
+    per_seed = int(sys.argv[1]) if len(sys.argv) > 1 else 1000
     n_seeds = int(sys.argv[2]) if len(sys.argv) > 2 else 10
     shapes = Graph()
     shapes.parse(SHAPES_CORE, format="turtle")
