@@ -215,8 +215,54 @@ def modeleval_figure() -> None:
     print(f"modeleval.pdf (AUC={auc:.3f})")
 
 
+def leakage_figure() -> None:
+    import json
+    data = json.loads((ROOT / "experiments" / "e8_leakage" / "leakage_sweep.json").read_text())
+    sweep, cfg, M = data["sweep"], data["configs_tau5"], data["M"]
+    taus = [r["tau"] for r in sweep]
+    leak_A = [r["leak_A"] for r in sweep]
+    leak_B = [r["leak_B"] for r in sweep]
+    cov_B = [r["cov_B"] for r in sweep]
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.2, 2.8))
+    # Left: differencing leakage vs policy threshold tau
+    ax1.plot(taus, leak_A, "s-", color=RED, lw=2.2, ms=4, label="per-card (SHACL-only)")
+    ax1.plot(taus, leak_B, "o-", color=GREEN, lw=2.4, ms=4, label="ledger gate (ours)")
+    ax1.set_xlabel("policy threshold $\\tau$")
+    ax1.set_ylabel("small cells recovered")
+    ax1.set_title("Differencing leakage vs. $\\tau$")
+    ax1.grid(True, ls=":", alpha=0.45)
+    ax1.legend(loc="center right")
+    ax1.set_ylim(bottom=-1)
+
+    # Right: privacy-utility frontier at tau=5 -- (coverage, leakage) per config.
+    pts = [("SHACL-only", cfg["shacl_only"]["cov"], cfg["shacl_only"]["leak"], RED, "s"),
+           ("ours", cfg["ours"]["cov"], cfg["ours"]["leak"], GREEN, "o"),
+           ("DP $\\epsilon$=1", 100.0, cfg["dp"]["eps_1.0"]["leak"], BLUE, "^"),
+           ("DP $\\epsilon$=0.5", 100.0, cfg["dp"]["eps_0.5"]["leak"], "#7E57C2", "D")]
+    for name, cov, leak, col, mk in pts:
+        ax2.scatter([cov], [leak], color=col, marker=mk, s=70, zorder=3, edgecolor="white", linewidth=0.6)
+        dy = 1.2 if name != "ours" else -2.6
+        ax2.annotate(name, (cov, leak), textcoords="offset points", xytext=(-4, 8 if dy > 0 else -12),
+                     fontsize=7.5, ha="right", color=col, fontweight="bold")
+    ax2.set_xlabel("coverage (% releases admitted)")
+    ax2.set_ylabel(f"small cells leaked (of {M})")
+    ax2.set_title("Privacy--utility at $\\tau=5$")
+    ax2.grid(True, ls=":", alpha=0.45)
+    ax2.set_xlim(45, 108); ax2.set_ylim(-3, M + 4)
+    ax2.text(70, M * 0.62, "exact counts;\n0 leak", ha="center", fontsize=7,
+             color=GREEN, fontweight="bold")
+    ax2.text(100, cfg["dp"]["eps_0.5"]["leak"] - 5, "noisy counts\n(still leaks)", ha="center",
+             fontsize=7, color="0.35")
+    fig.tight_layout()
+    fig.savefig(OUT / "leakage.pdf")
+    plt.close(fig)
+    print("leakage.pdf written")
+
+
 if __name__ == "__main__":
     coverage_figure()
     latency_figure()
     ablation_figure()
     modeleval_figure()
+    leakage_figure()

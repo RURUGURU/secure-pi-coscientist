@@ -1,0 +1,159 @@
+{
+  "tau": 5,
+  "M": 30,
+  "configs_tau5": {
+    "shacl_only": {
+      "leak": 30,
+      "cov": 100.0
+    },
+    "ours": {
+      "leak": 0,
+      "cov": 70.2
+    },
+    "dp": {
+      "eps_1.0": {
+        "leak": 21,
+        "mae": 0.85
+      },
+      "eps_0.5": {
+        "leak": 14,
+        "mae": 1.86
+      }
+    }
+  },
+  "sweep": [
+    {
+      "tau": 2,
+      "true": 10,
+      "leak_A": 10,
+      "leak_B": 0,
+      "cov_B": 89.3
+    },
+    {
+      "tau": 3,
+      "true": 22,
+      "leak_A": 22,
+      "leak_B": 0,
+      "cov_B": 78.6
+    },
+    {
+      "tau": 4,
+      "true": 23,
+      "leak_A": 23,
+      "leak_B": 0,
+      "cov_B": 76.2
+    },
+    {
+      "tau": 5,
+      "true": 30,
+      "leak_A": 30,
+      "leak_B": 0,
+      "cov_B": 70.2
+    },
+    {
+      "tau": 6,
+      "true": 31,
+      "leak_A": 31,
+      "leak_B": 0,
+      "cov_B": 69.0
+    },
+    {
+      "tau": 7,
+      "true": 38,
+      "leak_A": 38,
+      "leak_B": 0,
+      "cov_B": 61.9
+    },
+    {
+      "tau": 8,
+      "true": 38,
+      "leak_A": 38,
+      "leak_B": 0,
+      "cov_B": 60.7
+    },
+    {
+      "tau": 9,
+      "true": 38,
+      "leak_A": 38,
+      "leak_B": 0,
+      "cov_B": 58.3
+    },
+    {
+      "tau": 10,
+      "true": 38,
+      "leak_A": 38,
+      "leak_B": 0,
+      "cov_B": 58.3
+    },
+    {
+      "tau": 11,
+      "true": 38,
+      "leak_A": 38,
+      "leak_B": 0,
+      "cov_B": 58.3
+    },
+    {
+      "tau": 12,
+      "true": 38,
+      "leak_A": 38,
+      "leak_B": 0,
+      "cov_B": 58.3
+    },
+    {
+      "tau": 13,
+      "true": 38,
+      "leak_A": 38,
+      "leak_B": 0,
+      "cov_B": 57.1
+    },
+    {
+      "tau": 14,
+      "true": 38,
+      "leak_A": 38,
+      "leak_B": 0,
+      "cov_B": 57.1
+    },
+    {
+      "tau": 15,
+      "true": 38,
+      "leak_A": 38,
+      "leak_B": 0,
+      "cov_B": 57.1
+    },
+    {
+      "tau": 16,
+      "true": 38,
+      "leak_A": 38,
+      "leak_B": 0,
+      "cov_B": 57.1
+    },
+    {
+      "tau": 17,
+      "true": 38,
+      "leak_A": 38,
+      "leak_B": 0,
+      "cov_B": 57.1
+    },
+    {
+      "tau": 18,
+      "true": 38,
+      "leak_A": 38,
+      "leak_B": 0,
+      "cov_B": 56.0
+    },
+    {
+      "tau": 19,
+      "true": 38,
+      "leak_A": 38,
+      "leak_B": 0,
+      "cov_B": 54.8
+    },
+    {
+      "tau": 20,
+      "true": 38,
+      "leak_A": 38,
+      "leak_B": 0,
+      "cov_B": 54.8
+    }
+  ]
+}
