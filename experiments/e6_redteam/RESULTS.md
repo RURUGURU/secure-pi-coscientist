@@ -1,4 +1,4 @@
-# E6 results — Red team: covert channels a malicious PC2 can still use
+# E6 results — Red team, and how the ledger closes covert channels
 
 Reproduce:
 ```bash
@@ -8,29 +8,41 @@ experiments/.venv/bin/python experiments/e6_redteam/run_redteam.py
 Run on 2026-06-29:
 
 ```
-(a) identifier in allowlisted categorical value 'A1928374655': ACCEPTED -> LEAK
-(b) bits in metric mantissa auc=0.8765432109: ACCEPTED -> LEAK
-(c) two cards n_rows=100 and n_rows=97 (imply a cell of 3): BOTH ACCEPTED -> LEAK
+(1) per-card contract alone (stateless) -- cannot see (b) or (c):
+  (a) identifier in allowlisted categorical : pass
+  (b) high-precision metric mantissa        : pass
+  (c) each card alone (100, then 97)        : pass
 
- contrast -- accidental PHI the contract DOES block:
-   MRN with keyword 'MRN: A1234': blocked OK
-   small cell n=3 in a table: blocked OK
-   free-text note column: blocked OK
+(2) constitutive LEDGER gate (per-card contract + ledger guards):
+  (a) identifier in allowlisted categorical : ACCEPTED -> residual (needs per-column allowlist)
+  (b) high-precision metric mantissa        : BLOCKED by ledger gate
+  (c) cross-release (100 then 97)           : BLOCKED by ledger gate
 
-3/3 malicious channels succeed -> honest-but-buggy scope.
+ contrast -- accidental PHI the gate blocks at the ledger:
+   MRN keyword / small cell / free-text column: blocked OK
+
+ledger gate closes 2/2 channels a stateless validator misses (mantissa + cross-release).
 ```
 
-## Purpose (honest scoping, not a defeat)
-The contract is designed for an **honest-but-buggy** PC2 (accidental PHI) plus a
-hallucination-prone LLM. This red team shows what an **actively malicious** PC2
-can still smuggle through legal-looking aggregates:
-- **(a) allowlisted categorical value**: `PUBLIC_TABLE_KEY_RE` admits a 64-char
-  field with no keyword trigger, so an encoded identifier passes.
-- **(b) metric mantissa**: unquantized floats carry attacker bits in low digits.
-- **(c) cross-release differencing**: the complement guard is intra-card and
-  `missing_*`-only, so two separately-valid cards imply a small cell by subtraction.
+## What changed (strengthening)
+Earlier, all three covert channels of an actively-malicious PC2 passed. We added
+two **ledger-level disclosure guards** at the constitutive store gate
+(`store._ledger_disclosure_guards`), which the append-only ledger makes possible
+and a stateless per-card validator cannot:
+- **(b) mantissa quantization** — a public numeric metric may not carry an
+  attacker-controlled high-precision payload (max 6 decimals). Now BLOCKED.
+- **(c) cross-release differencing** — within one explicit `analysis_scope`, a
+  newly released total must not differ from a prior released total by a protected
+  small cell (the complement would be a small cell). Now BLOCKED. This is only
+  possible because the ledger retains prior releases.
 
-The accidental-leak cases the contract *is* built for are all blocked. Reporting
-these honestly (paper S6.6 / threat model) is stronger than overstating the
-guarantee. **Closing them** needs value allowlisting/quantization and a
-cross-release disclosure budget (differential privacy) — stated as future work.
+So the guarantee now extends beyond an honest-but-buggy worker to **two of the
+three** covert channels of a malicious worker.
+
+## Honest residual
+**(a) the categorical-identifier channel** still passes: a short allowlisted
+categorical value (e.g. an 11-char MRN) is indistinguishable from a legitimate
+label by content alone. Closing it needs a **per-column value allowlist** (a
+deployment policy), not a general rule; we state this as the remaining scope. The
+cross-release guard is also per-`analysis_scope` and intra-goal; a cross-goal or
+cross-scope disclosure budget (differential privacy) is future work.

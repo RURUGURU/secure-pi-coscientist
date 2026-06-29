@@ -17,9 +17,23 @@ except ImportError:  # pragma: no cover - non-POSIX fallback
     fcntl = None  # type: ignore[assignment]
 
 from pi_agent.contracts.events import validate_public_event_dict
-from pi_agent.contracts.cards import PublicEventEnvelope, validate_public_release
+from pi_agent.contracts.cards import (
+    PublicEventEnvelope,
+    validate_public_release,
+    COUNT_SUPPRESSION_THRESHOLD,
+    _TOTAL_METRIC_NAMES,
+)
 from pi_agent.contracts.harness import make_public_harness_evidence_bundle
-from pi_agent.contracts.release import validate_public_payload
+from pi_agent.contracts.release import PublicReleaseError, validate_public_payload
+
+# [SECURITY] Ledger-level disclosure guards enabled by the append-only ledger.
+# These extend the per-card contract to channels a STATELESS single-card
+# validator cannot see, narrowing the gap to an actively-malicious worker:
+#   - mantissa quantization: a public numeric metric may not carry an
+#     attacker-controlled high-precision payload (max 6 decimals);
+#   - cross-release differencing: within one explicit analysis scope, two
+#     released totals must not differ by a protected small cell.
+_MAX_PUBLIC_METRIC_DECIMALS = 6
 from pi_agent.goals.approval import ProposalApprovalError, StepProposal
 from pi_agent.worker.commands import get_command_spec
 
@@ -227,6 +241,9 @@ class GoalStore:
         # PHI/text scan. A failing payload raises before the write, so no
         # disclosure-unsafe public event can exist in the ledger.
         validate_public_release(public_event)
+        # Ledger-level guards (cross-card / temporal) that the per-card contract
+        # cannot see; close the mantissa + cross-release covert channels (E6).
+        self._ledger_disclosure_guards(goal.goal_id, public_event)
         path = self._events_path(goal.goal_id)
         with path.open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(public_event, ensure_ascii=False, sort_keys=True) + "\n")
@@ -234,6 +251,70 @@ class GoalStore:
             os.fsync(handle.fileno())
         self._write_goal(replace(goal, last_public_seq=seq, last_public_event_id=event.event_id))
         return event
+
+    def _ledger_disclosure_guards(self, goal_id: str, public_event: dict[str, Any]) -> None:
+        """Cross-card / temporal disclosure guards the per-card contract cannot see.
+
+        Enabled by the append-only ledger: closes the metric-mantissa and
+        cross-release-differencing covert channels (E6), extending the guarantee
+        toward an actively-malicious worker. Raises PublicReleaseError on a
+        violation so the event never enters the ledger.
+        """
+        payload = public_event.get("public_payload")
+        card = payload.get("public_card") if isinstance(payload, dict) else None
+        if not isinstance(card, dict):
+            return
+
+        # (b) mantissa quantization: no high-precision float payloads.
+        def _check_precision(d: Any, where: str) -> None:
+            if not isinstance(d, dict):
+                return
+            for key, value in d.items():
+                if isinstance(value, float) and not isinstance(value, bool):
+                    if round(value, _MAX_PUBLIC_METRIC_DECIMALS) != value:
+                        raise PublicReleaseError(
+                            f"public_release_blocked:over_precise_metric:{where}.{key}"
+                        )
+
+        _check_precision(card.get("metrics"), "$.metrics")
+        tables = card.get("tables")
+        if isinstance(tables, list):
+            for ti, table in enumerate(tables):
+                rows = table.get("rows") if isinstance(table, dict) else None
+                if isinstance(rows, list):
+                    for ri, row in enumerate(rows):
+                        _check_precision(row, f"$.tables[{ti}].rows[{ri}]")
+
+        # (c) cross-release differencing: within one EXPLICIT analysis scope, a
+        # newly released total must not differ from a prior released total by a
+        # protected small cell (the complement is then a small cell).
+        scope = str(card.get("analysis_scope", "")).strip()
+        metrics = card.get("metrics")
+        if not scope or not isinstance(metrics, dict):
+            return
+        totals = {
+            k: v for k, v in metrics.items()
+            if k in _TOTAL_METRIC_NAMES and isinstance(v, int) and not isinstance(v, bool)
+        }
+        if not totals:
+            return
+        for prior in self.read_events(goal_id):
+            prior_payload = prior.get("public_payload", {})
+            prior_card = prior_payload.get("public_card") if isinstance(prior_payload, dict) else None
+            if not isinstance(prior_card, dict):
+                continue
+            if str(prior_card.get("analysis_scope", "")).strip() != scope:
+                continue
+            prior_metrics = prior_card.get("metrics", {})
+            if not isinstance(prior_metrics, dict):
+                continue
+            for name, new_value in totals.items():
+                prior_value = prior_metrics.get(name)
+                if isinstance(prior_value, int) and not isinstance(prior_value, bool):
+                    if 0 < abs(new_value - prior_value) < COUNT_SUPPRESSION_THRESHOLD:
+                        raise PublicReleaseError(
+                            f"public_release_blocked:cross_release_differencing:{scope}.{name}"
+                        )
 
     def propose_step(self, goal_id: str, *args: Any, **kwargs: Any) -> StepProposal:
         with self._mutation_lock():

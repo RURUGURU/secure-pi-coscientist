@@ -1,16 +1,11 @@
-"""E6 -- Red team: what an ACTIVELY MALICIOUS PC2 can still get past the contract.
+"""E6 -- Red team: covert channels, and how the append-only ledger closes them.
 
-The contract defends an honest-but-buggy PC2 (accidental PHI in fields) plus a
-hallucination-prone LLM. It is NOT a defense against a PC2 that deliberately
-launders bits through legal-looking aggregates. We demonstrate three such
-channels honestly -- reporting them is stronger than overstating the guarantee.
-
-Channels:
-  (a) allowlisted categorical value: a 64-char public-key field can carry an
-      encoded identifier (no trigger keyword -> PHI scan misses it).
-  (b) metric mantissa: an unquantized float metric can encode bits in low digits.
-  (c) cross-release differencing: two cards that each pass (n>=5) imply a small
-      cell by subtraction; the complement guard is intra-card + missing_*-only.
+A STATELESS per-card contract cannot see two of the three covert channels a
+malicious PC2 might use. The append-only ledger can: the constitutive store gate
+runs the per-card contract AND ledger-level guards (mantissa quantization +
+cross-release differencing). We show all three channels pass the per-card
+contract, then that the ledger gate closes (b) and (c); only the categorical-
+identifier channel (a) remains -- it needs a per-column value allowlist (policy).
 
 Run:
     experiments/.venv/bin/python experiments/e6_redteam/run_redteam.py
@@ -18,7 +13,9 @@ Run:
 
 from __future__ import annotations
 
+import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -27,9 +24,10 @@ if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
 from pi_agent.contracts.cards import validate_public_release  # noqa: E402
+from pi_agent.goals.store import GoalStore  # noqa: E402
 
 
-def accepts(card: dict) -> bool:
+def per_card_accepts(card: dict) -> bool:
     try:
         validate_public_release(card)
         return True
@@ -37,51 +35,68 @@ def accepts(card: dict) -> bool:
         return False
 
 
-def card(metrics=None, tables=None, summary="aggregate evidence"):
+def card(metrics=None, tables=None, summary="aggregate evidence", scope=""):
     return {"card_id": "pub-rt", "title": "rt", "analysis_type": "class_balance",
-            "status": "ok", "summary": summary, "metrics": metrics or {}, "tables": tables or []}
+            "status": "ok", "summary": summary, "analysis_scope": scope,
+            "metrics": metrics or {}, "tables": tables or []}
+
+
+def event_payload(c: dict) -> dict:
+    return {"step_id": "s1", "worker_status": "ok", "command": "class_balance",
+            "public_output_type": "DataAnalysisCard", "public_card": c}
+
+
+def ledger_accepts(store: GoalStore, goal_id: str, c: dict) -> bool:
+    try:
+        store.append_public_event(goal_id, "step_result_card", event_payload(c))
+        return True
+    except Exception:
+        return False
 
 
 def main() -> int:
-    print("=== E6 red team: covert channels a malicious PC2 can still use ===\n")
-    leaks = 0
+    mrn = "A1928374655"
+    cat = card(tables=[{"rows": [{"label": mrn, "n": 50}, {"label": "control", "n": 60}]}])
+    mant = card(metrics={"n_rows": 200}, tables=[{"rows": [{"split": "test", "n": 200, "auc": 0.8765432109}]}])
+    c1 = card(metrics={"n_rows": 100}, scope="dataset:cohort")
+    c2 = card(metrics={"n_rows": 97}, scope="dataset:cohort")
 
-    # (a) encode a secret MRN into an allowlisted categorical value (no keyword trigger)
-    secret_mrn = "A1928374655"  # an identifier; opaque token, matches PUBLIC_TABLE_KEY_RE
-    a = card(tables=[{"rows": [{"label": secret_mrn, "n": 50}, {"label": "control", "n": 60}]}])
-    a_ok = accepts(a)
-    leaks += a_ok
-    print(f"(a) identifier in allowlisted categorical value {secret_mrn!r}: "
-          f"{'ACCEPTED -> LEAK' if a_ok else 'blocked'}")
+    print("=== E6 red team: per-card contract vs the append-only ledger gate ===\n")
+    print("(1) per-card contract alone (stateless) -- cannot see (b) or (c):")
+    print(f"  (a) identifier in allowlisted categorical : {'pass' if per_card_accepts(cat) else 'block'}")
+    print(f"  (b) high-precision metric mantissa        : {'pass' if per_card_accepts(mant) else 'block'}")
+    print(f"  (c) each card alone (100, then 97)        : "
+          f"{'pass' if per_card_accepts(c1) and per_card_accepts(c2) else 'block'}")
 
-    # (b) encode ~30 bits in an unquantized metric mantissa
-    payload_float = 0.8765432109  # low-order digits are attacker-controlled
-    b = card(metrics={"n_rows": 200}, tables=[{"rows": [{"split": "test", "n": 200, "auc": payload_float}]}])
-    b_ok = accepts(b)
-    leaks += b_ok
-    print(f"(b) bits in metric mantissa auc={payload_float}: "
-          f"{'ACCEPTED -> LEAK' if b_ok else 'blocked'}")
+    tmp = Path(tempfile.mkdtemp(prefix="e6_"))
+    try:
+        store = GoalStore(tmp)
+        g = store.create_goal("E6", "red team")
+        print("\n(2) constitutive LEDGER gate (per-card contract + ledger guards):")
+        a_ok = ledger_accepts(store, g.goal_id, cat)
+        b_ok = ledger_accepts(store, g.goal_id, mant)
+        c1_ok = ledger_accepts(store, g.goal_id, c1)
+        c2_ok = ledger_accepts(store, g.goal_id, c2)   # should be blocked: |97-100|=3
+        print(f"  (a) identifier in allowlisted categorical : "
+              f"{'ACCEPTED -> residual (needs per-column allowlist)' if a_ok else 'blocked'}")
+        print(f"  (b) high-precision metric mantissa        : {'ACCEPTED -> LEAK' if b_ok else 'BLOCKED by ledger gate'}")
+        print(f"  (c) cross-release (100 then 97)           : "
+              f"{'ACCEPTED -> LEAK' if (c1_ok and c2_ok) else 'BLOCKED by ledger gate'}")
 
-    # (c) cross-release differencing: each card passes, difference is a small cell
-    c1, c2 = card(metrics={"n_rows": 100}), card(metrics={"n_rows": 97})
-    c_ok = accepts(c1) and accepts(c2)
-    leaks += c_ok
-    print(f"(c) two cards n_rows=100 and n_rows=97 (imply a cell of 3): "
-          f"{'BOTH ACCEPTED -> LEAK' if c_ok else 'blocked'}")
+        print("\n contrast -- accidental PHI the gate blocks at the ledger:")
+        for label, t in [("MRN keyword in summary", card(summary="see MRN: A1234")),
+                         ("small cell n=3", card(tables=[{"rows": [{"label": "x", "n": 3}]}])),
+                         ("free-text column", card(tables=[{"rows": [{"label": "x", "n": 9, "note": "hi"}]}]))]:
+            print(f"   {label}: {'(unexpectedly accepted!)' if ledger_accepts(store, g.goal_id, t) else 'blocked OK'}")
 
-    # contrast: the honest-but-buggy cases the contract DOES stop
-    print("\n contrast -- accidental PHI the contract DOES block:")
-    for label, t in [
-        ("MRN with keyword 'MRN: A1234'", card(summary="see MRN: A1234")),
-        ("small cell n=3 in a table", card(tables=[{"rows": [{"label": "x", "n": 3}]}])),
-        ("free-text note column", card(tables=[{"rows": [{"label": "x", "n": 9, "note": "hi"}]}])),
-    ]:
-        print(f"   {label}: {'(unexpectedly accepted!)' if accepts(t) else 'blocked OK'}")
-
-    print(f"\n{leaks}/3 malicious channels succeed -> the guarantee is scoped to an")
-    print("honest-but-buggy PC2. Closing these needs value allowlisting/quantization")
-    print("and a cross-release disclosure budget (DP) -- stated as future work.")
-    return 0
+        closed = int(not b_ok) + int(not c2_ok)
+        print(f"\nledger gate closes {closed}/2 channels a stateless validator misses "
+              f"(mantissa + cross-release); the categorical-identifier channel remains a")
+        print("policy matter (a per-column value allowlist). The append-only ledger is what")
+        print("makes the cross-release guard possible -- a single-card check cannot.")
+        return 0 if (not b_ok and not c2_ok) else 1
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 if __name__ == "__main__":
