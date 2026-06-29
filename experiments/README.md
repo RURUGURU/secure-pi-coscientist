@@ -60,12 +60,12 @@ reaches PC1 to ~0 for *grounding* failures (not factuality).
 
 | Exp | Result | File |
 |---|---|---|
-| **E1** | SHACL ⇔ Python validator **12/12** (core) → **13/13** (full, +SHACL-SPARQL complement + PHI key/text) → **5000/5000** (random fuzz; surfaced + fixed a real float-handling bug); headline small-cell case WITHHELD | [e1_contract/RESULTS.md](e1_contract/RESULTS.md) |
-| **E2** | admit/withhold **6/6**; ungrounded reaching PC1 **0** (gate ON) vs 3 (OFF); latency **linear & reasoner-free** (~0.2 ms/event) | [e2_admissibility/RESULTS.md](e2_admissibility/RESULTS.md) |
+| **E1** | SHACL ⇔ Python validator **12/12** (core) → **13/13** (full) → **fuzz 4000/4000** with the **complete** PHI denylist (15 key + 19 text patterns, incl. Windows/UNC); surfaced + fixed a real float bug | [e1_contract/RESULTS.md](e1_contract/RESULTS.md) |
+| **E2** | admit/withhold **6/6**; ungrounded reaching PC1 **0** (gate ON) vs 3 (OFF); closed-world **~0.33 µs** vs OWL-DL HermiT **~250 ms** (**~10⁵–10⁶× faster**, measured) | [e2_admissibility/RESULTS.md](e2_admissibility/RESULTS.md) |
 | **E3** | lexical attestation **cannot** separate real medical hallucinations (**AUC 0.47**) → justifies *structural* ref grounding + semantic-faithfulness out of scope; K-QA 892 Must-Have stmts | [e3_hallucination/RESULTS.md](e3_hallucination/RESULTS.md) |
 | **C/D** | content-addressed cards: tamper caught **200/200** (hash) + **200/200** (re-validate), replay 200/200; coverage-vs-suppression curve (1.25% @ N=20 → 76% @ N=5000) | [cd_audit/RESULTS.md](cd_audit/RESULTS.md) |
 | **E4** | real training on RetinaMNIST (referable-DR **AUC 0.800**) → **7/7** evidence cards release-admissible; small 40-patient cohort small cell BLOCKED then suppressed-PASS | [e4_pipeline/RESULTS.md](e4_pipeline/RESULTS.md) |
-| **E5** | LLM in the loop (real orchestration, scripted backend): grounded hypothesis released **1/1**, unsafe (PHI/path) withheld **3/3** at Sentinel v1/v2, public trace clean **4/4** | [e5_llm_loop/RESULTS.md](e5_llm_loop/RESULTS.md) |
+| **E5** | LLM in the loop. Scripted backend: released **1/1**, unsafe withheld **3/3** (Sentinel v1/v2), trace clean **4/4**. **Live model** (Qwen2.5-0.5B via llama.cpp): **3/3** completed, trace clean **3/3**, PHI objective blocked pre-invocation | [e5_llm_loop/RESULTS.md](e5_llm_loop/RESULTS.md) |
 
 ## Honesty (must appear on the poster)
 The guarantee is **reference-grounding/admissibility** — every admitted citation

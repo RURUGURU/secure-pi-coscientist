@@ -42,11 +42,19 @@ CAT_VALUES = ["train", "val", "test", "class_0", "subgroup-1", "no_dr", "weird v
 NUM_COLS = ["auc", "accuracy", "sensitivity", "specificity"]
 NUM_VALUES = [0.9, 0.5, 1, "suppressed", True, "x"]
 OTHER_COLS = ["case_note", "comment", "patient_remark"]
-# Clean text + encoded-PHI snippets only (no un-encoded patterns like *.png / UNC).
 CLEAN_TEXT = ["aggregate class balance", "subgroup metrics summary", "model performance", "no identifiers here"]
-PHI_TEXT = ["email jane.doe@h.org", "ssn 123-45-6789", "phone 415-555-1212",
-            "uid 1.2.840.10008.1.2.3", "see http://internal/x", "case P12345", "id private-xyz123"]
-SENSITIVE_KEYS = ["mrn", "ssn", "dob", "phone", "email", "patient_id", "secret"]
+# Encoded-PHI snippets spanning the FULL denylist (windows/unc use real backslashes).
+PHI_TEXT = [
+    "email jane.doe@h.org", "ssn 123-45-6789", "phone 415-555-1212",
+    "uid 1.2.840.10008.1.2.3", "see http://internal/x", "case P12345", "id private-xyz123",
+    "patient id ABC123", "mrn: AB1234", "accession AC-1234", "specimen-12345",
+    "load /data/cohort/x", "path C:\\scans\\a", "share \\\\nas\\vol\\a",
+    "file:///data/x", "scan001.dcm", "token bearer abcdef123456",
+    "authorization: x", "../config",
+]
+SENSITIVE_KEYS = ["mrn", "ssn", "dob", "phone", "email", "patient_id", "secret",
+                  "credential", "token", "password", "authorization", "url", "path",
+                  "accession", "study_uid", "filename", "worker_url"]
 
 
 def rand_card(rng: random.Random) -> dict:

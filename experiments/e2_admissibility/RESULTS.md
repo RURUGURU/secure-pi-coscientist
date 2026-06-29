@@ -39,8 +39,34 @@ closed-world reference resolution: sound, terminating, no DL reasoner.
   *complete, authoritative* universe, so a closed-world assumption is justified
   here (unlike open-world KGs).
 
+## DL-reasoner baseline (measured)
+
+Reproduce (needs Java; openjdk + owlready2 installed):
+```bash
+experiments/.venv/bin/python experiments/e2_admissibility/run_dl_baseline.py
+```
+
+```
+n_released  closed_world_us   OWL_DL_ms    speedup
+        10            0.354       331.5    935270x
+        50            0.344       234.5    681758x
+       100            0.330       250.7    760609x
+       200            0.327       257.9    788727x
+```
+
+Closed-world reference resolution is **~0.33 microseconds** and flat; an actual
+OWL-DL reasoner (**HermiT** via owlready2) pays **~250 ms** per call (JVM +
+classification). That is a **~10^5--10^6x** difference, empirically confirming
+the design choice to avoid per-output DL reasoning -- the exact bottleneck prior
+work \cite{ontoconstrained-2026} cites for leaving its DL verifier unimplemented.
+(The store-path numbers above include disk I/O; this micro-benchmark isolates the
+admissibility decision itself.)
+
 ## Honesty
 - The guarantee is *reference* grounding (the cited card/event exists in the
   released set), not the factual correctness of that card's statistics.
+- The DL baseline times HermiT classifying an ontology of released individuals;
+  it is a proxy for the per-query reasoning a DL-based gate would pay, dominated
+  by JVM startup + classification.
 - Latency is wall-clock on this machine, single-process; it measures the real
   store path (disk read + JSON parse), not an isolated micro-benchmark.
