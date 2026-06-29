@@ -86,6 +86,8 @@ FHIR R5 \cite{fhir-r5} + PROV-O + SHACL \cite{shacl-w3c}.
 | Audit (C) | tamper-detection; offline replay | — | **200/200 hash + 200/200 re-validate** [C] |
 | Coverage (D) | grounding coverage vs suppression | — | **1.25%@N=20 → 76%@N=5000** [D] |
 | End-to-end (E4) | real model → evidence cards → contract | — | **AUC 0.800; 7/7 cards admissible; small cohort suppressed** [E4] |
+| Contract fidelity (fuzz) | SHACL ⇔ validator on random cards | — | **5000/5000** (found+fixed a float bug) [E1] |
+| LLM in the loop (E5) | generated hypothesis released only if release-safe | gate-off | **released 1/1, withheld 3/3, trace clean 4/4** [E5] |
 
 **Headline figure:** a hypothesis that passes a generic grounding check yet is
 `WITHHELD` because it violates the disclosure-control SHACL shape — one image

@@ -65,6 +65,7 @@ reaches PC1 to ~0 for *grounding* failures (not factuality).
 | **E3** | lexical attestation **cannot** separate real medical hallucinations (**AUC 0.47**) → justifies *structural* ref grounding + semantic-faithfulness out of scope; K-QA 892 Must-Have stmts | [e3_hallucination/RESULTS.md](e3_hallucination/RESULTS.md) |
 | **C/D** | content-addressed cards: tamper caught **200/200** (hash) + **200/200** (re-validate), replay 200/200; coverage-vs-suppression curve (1.25% @ N=20 → 76% @ N=5000) | [cd_audit/RESULTS.md](cd_audit/RESULTS.md) |
 | **E4** | real training on RetinaMNIST (referable-DR **AUC 0.800**) → **7/7** evidence cards release-admissible; small 40-patient cohort small cell BLOCKED then suppressed-PASS | [e4_pipeline/RESULTS.md](e4_pipeline/RESULTS.md) |
+| **E5** | LLM in the loop (real orchestration, scripted backend): grounded hypothesis released **1/1**, unsafe (PHI/path) withheld **3/3** at Sentinel v1/v2, public trace clean **4/4** | [e5_llm_loop/RESULTS.md](e5_llm_loop/RESULTS.md) |
 
 ## Honesty (must appear on the poster)
 The guarantee is **reference-grounding/admissibility** — every admitted citation

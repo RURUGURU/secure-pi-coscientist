@@ -105,6 +105,8 @@ samples $N$ & tables released in full \\
 
 \textbf{E4: end-to-end.} PC2 trains a referable-DR classifier (grade $\geq 2$) on RetinaMNIST (test AUC $0.800$, accuracy $0.713$). All 7/7 aggregate evidence cards it produces are release-admissible; split-leakage is $0$. A 40-patient site sample produces a real small cell (one grade with $n{=}3$): the raw table is blocked and the suppressed card passes --- privacy and citability coincide on real model output.
 
+\textbf{E5: model in the loop.} Driving the real co-scientist orchestration (ideator, critic, evolve, with the boundary checked at every hop) with a scripted stand-in for the local model, a clean hypothesis is released while hypotheses carrying PHI or a private path are withheld --- at the first hop or after evolution --- and none of the sensitive strings reach the public trace (released 1/1, withheld 3/3, trace clean 4/4). A live model is a configuration swap; the orchestration and boundary are the deployed ones.
+
 \section{Limitations}
 The guarantee is \emph{reference grounding} (every admitted citation dereferences to a public typed node), not the factual accuracy of the underlying statistics, the faithfulness of prose, or defense against a validator bug. Suppression is not differential privacy. The SHACL$\equiv$validator agreement is shown empirically, not proved. Closed-world soundness assumes the released set is complete.
 
@@ -133,7 +135,7 @@ Binding statistical disclosure control to LLM grounding in one typed contract gi
 		(1) A SHACL Release-Grounding Contract encoding small-cell suppression, a positive column allowlist, a complement-differencing guard, and a PHI denylist. (2) Closed-world admissibility: admit iff all cited references resolve into the released set; linear and reasoner-free. (3) Content-addressed cards for offline re-verification.
 		\vspace{0.5\baselineskip}
 		\subsection{Experiments}
-		SHACL matches the production validator 12/12; admissibility is 6/6 with 0 ungrounded claims reaching the coordinator and linear latency; a lexical grounding proxy fails on MedHallu (AUC 0.47), justifying a structural guarantee; tamper detection is 200/200; and an end-to-end RetinaMNIST model (AUC 0.800) releases 7/7 cards, with a small clinical cohort correctly suppressed.
+		SHACL matches the production validator 12/12 on curated cases, 13/13 with the SHACL-SPARQL rules, and 5000/5000 under random fuzzing (which surfaced and fixed a float-handling bug); admissibility is 6/6 with 0 ungrounded claims reaching the coordinator and linear latency; a lexical grounding proxy fails on MedHallu (AUC 0.47), justifying a structural guarantee; tamper detection is 200/200; an end-to-end RetinaMNIST model (AUC 0.800) releases 7/7 cards with a small clinical cohort correctly suppressed; and with a model in the loop, unsafe hypotheses are withheld (3/3) while the clean one is released, with a clean public trace.
 		\end{quote}
     }
 }
