@@ -47,14 +47,18 @@ experiments/.venv/bin/python experiments/e2_admissibility/run_dl_baseline.py
 ```
 
 ```
-JVM startup floor (2-indiv ontology, best of 3): 217 ms
+JVM startup floor (2-indiv ontology, best of 3): 214 ms
 
-     n  closed_world_us  DL_total_ms  DL_marginal_ms
-    10            0.267          214               0
-   100            0.277          239              21
-  1000            0.272          339             122
-  5000            0.273          551             334
+     n  closed_world_us  DL_total_ms  DL_marginal_ms   (best-of-3; machine-dependent)
+    10            0.274          218               5
+   100            0.269          246              33
+  1000            0.281          340             126
+  5000            0.283          722             508
 ```
+(Absolute DL times vary run-to-run by machine load; floor and per-n totals are
+best-of-3. The robust facts are: closed-world is sub-microsecond and flat; a DL
+call costs a couple hundred ms startup plus classification growing into the
+hundreds of ms at thousands of nodes.)
 
 We **decompose** the OWL-DL cost rather than report a single ratio: a HermiT call
 (via owlready2, real TBox with `Released`/`NonReleased` disjointness) costs a

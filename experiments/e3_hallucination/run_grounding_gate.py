@@ -107,7 +107,7 @@ def run_medhallu() -> None:
         bs.append(auc([gt[i] for i in idx], [hl[i] for i in idx]))
     bs.sort()
     lo, hi = bs[int(0.025 * len(bs))], bs[int(0.975 * len(bs))]
-    print(f"AUC (grounded > hallucinated)  : {auc(gt, hl):.3f}  (95% CI {lo:.3f}-{hi:.3f}; ~chance)")
+    print(f"AUC (grounded > hallucinated)  : {auc(gt, hl):.3f}  (95% CI {lo:.3f}-{hi:.3f}; CI upper < 0.5 -> below chance)")
     bal, tau, gt_pass, hall_block = balanced_threshold(gt, hl)
     print(f"best tau={tau:.3f}: grounded-pass={gt_pass:.1%}  hallucinated-blocked={hall_block:.1%}  (bal acc={bal:.1%})")
 

@@ -72,10 +72,11 @@ def latency_figure() -> None:
         for _ in range(20000):
             all(r in released for r in cited)
         cw_us.append((time.perf_counter() - t0) / 20000 * 1e6)
-    # OWL-DL HermiT total per call (ms->us), measured by run_dl_baseline.py;
-    # JVM startup floor ~217 ms is included (shown as a dashed line).
-    dl_us = [214e3, 239e3, 339e3, 551e3]
-    floor_us = 217e3
+    # OWL-DL HermiT total per call (ms->us), representative best-of-3 run from
+    # run_dl_baseline.py; absolute values are machine-dependent. JVM startup floor
+    # (~214 ms) shown as a dashed line.
+    dl_us = [218e3, 246e3, 340e3, 722e3]
+    floor_us = 214e3
 
     fig, ax = plt.subplots(figsize=(3.4, 2.5))
     ax.plot(Ns, dl_us, "s-", color="#d62728", lw=2, ms=5, label="OWL-DL reasoner call (HermiT)")

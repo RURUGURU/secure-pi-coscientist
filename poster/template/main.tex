@@ -113,7 +113,7 @@ The production validator and store are pure-Python (standard library only); the 
 E1 tests \emph{encoding fidelity} (does the declarative SHACL contract decide the same way as the production Python validator?), not policy soundness. The value is a contract a regulator can check against a released bundle independently of the production code. On a curated corpus the two agree on every case: 12/12 for the SHACL-core rules and 13/13 once the complement guard and the PHI denylists are added as SHACL-SPARQL. We then property-test over $10{,}000$ random in-scope cards ($10$ seeds $\times 1000$). The safety-critical direction is that SHACL must never \emph{under-block}; because the SHACL PHI patterns are a deliberate over-approximation (e.g.\ \texttt{\textbackslash d}$\to$\texttt{[0-9]}, word boundaries dropped), they may over-block, which is safe. We observe \textbf{0 false-accepts} (SHACL accepts while the validator rejects) and \textbf{0 over-blocks}, i.e.\ mean and min two-sided agreement $100\%$ across seeds, with the random cards exercising every reject branch (small-cell $19\%$, PHI/complement $57\%$, type errors $10\%$, accept $9\%$, etc.). The fuzzer earned its keep: an early run surfaced two real divergences where the validator accepted but SHACL rejected --- a \emph{float} \texttt{missing} count of $5.0$ with total $6$, because the validator applies complement-differencing only to \emph{integer} counts while the shape used a float-inclusive test; restricting the SHACL rule to integers fixed it. The headline qualitative case is a normal-looking class-balance card withheld solely because one class is a small cell --- privacy and grounding as one decision.
 
 \subsection{E2: is admissibility sound and cheap?}\label{sec:e2}
-Driving the production store, all six designed admit/withhold cases behave as specified, and with the gate on 0 of 3 ungrounded hypotheses reach PC1 (vs.\ all 3 with the gate off). Store-path latency grows linearly with the released-set size (Table~\ref{tab:latency}; it re-reads the append-only ledger and is cacheable to $O(1)$). Isolating the decision itself, a closed-world membership check is $\approx 0.3\,\mu$s and flat in $|\mathcal{R}|$, whereas invoking an off-the-shelf OWL-DL reasoner (HermiT via owlready2) costs a per-call $\approx 217$\,ms JVM/process-startup floor plus classification that grows from negligible to $\approx 334$\,ms at $5000$ individuals (total $214$--$551$\,ms; Fig.~\ref{fig:latency}). We do not claim a single speedup ratio --- the point is that closed-world admissibility is decidable and avoids \emph{any} per-output DL reasoner call, the cost \cite{ontoconstrained-2026} cites for leaving its verifier unimplemented.
+Driving the production store, all six designed admit/withhold cases behave as specified, and with the gate on 0 of 3 ungrounded hypotheses reach PC1 (vs.\ all 3 with the gate off). Store-path latency grows linearly with the released-set size (Table~\ref{tab:latency}; it re-reads the append-only ledger and is cacheable to $O(1)$). Isolating the decision itself, a closed-world membership check is $\approx 0.3\,\mu$s and flat in $|\mathcal{R}|$, whereas invoking an off-the-shelf OWL-DL reasoner (HermiT via owlready2) costs a per-call JVM/process-startup floor of a couple hundred milliseconds ($\approx 214$\,ms here) plus classification that grows with the ontology to hundreds of milliseconds at thousands of individuals (Fig.~\ref{fig:latency}; absolute values are machine-dependent and vary run-to-run). We do not claim a single speedup ratio --- the point is that closed-world admissibility is decidable and avoids \emph{any} per-output DL reasoner call, the cost \cite{ontoconstrained-2026} cites for leaving its verifier unimplemented.
 
 \begin{table}[h]
 \begin{center}
@@ -134,7 +134,7 @@ released events & admit ($\mu$s) & withhold ($\mu$s) \\
 \begin{figure}[h]
 \centering
 \includegraphics[width=0.92\linewidth]{figures/latency.png}
-\caption{Admissibility cost (log--log): closed-world membership ($\approx0.3\,\mu$s, flat) vs.\ an OWL-DL reasoner call (HermiT; dashed line = $\approx217$\,ms JVM-startup floor, total growing to $\approx551$\,ms at $5000$ nodes). The contribution is avoiding a per-output reasoner call, not a fixed ratio (E2).}
+\caption{Admissibility cost (log--log): closed-world membership ($\approx0.3\,\mu$s, flat) vs.\ an OWL-DL reasoner call (HermiT; dashed line = $\approx214$\,ms JVM-startup floor, total growing into the hundreds of ms with ontology size). Representative best-of-3 run; absolute values are machine-dependent. The contribution is avoiding a per-output reasoner call, not a fixed ratio (E2).}
 \label{fig:latency}
 \end{figure}
 
@@ -142,7 +142,7 @@ released events & admit ($\mu$s) & withhold ($\mu$s) \\
 Treating MedHallu \texttt{Knowledge} as released evidence, a transparent lexical attestation score does \emph{not} separate ground-truth from hallucinated answers: AUC $=0.47$ (bootstrap 95\% CI $0.45$--$0.49$, $n{=}1000$) --- the interval lies below chance because the hallucinated answers, by construction, reuse the evidence's own vocabulary. (A threshold tuned in-sample reaches only $\approx 51\%$ balanced accuracy and is reported merely as an in-sample upper bound, not a usable gate.) This is a \emph{positive} result for the design: the defensible, checkable guarantee is \emph{structural reference grounding} (E2), and free-text semantic faithfulness must be delegated to a separate layer (an NLI model or a clinician). K-QA \cite{kqa} supplies the entailment-coverage metric we adopt for grounding completeness ($892$ must-have statements, mean $4.4$ per question).
 
 \subsection{C/D: third-party audit and the price of suppression}
-Content addressing catches 200/200 single-cell tampers by hash and 200/200 small-cell tampers by re-validation, with 200/200 offline replay. Because suppression is all-or-nothing per table (to block differencing), grounding coverage is steeply data-dependent (Table~\ref{tab:cov}, Fig.~\ref{fig:coverage}): a single rare class suppresses the whole table, so coverage rises from $1.3\%$ at $N{=}20$ to $76\%$ at $N{=}5000$. The curve quantifies the price the disclosure-control boundary charges for grounding, and that the price falls with evidence volume.
+Content addressing catches 200/200 single-cell tampers by hash and 200/200 small-cell tampers by re-validation, with 200/200 offline replay. Because suppression is all-or-nothing per table (to block differencing), grounding coverage is steeply data-dependent (Table~\ref{tab:cov}, Fig.~\ref{fig:coverage}): a single rare class suppresses the whole table, so coverage rises from $1.25\%$ at $N{=}20$ to $76\%$ at $N{=}5000$. The curve quantifies the price the disclosure-control boundary charges for grounding, and that the price falls with evidence volume.
 
 \begin{table}[h]
 \begin{center}
@@ -150,7 +150,7 @@ Content addressing catches 200/200 single-cell tampers by hash and 200/200 small
 \hline
 samples $N$ & tables released in full \\
 \hline\hline
-20   & 1.3\% \\
+20   & 1.25\% \\
 200  & 21.5\% \\
 1000 & 46.5\% \\
 5000 & 76.3\% \\

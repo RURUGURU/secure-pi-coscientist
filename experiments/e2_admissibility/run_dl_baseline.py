@@ -67,7 +67,7 @@ def main() -> int:
     print("-" * 54)
     for n in (10, 100, 1000, 5000):
         cw = closed_world_us(n)
-        total = dl_total_ms(n)
+        total = min(dl_total_ms(n) for _ in range(3))  # best-of-3 (stable lower bound)
         marginal = max(0.0, total - floor)
         print(f"{n:>6}  {cw:>15.3f}  {total:>11.0f}  {marginal:>14.0f}")
     print("-" * 54)
