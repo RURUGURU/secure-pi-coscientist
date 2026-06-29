@@ -12,6 +12,7 @@ Run on 2026-06-29 (drives `GoalStore._released_evidence_refs` directly):
 admit/withhold accuracy          : 6/6 (100%)
 ungrounded reaching PC1 (gate OFF): 3
 ungrounded reaching PC1 (gate ON) : 0  (target 0)
+randomized admissibility fuzz   : 4000/4000 (100%) match ground truth
 
 === latency vs released-set size (mean over 200 checks, 3 refs) ===
  n_events   admit_us  withhold_us
@@ -62,9 +63,10 @@ hundreds of ms at thousands of nodes.)
 
 We **decompose** the OWL-DL cost rather than report a single ratio: a HermiT call
 (via owlready2, real TBox with `Released`/`NonReleased` disjointness) costs a
-fixed **~217 ms JVM/process-startup floor** plus **classification that grows with
-the ontology** (marginal 0 → 334 ms at 5000 individuals; total 214–551 ms). The
-closed-world admissibility decision is a **~0.27 µs** set-membership check, flat
+fixed **~214 ms JVM/process-startup floor** plus **classification that grows with
+the ontology** (in this best-of-3 run, marginal 5 → 508 ms as individuals go
+10 → 5000; total 218 → 722 ms). The
+closed-world admissibility decision is a **~0.3 µs** set-membership check, flat
 in |R|. The honest claim is *decidability + no per-output DL reasoner call* (the
 cost \cite{ontoconstrained-2026} cites for leaving its verifier unimplemented) —
 **not** a headline speedup ratio. The earlier version of this script cold-started

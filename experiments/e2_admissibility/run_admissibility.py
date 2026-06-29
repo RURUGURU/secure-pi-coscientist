@@ -106,6 +106,26 @@ def main() -> int:
         print(f"ungrounded reaching PC1 (gate OFF): {off}")
         print(f"ungrounded reaching PC1 (gate ON) : {on}  (target 0)")
 
+        # (1b) randomized admissibility fuzz: random mixes of released + fabricated
+        # ref ids; ground truth = admit iff every cited ref is in the released set.
+        import random
+        rng = random.Random(7)
+        rel_ids = set(released)
+        n_fuzz, fuzz_correct = 4000, 0
+        for _ in range(n_fuzz):
+            k = rng.randint(1, 5)
+            cited, expect = [], True
+            for _ in range(k):
+                if rng.random() < 0.5:
+                    cited.append(rng.choice(released))            # grounded
+                else:
+                    cited.append(f"pub-card-{rng.randint(9000, 9999)}")  # fabricated
+                    expect = False
+            if admit(store, goal_id, cited) == expect:
+                fuzz_correct += 1
+        print(f"randomized admissibility fuzz   : {fuzz_correct}/{n_fuzz} "
+              f"({100*fuzz_correct//n_fuzz}%) match ground truth (admit iff all cited resolve)")
+
         # (3) latency curve vs released-set size (3 cited refs per check)
         print("\n=== latency vs released-set size (mean over 200 checks, 3 refs) ===")
         print(f"{'n_events':>9}  {'admit_us':>9}  {'withhold_us':>11}")
