@@ -1,96 +1,139 @@
-% @ Copyright of KAIA, written by Sunghun Kang
-%
-% \LaTeX\ Author Guidelines for KAIA - Korean Artificial Intelligence Association
-%
-% Version: 1.0 [2020.07.09]
+% KAIA submission -- Secure PI Co-Scientist
+% Build on Overleaf or locally: pdflatex main && bibtex main && pdflatex main && pdflatex main
+% (kaia.cls + ama.bst from the KAIA author guidelines; references.bib is ours.)
+% TODO(authors): fill in real author names + affiliations below.
 
 \documentclass[nouppercase]{kaia}
 \usepackage{amsmath}
-\title{\LaTeX\ Author Guidelines for KAIA}
+
+\title{Binding Disclosure Control to Hallucination-Free Grounding: A Single Evidence Contract for a Private Clinical Co-Scientist}
 
 \author{First Author}{a}
 \author{Second Author}{a}
-\author{Third Author}{b}
-\affiliation{Institution/Department, Affiliation, City, Country, \{test1-1, test1-2\}@ email.com}{a}
-\affiliation{Institution/Department, Affiliation, City, Country, test2@email.com}{b}
-
-
+\affiliation{Department, Affiliation, City, Country, \{author1, author2\}@email.com}{a}
 
 \begin{document}
 
 \maketitle
 \begin{abstract}
-	This document is a model and instructions for \LaTeX. This and the \textit{kaia.cls} file define the components of your paper [title, text, heads, etc.]. The Abstract can have 10-20 lines. Do not use symbols, special characters, footnotes, or math in Paper Title or Abstract.
+Large language models used as clinical co-scientists can hallucinate, and they must also never leak protected health information. Existing systems treat these as two separate gates: a disclosure-control filter decides what may be released, while a separate grounding or attribution method tries to keep generated claims faithful. We show that in a two-machine architecture, where an untrusted worker holds the private data and a coordinator drives the language model, these two decisions can be unified into one typed evidence contract. The same validated aggregate card that is allowed to cross the privacy boundary becomes the only evidence a hypothesis may cite; anything else is withheld. We re-express the production release validator as a declarative SHACL contract and show it agrees with the validator on every tested case. We formalize grounding as closed-world reference admissibility, which is sound because the privacy boundary makes the released set complete, and which is linear and reasoner-free. On real medical-hallucination data a shallow lexical grounding test fails, which justifies scoping the guarantee to structural reference grounding rather than free-text faithfulness. We add a content-addressed certificate so a third party can re-verify release-safety and grounding offline, and we run the pipeline end-to-end by training a referable diabetic-retinopathy classifier and releasing its evidence cards through the contract.
 \end{abstract}
 \begin{keywords}
-	Deep Learning, Machine Learning
+Clinical decision support, Large language models, Hallucination, Ontology, Statistical disclosure control
 \end{keywords}
 
 \section{Introduction}
-These are the instructions for preparing papers for the Korea Artificial Intelligence Association (KAIA) Proceedings Series. No other language than English is accepted, and the English should be written in U.S. American English. The papers should be submitted in their final form. The authors must upload their paper in PDF format through the conference management system. 
+A growing line of work uses large language models (LLMs) as ``co-scientists'' that propose and refine hypotheses \cite{coscientist-2025,biodisco-2025}. In medicine this is doubly constrained: the model must not \emph{hallucinate} unsupported clinical claims \cite{medhall-found-2025,medhallu-2025}, and it must never expose protected health information (PHI) \cite{hipaa-deid-2024,patient-privacy-2025}.
 
-\section{Guidelines}
+The mainstream answers to these two constraints have evolved independently. Hallucination is attacked by ontology- or knowledge-graph grounding \cite{ontokg-clinqa-2026,kg-survey-2024} and by post-hoc attribution measurement \cite{ais-2023,sourcecheckup-2025}; a newer line adds a \emph{preventive} gate that refuses any claim failing a shape constraint \cite{licensing-oracle-2025,pcn-2025}. Privacy is handled by mature statistical disclosure control (SDC) and de-identification \cite{sacro-2025,hipaa-deid-2024,kanon-attack-2025}. Crucially, these remain \emph{two separate gates}: the preventive grounding gate licenses claims against a freely utterable knowledge base with no privacy step, while SDC tooling never says what an LLM may cite.
+
+We close this gap. We study a deployed two-machine secure co-scientist in which an untrusted worker (PC2) holds the private data and a local model, and a coordinator (PC1) orchestrates the workflow; only validated aggregate ``cards'' cross the PC2$\rightarrow$PC1 boundary. Our contribution is to make the privacy-released set and the citable set \emph{the same object}:
 \begin{itemize}
-	\item Do not edit font size or line spacing.
-	\item The number of pages is required between two to eight.
-	\item This template provides three levels of hierarchy sections (e.g., section, subsection, and subsubsection). 
-	\item For references, please use \textit{plain} style as the bibliographystyle such as \cite{smith99}
-	\item The summary of this paper is required for better evaluation. Do not exceed one page length for summary. 
-	\item Both captions for figure and table should be below the their contents.
+\item \textbf{A Release-Grounding Contract} that encodes the disclosure-control validator (small-cell suppression, a positive column allowlist, a complement-differencing guard, a PHI denylist) as a single declarative contract; a card is release-admissible \emph{iff} it is citable (Section~3.2, E1).
+\item \textbf{Closed-world admissibility}: grounding as reference resolution into the released set, which is sound under the privacy boundary, and is linear and reasoner-free (Section~3.3, E2).
+\item \textbf{An honest scope}: on real medical-hallucination data we show lexical grounding cannot separate plausible hallucinations, justifying a \emph{structural} reference guarantee and putting semantic faithfulness out of scope (E3).
+\item \textbf{An auditable certificate} (content-addressed cards) and an end-to-end run on a trained diabetic-retinopathy model (C/D, E4).
 \end{itemize}
 
-\section{Some Examples}
-\subsection{Equation}
+\section{Related Work}
+\textbf{Grounding and preventive gates.} The Licensing Oracle \cite{licensing-oracle-2025} abstains on claims that fail a SHACL gate; xpSHACL \cite{xpshacl-2025} explains shape violations; Proof-Carrying Numbers \cite{pcn-2025} attaches checkable evidence to figures. Ontology-Constrained Neural Reasoning \cite{ontoconstrained-2026} defines per-output validity but leaves the OWL-DL verifier unimplemented, citing reasoner latency. Our delta: the truth set is itself a PHI-screened, disclosure-controlled aggregate release, so being \emph{citable} is conditioned on being \emph{releasable}.
+
+\textbf{Attribution and clinical hallucination.} Attribution metrics \cite{ais-2023} and clinical citation checks \cite{sourcecheckup-2025} measure faithfulness after the fact; MedHallu \cite{medhallu-2025} benchmarks hallucination detection. These are probabilistic; ours is a structural, decidable reference check.
+
+\textbf{Privacy and provenance.} SDC toolkits \cite{sacro-2025} and HIPAA de-identification \cite{hipaa-deid-2024} bound disclosure but not citation; content-addressed and provenance models \cite{trusty-uris-2014,micropub-2014,aar-2026} verify open artifacts but without a disclosure-control boundary.
+
+\section{Method}
+\subsection{Setting}
+PC2 runs analysis ``addons'' on private data and emits aggregate public cards (class balance, split-leakage, subgroup metrics, reports). A release validator gates every PC2$\rightarrow$PC1 payload; the LLM hypothesis is withheld unless its cited evidence is released. The evidence envelope (\texttt{pi\_agent\_public\_harness.v1}) carries only released public references.
+
+\subsection{The Release-Grounding Contract}
+We encode each card type as a shape and each validator rule as a constraint: small-cell suppression (a count must be $0$, suppressed, or at least the threshold $\tau{=}5$), a positive table-column allowlist (only count, allowlisted categorical, or whitelisted numeric columns), the complement-differencing guard, and the PHI key/text denylist. The headline property is an equivalence: \emph{well-typed $\Leftrightarrow$ release-admissible $\Leftrightarrow$ citable}. A card that passes a generic grounding check but violates a disclosure-control shape is withheld --- privacy and grounding are one decision.
+
+\subsection{Closed-world admissibility}
+Let $\mathcal{R}$ be the set of released public references (card and event ids). A hypothesis $h$ is admitted iff every cited reference resolves into $\mathcal{R}$:
 \begin{equation}
-\ell = -\sum^M_{c=1} y_{o,c} \log (p_{o,c})	
+\mathrm{admit}(h) \iff \forall\, r \in \mathrm{cites}(h):\; r \in \mathcal{R}.
 \end{equation}
+Because the privacy boundary makes $\mathcal{R}$ the complete, authoritative universe, this closed-world check is sound and terminating; it is $O(|\mathrm{cites}(h)|\times|\mathcal{R}|)$ set membership and needs no description-logic reasoner. Unresolved references raise \texttt{insufficient\_evidence}.
 
-\subsection{Figures}
-\begin{figure}[h]
-\begin{center}
-\fbox{\rule{0pt}{2in} \rule{0.9\linewidth}{0pt}}
-\end{center}
-   \caption{Example of caption for figure.}
-\end{figure}
+\subsection{Auditable certificate}
+Each release-validated card is hashed (canonical JSON, SHA-256), yielding a content id. A verifier given only the public bundle recomputes the hash and re-runs the validator, confirming ``release-safe and grounded'' offline.
 
-\subsection{Table}
+\section{Experiments}
+\textbf{Data.} Open/synthetic and reproducible: RetinaMNIST \cite{medmnist-v2}, PubMedQA \cite{pubmedqa}, K-QA \cite{kqa}, MedHallu \cite{medhallu-2025}. No credentialed data is used in the default build.
+
+\textbf{E1: contract fidelity.} On a corpus of safe and deliberately unsafe cards, the SHACL contract and the production validator agree on all 12/12 cases for the encoded rules, blocking 8/8 unsafe cards. The headline case is a normal-looking class-balance card withheld solely because one class is a small cell.
+
+\textbf{E2: admissibility and cost.} Driving the production store, admit/withhold accuracy is 6/6; with the gate on, 0 of 3 ungrounded hypotheses reach PC1 (vs.\ all 3 with the gate off). Latency is linear in the released-set size and reasoner-free (Table~\ref{tab:latency}).
+
 \begin{table}[h]
 \begin{center}
-\begin{tabular}{|l|c|}
+\begin{tabular}{|r|c|c|}
 \hline
-A & B \\
+released events & admit ($\mu$s) & withhold ($\mu$s) \\
 \hline\hline
-C & D \\
-E & F \\
-G & H\\
+10  & 2138  & 2069 \\
+100 & 19764 & 19944 \\
+500 & 99100 & 99170 \\
 \hline
 \end{tabular}
 \end{center}
-\caption{Example of caption for table.}
+\caption{E2: per-check latency grows linearly with the released set; no DL reasoner.}
+\label{tab:latency}
 \end{table}
+
+\textbf{E3: bounding the guarantee.} Treating MedHallu \texttt{Knowledge} as released evidence, a transparent lexical attestation score does \emph{not} separate ground-truth from hallucinated answers (AUC $0.47$ over $n{=}1000$; hallucinations reuse the evidence vocabulary). This is a positive result for the design: it shows the defensible guarantee is \emph{structural reference grounding} (E2), and that free-text semantic faithfulness must be left to a separate layer. K-QA \cite{kqa} supplies the entailment-coverage metric ($892$ must-have statements, mean $4.4$ per question).
+
+\textbf{C/D: audit and coverage.} Content addressing catches 200/200 single-cell tampers by hash and 200/200 small-cell tampers by re-validation, with 200/200 offline replay. Because suppression is all-or-nothing per table (to block differencing), grounding coverage is steeply data-dependent (Table~\ref{tab:cov}).
+
+\begin{table}[h]
+\begin{center}
+\begin{tabular}{|r|c|}
+\hline
+samples $N$ & tables released in full \\
+\hline\hline
+20   & 1.3\% \\
+200  & 21.5\% \\
+1000 & 46.5\% \\
+5000 & 76.3\% \\
+\hline
+\end{tabular}
+\end{center}
+\caption{D: coverage vs.\ suppression for a skewed 8-class table; one rare class suppresses the whole table.}
+\label{tab:cov}
+\end{table}
+
+\textbf{E4: end-to-end.} PC2 trains a referable-DR classifier (grade $\geq 2$) on RetinaMNIST (test AUC $0.800$, accuracy $0.713$). All 7/7 aggregate evidence cards it produces are release-admissible; split-leakage is $0$. A 40-patient site sample produces a real small cell (one grade with $n{=}3$): the raw table is blocked and the suppressed card passes --- privacy and citability coincide on real model output.
+
+\section{Limitations}
+The guarantee is \emph{reference grounding} (every admitted citation dereferences to a public typed node), not the factual accuracy of the underlying statistics, the faithfulness of prose, or defense against a validator bug. Suppression is not differential privacy. The SHACL$\equiv$validator agreement is shown empirically, not proved. Closed-world soundness assumes the released set is complete.
+
+\section{Conclusion}
+Binding statistical disclosure control to LLM grounding in one typed contract gives a private clinical co-scientist a single, auditable rule --- \emph{no card, no claim} --- that is privacy-safe and reference-grounded by construction, demonstrated on a running system with a trained model.
 
 \bibliographystyle{plain}
 \bibliography{references}
 
 \newpage
-\newpage
-
 \onecolumn
 	\begin{center}
-		\section*{Summary of this paper}	
+		\section*{Summary of this paper}
 		\setcounter{subsection}{0}
 	\end{center}
 \noindent\fbox{
     \parbox{\textwidth}{
     	\begin{quote}
 		\subsection{Problem Setup}
+		A medical LLM co-scientist must avoid hallucination and must never leak PHI. Today these are enforced by two independent gates --- a disclosure-control/de-identification filter and a separate grounding/attribution method --- so ``what may be released'' and ``what may be cited'' are never the same decision.
 		\vspace{0.5\baselineskip}
 		\subsection{Novelty}
+		In a two-machine secure co-scientist we unify them: the validated aggregate card that crosses the PC2$\rightarrow$PC1 privacy boundary becomes the only evidence the LLM may cite. ``Releasable equals citable'' is expressed as a single SHACL contract, and grounding is closed-world reference admissibility, sound because the privacy boundary makes the released set complete.
 		\vspace{0.5\baselineskip}
 		\subsection{Algorithms}
+		(1) A SHACL Release-Grounding Contract encoding small-cell suppression, a positive column allowlist, a complement-differencing guard, and a PHI denylist. (2) Closed-world admissibility: admit iff all cited references resolve into the released set; linear and reasoner-free. (3) Content-addressed cards for offline re-verification.
 		\vspace{0.5\baselineskip}
 		\subsection{Experiments}
-		\vspace{0.5\baselineskip}
+		SHACL matches the production validator 12/12; admissibility is 6/6 with 0 ungrounded claims reaching the coordinator and linear latency; a lexical grounding proxy fails on MedHallu (AUC 0.47), justifying a structural guarantee; tamper detection is 200/200; and an end-to-end RetinaMNIST model (AUC 0.800) releases 7/7 cards, with a small clinical cohort correctly suppressed.
 		\end{quote}
     }
 }
