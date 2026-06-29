@@ -1,4 +1,4 @@
-"""E10 -- Cross-scope disclosure-budget composition (validates Theorem 1).
+"""E10 -- Cross-scope disclosure-budget composition (validates Proposition 2).
 
 The per-scope guard (E6/E8) blocks same-scope, same-goal small differences but
 misses two things: (i) cross-GOAL differencing of nested predicates under different
@@ -7,7 +7,7 @@ if it widened to "any prior total" (the 42.9% collateral of E8). The refinement-
 lattice budget (scope_lattice.CrossScopeBudget) compares only COMPARABLE scopes
 over one global log, so it closes the cross-goal nested channel (0 leak, across
 goals -- composition) while leaving incomparable independent analyses alone (0
-collateral). We compare three guards on one workload and check the Theorem 1 bound.
+collateral). We compare three guards on one workload and check the Proposition 2 bound (honest boundary probes included).
 
 Run:
     experiments/.venv/bin/python experiments/e10_budget/run_budget.py
@@ -111,7 +111,7 @@ def collateral(released):
 
 
 def main() -> int:
-    print("=== E10: cross-scope disclosure-budget composition (Theorem 1) ===")
+    print("=== E10: cross-scope disclosure-budget composition (Proposition 2) ===")
     print(f"workload: {len(NESTED)} cross-GOAL nested small cells + {len(INDEP)} independent "
           f"incomparable re-analyses; tau={TAU}\n")
     configs = [("per-scope guard (same-goal, exact scope)", run_store(False)),
@@ -127,20 +127,38 @@ def main() -> int:
         print(f"{name:<44}{f'{leak}/{len(NESTED)}':>16}{f'{coll}/{ctot}':>13}")
     print("-" * 73)
 
-    # Theorem 1 check: under the lattice budget, every recoverable comparable-pair
-    # difference is >= tau (no small cell is reconstructable).
+    # Proposition 2 check: under the lattice budget, every recoverable single
+    # COMPARABLE-PAIR difference is >= tau (no small cell from a pairwise diff).
     lat = configs[2][1]
-    leak, witnesses = attacker_leak(lat)
+    _, witnesses = attacker_leak(lat)
     bad = [d for d in witnesses if 0 < d < TAU]
-    print(f"\nTheorem 1 (lattice): recoverable comparable-pair cells < tau : {len(bad)} "
+    print(f"\nProp.2 (lattice, pairwise comparable): cells < tau recoverable : {len(bad)} "
           f"(must be 0) -> {'HOLDS' if not bad else 'VIOLATED'}")
-    print("Only the lattice budget achieves BOTH 0 cross-goal leakage (composition across")
-    print("goals) AND 0 collateral on independent scopes; per-scope leaks the cross-goal")
-    print("nested cells, naive-global over-suppresses the independent re-analyses.")
+
+    # --- boundary probes: the honest scope of the guarantee ---
+    print("\nBoundary probes (what the bound does and does NOT cover):")
+    # (1) range/threshold refinement is SEMANTIC -> the age>=50/age>=60 channel is caught.
+    b1 = CrossScopeBudget(tau=TAU)
+    b1.check_and_record(parse_scope("filter:age>=50"), 1000)
+    range_blocked = not b1.check_and_record(parse_scope("filter:age>=60"), 998)
+    print(f"  (1) range refinement age>=50 vs age>=60 (diff 2): "
+          f"{'BLOCKED (semantic refines)' if range_blocked else 'MISSED'}")
+    # (2) multi-release inclusion-exclusion is NOT bounded (needs a DP budget).
+    b2 = CrossScopeBudget(tau=TAU)
+    ie = [("filter:age>=50", 303), ("filter:age>=50&dr>=2", 103),
+          ("filter:age>=50&site=A", 103), ("filter:age>=50&dr<2&site!=A", 100)]
+    ie_admitted = sum(int(b2.check_and_record(parse_scope(s), v)) for s, v in ie)
+    ie_cell = 103 + 103 - (303 - 100)   # |Sb cap Sd| via inclusion-exclusion
+    print(f"  (2) inclusion-exclusion over {ie_admitted}/4 admitted scopes recovers a cell of "
+          f"{ie_cell} (< tau): NOT bounded (needs a DP budget -- future work)")
+
+    print("\nThe lattice budget is the only PAIRWISE guard with 0 cross-goal leakage AND 0")
+    print("collateral; range channels are closed by semantic refinement, but multi-release")
+    print("inclusion-exclusion is out of scope (honest limitation, see paper).")
     ok = (results["refinement-lattice budget (ours)"] == (0, 0)
           and results["per-scope guard (same-goal, exact scope)"][0] == len(NESTED)
           and results["naive global guard (any prior total)"][1] == len(INDEP)
-          and not bad)
+          and not bad and range_blocked and ie_admitted == 4 and 0 < ie_cell < TAU)
     return 0 if ok else 1
 
 

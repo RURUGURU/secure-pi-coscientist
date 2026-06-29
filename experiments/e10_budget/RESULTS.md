@@ -1,4 +1,4 @@
-# E10 results — Cross-scope disclosure-budget composition (Theorem 1)
+# E10 results — Cross-scope disclosure budget (Proposition 2)
 
 Reproduce:
 ```bash
@@ -10,10 +10,8 @@ PYTHONPATH=src:tests python3 -m unittest tests.test_scope_lattice -v
 ```
 
 Drives the real `GoalStore` with a shared `scope_lattice.CrossScopeBudget` across two
-goals. Workload: 5 **cross-goal** nested-predicate small cells (parent in goal A,
-child in goal B; e.g. `filter:age>=50` n=200 and `filter:age>=50&dr>=2` n=197 → cell
-3) + 5 **independent incomparable** re-analyses with coincidental within-τ totals
-(`filter:site=A` 120 vs `filter:site=B` 118). τ=5.
+goals. Comparability is decided **semantically** (`age>=60` refines `age>=50`), not by
+lexical atom-subset. τ=5.
 
 Run on 2026-06-29:
 
@@ -23,28 +21,35 @@ per-scope guard (same-goal, exact scope)                 5/5          0/5
 naive global guard (any prior total)                     0/5          5/5
 refinement-lattice budget (ours)                         0/5          0/5
 
-Theorem 1 (lattice): recoverable comparable-pair cells < tau : 0 -> HOLDS
+Prop.2 (lattice, pairwise comparable): cells < tau recoverable : 0 -> HOLDS
+
+Boundary probes (what the bound does and does NOT cover):
+  (1) range refinement age>=50 vs age>=60 (diff 2): BLOCKED (semantic refines)
+  (2) inclusion-exclusion over 4/4 admitted scopes recovers a cell of 3 (< tau):
+      NOT bounded (needs a DP budget -- future work)
 ```
 
 ## What this shows
-- The **per-scope guard** (same-goal, exact scope string) misses **5/5** cross-goal
-  nested cells — different goals and different scope labels — so it leaks.
-- A **naive global guard** (block any prior total within τ) catches them but
-  over-suppresses **5/5** independent incomparable re-analyses (the 42.9% collateral
-  of E8, in microcosm).
-- The **refinement-lattice budget** compares only **comparable** (nested) scopes over
-  a single global log, so it leaks **0/5** *and* has **0/5** collateral — the only
-  guard achieving both. Because the invariant is maintained over the union of all
-  goals' releases, the bound **composes across goals** (Theorem 1).
-- **Theorem 1 holds empirically**: under the lattice budget, no comparable-pair
-  difference smaller than τ is recoverable.
+- **per-scope guard** (same-goal, exact scope) misses **5/5** cross-goal nested cells.
+- **naive global guard** catches them but over-suppresses **5/5** independent
+  incomparable re-analyses (the 42.9% collateral of E8, in microcosm).
+- The **refinement-lattice budget** is the only one with both **0/5 leakage** and
+  **0/5 collateral**; it composes across goals via the single shared log
+  (**Proposition 2**).
 
-## Scope / honesty
-The lattice needs **server-bound, predicate-structured scopes** (`filter:atom&atom`);
-opaque scope strings fall back to the per-scope guard. Comparability is decided by
-atom-set nesting (a conjunctive fragment); richer predicate languages (ranges,
-disjunction) would need a fuller refinement test. Incomparable predicates can still
-*coincidentally* share a difference value, but it is not attributable to a single
-record subset, so it is not a reconstruction (see Theorem 1 remark). The budget is
-opt-in (`GoalStore(root, cross_scope_budget=...)`, default off) to preserve existing
-behavior; cross-goal composition with a *formal* DP budget remains future work.
+## Honest boundary (this is the corrected, scoped claim)
+The adversarial review found the original "Theorem 1" over-claimed; Prop. 2 is the
+honest, code-backed statement (a *single comparable pair* bound, immediate by
+construction), with two measured boundary probes:
+- **(1) Range fidelity — fixed in code.** A lexical atom-subset test would miss
+  `age>=50` vs `age>=60` (records nested, atom-sets not). The **semantic refinement**
+  (`_atom_implies`) blocks it; pinned by `tests/test_scope_lattice.py`.
+- **(2) Multi-release inclusion–exclusion — out of scope.** From `age>=50`=303,
+  `age>=50&dr>=2`=103, `age>=50&site=A`=103, and the complement=100 (all admitted —
+  the only within-τ differences are between *incomparable* scopes), an attacker
+  recovers `|dr>=2 ∧ site=A| = 103+103−(303−100) = 3 < τ` **exactly**. Bounding
+  arbitrary linear combinations over the lattice is the differential-privacy problem;
+  a formal DP budget is future work.
+- **Composition** requires a single shared serialized log (one writer or external
+  locking); `check_and_record` re-reads the log before checking. Opt-in
+  (`GoalStore(root, cross_scope_budget=...)`, default off; no regression).

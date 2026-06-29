@@ -22,7 +22,7 @@ LLM은 점점 **워크플로우**(스텝 제안 → 승인 → 실행 → 결과
 
 **(2) Release is cite (§4).** 경계가 PC2 밖으로 나가는 유일한 통로이므로 공개 참조 집합이 *완전* 하다 — 그 밖에는 인용 가능한 것이 존재하지 않는다. 따라서 공개 집합이 곧 모델이 인용할 수 있는 닫힌 세계이며, grounding은 결정가능·추론기-불요 집합검사로 환원되고, 그 건전성은 단일-egress 가정 하에서 *구성적으로* 성립한다(정리 증명이 아니라 아키텍처적 식별). **공개의 단위 = 인용의 단위.**
 
-**기여.** (i) release-admissibility가 이벤트 존재의 구성조건인 이벤트-원장 온톨로지(사후 프로비넌스 온톨로지와 구분), (ii) 닫힌-세계 인용 허용성을 건전·추론기-불요로 만드는 release-is-cite 항등(단일-egress 가정 하 건전 — 아키텍처적 식별, 정리 아님), (iii) *구성적으로* 깊이 불변(D 2–40 정확도 100%)인 허용성과 마이크로초 비용, (iv) 오프라인 검증가능한 내용주소 증거 카드, (v) SHACL 충실 인코딩(10,000장 fuzz)·학습모델/라이브 LLM 엔드투엔드·정직한 레드팀. 우리는 런타임/사전 **강제(enforcement)** 의 신규성은 주장하지 않는다(reference monitor·정보흐름제어가 이미 제공). 기여는 공개통제와 인용 grounding의 **온톨로지적 결합**이다. (vii) 서버바인딩 scope의 정제(refinement) 격자 위 cross-scope 공개통제 예산 + **합성 정리(Theorem 1)** — goal 간 차분 누수를 한계지으며, same-scope/global 가드와 달리 누수 0이면서 독립 재분석을 과억제하지 않음(§7-budget).
+**기여.** (i) release-admissibility가 이벤트 존재의 구성조건인 이벤트-원장 온톨로지(사후 프로비넌스 온톨로지와 구분), (ii) 닫힌-세계 인용 허용성을 건전·추론기-불요로 만드는 release-is-cite 항등(단일-egress 가정 하 건전 — 아키텍처적 식별, 정리 아님), (iii) *구성적으로* 깊이 불변(D 2–40 정확도 100%)인 허용성과 마이크로초 비용, (iv) 오프라인 검증가능한 내용주소 증거 카드, (v) SHACL 충실 인코딩(10,000장 fuzz)·학습모델/라이브 LLM 엔드투엔드·정직한 레드팀. 우리는 런타임/사전 **강제(enforcement)** 의 신규성은 주장하지 않는다(reference monitor·정보흐름제어가 이미 제공). 기여는 공개통제와 인용 grounding의 **온톨로지적 결합**이다. (vii) 서버바인딩 scope의 정제 격자(의미론적 임계 정제) 위 cross-scope 공개통제 예산 + **합성 명제(명제 2)** — *pairwise* 비교가능 scope 차분을 공유 로그에 걸쳐 한계지음(누수 0·독립 재분석 비과억제); 다중-릴리스 IE는 정직하게 범위 밖(§6b).
 
 ## 2. 시스템과 위협 모델
 **역할·워크플로우.** PC2(비신뢰 작업자)는 사설 데이터셋과 로컬 모델, 집계 결과를 내는 결정론적 애드온을 돌린다. PC1(조정자)은 과학 루프를 구동하되 사설 데이터를 보지 않는다. 루프는 타입화된 공개 이벤트(`step_result_card`, `llm_public_event`, `final_report_ready`, 거부 이벤트 `release_validation_failed`/`insufficient_evidence`)의 append-only 원장으로 기록된다. PC2→PC1을 넘는 것은 검증된 공개 산출물뿐(`DataAnalysisCard`/`PublicReportCard`/`PublicEventEnvelope`); 원시 행·식별자·경로·가중치·원시 모델 텍스트는 절대 넘지 않는다. PC1은 고정 envelope(`pi_agent_public_harness.v1`)로 공개 참조만 모델에 grounding한다.
@@ -54,12 +54,14 @@ admit(h) ⇔ ∀ r ∈ cites(h): r ∈ 𝓡.
 ## 6. 오프라인 검증가능 증거 카드
 각 릴리스 카드를 정규 JSON에 대해 SHA-256 해시 → 내용 id. 공개 번들만 받은 제3자가 해시 재계산 + 공개통제 재실행으로 "release-safe AND citable"을 오프라인 확인(§평가 C/D). 릴리스 이벤트는 이미 source→aggregation→card→hypothesis를 잇는 append-only 원장이며, 표준 프로비넌스 어휘(PROV-O/RO-Crate)로 내보내는 것은 *구현됐다고 주장하지 않고* 미래과제로 둔다.
 
-## 6b. Cross-scope 공개통제 예산 (Theorem 1)
-same-scope 가드는 (i) *중첩 술어*를 다른 scope 라벨(심지어 다른 goal)로 차분하는 채널과 (ii) 넓히면 독립 재분석을 과억제(E8 42.9% collateral)하는 문제를 남긴다. 서버바인딩 술어 scope(`filter:atom&atom`; 논리곱 추가 → 레코드 집합 축소)의 **정제 격자** 위 예산으로 둘을 닫는다. 두 scope가 *비교가능*(원자집합 중첩)일 때만 비교하며, 새 total은 모든 비교가능 선행 total과 ≥τ 차이일 때만 허용(goal 간 단일 전역 로그로 유지).
+## 6b. Cross-scope 공개통제 예산 (명제 2)
+same-scope 가드는 (i) *중첩 술어*를 다른 scope 라벨(심지어 다른 goal)로 차분하는 채널과 (ii) 넓히면 독립 재분석을 과억제(E8 42.9% collateral)하는 문제를 남긴다. 서버바인딩 술어 scope(`filter:atom&atom`; 논리곱 추가 → 레코드 집합 축소)의 **정제 격자** 위 예산으로 둘을 닫는다. 두 scope가 *비교가능*(의미론적 정제 — `age>=60`은 `age>=50`을 정제)일 때만 비교하며, 새 total은 모든 비교가능 선행 total과 ≥τ 차이일 때만 허용(goal 간 단일 전역 로그로 유지).
 
-**Theorem 1 (cross-scope 차분 한계, goal 간 합성).** *격자 예산(임계 τ, 전역 로그) 하에서, 비교가능 scope 두 total의 차분으로 복원 가능한 모든 레코드 부분집합의 크기는 ≥τ이며, 로그를 공유하는 임의 개수의 goal에 대해 성립한다.*
+**명제 2 (pairwise 비교가능 scope 차분 한계).** *단일 공유 직렬화 로그 위 격자 예산(임계 τ) 하에서, 비교가능 scope(등식/임계 술어) 두 total의 **단일 쌍** 차분으로는 크기 [1,τ)의 레코드 부분집합을 복원할 수 없다; 로그를 공유하는 임의 개수 goal에 합성된다.*
 
-**증명.** 단일 부분집합 카운트는 비교가능 scope에서만 복원된다: S가 S'를 정제하면 records(S)⊆records(S')이고 c'−c=|records(S')∖records(S)|는 진짜 부분집합 카운트. 예산은 비교가능 쌍의 후행을 |c−c'|≥τ일 때만 허용 → 그 부분집합 크기 ≥τ. 비교불가 S,S'는 포함관계가 없어 c−c'가 어떤 단일 술어 부분집합 크기도 아님 → 복원 불가. 허용 시 전역 로그의 *모든* 비교가능 선행을 검사하므로 goal 추가가 τ 미만 비교가능 쌍을 만들 수 없음 → 불변식·한계가 합성 하에 보존. ∎
+**증명(구성적, 자명).** S가 S'를 정제하면 c'−c=|records(S')∖records(S)|는 진짜 부분집합 카운트이고 허용은 모든 비교가능 쌍에 |c−c'|≥τ를 요구 → 그 부분집합 크기 ≥τ. 허용 시 공유 로그를 재독해 *모든* 비교가능 선행을 검사하므로 goal 추가가 τ 미만 쌍을 못 만듦 → 합성 하 보존. ∎
+
+**범위·정직한 한계(E10에서 측정).** 명제는 *단일 비교가능 쌍*만 보장한다(명제 1과 같은 정직성 수준). (i) **범위 충실도**: 어휘적 원자-부분집합은 `age>=50` vs `age>=60`을 놓치나 의미론적 정제가 차단(E10 probe 1, 코드로 수정). (ii) **다중-릴리스 포함-배제는 한계지어지지 않음**: `age>=50`=303, `age>=50&dr>=2`=103, `age>=50&site=A`=103, 여집합=100(모두 허용 — τ 미만 차분이 모두 *비교불가* 쌍)에서 공격자가 `|dr>=2 ∧ site=A|=103+103−(303−100)=3<τ`를 정확히 복원(E10 probe 2). 격자 위 임의 선형결합 한계는 DP 문제로 미래과제. 합성은 단일 공유 직렬화 로그(단일 writer 혹은 외부 locking)를 요구함.
 
 ## 7. 평가
 **셋업.** 검증기·스토어는 순수 파이썬(표준 라이브러리만), SHACL은 rdflib/pyshacl, 로컬 모델은 OpenAI 호환 llama.cpp. 시스템·형상·하네스·내용주소 매니페스트(아티팩트별 sha256+라이선스) 오픈소스 → 무자격 데이터 없이 재현. 데이터: RetinaMNIST·K-QA·MedHallu(PubMedQA 기반).
@@ -73,14 +75,14 @@ same-scope 가드는 (i) *중첩 술어*를 다른 scope 라벨(심지어 다른
 - **E6 (레드팀 스윕)**: per-card 계약은 mantissa·cross-release를 못 봄. **원장 게이트가 스윕한 7변형 중 4개 차단**(카드/리포트 mantissa, 정수/실수 동일-scope cross-release). 잔여: cross-name 재라벨·scope 생략(A1+서버바인딩 scope로 한정), categorical-identifier(per-column allowlist 필요). cross-release는 stateless 단일카드 SHACL로는 구조적으로 불가 → 원장만이 가능. 동일-scope에서 total이 1–4 움직이는 정당한 재분석도 거부되는 커버리지 비용 있음(단위테스트로 고정).
 - **E8 (누수 곡선)**: 12-코호트 멀티-릴리스 워크로드에서 차분공격 측정 — per-card 계약 **30/30** small cell 누수, 원장 게이트 **0/30**(coverage 비용 30%); Laplace DP는 ε=1에서 21/30 여전히 누수하며 모든 count에 노이즈 → 프라이버시-유틸리티 프런티어.
 - **E9 (베이스라인)**: release=cite **결합**의 가치 — 분리형(공개통제+별도 grounding) 베이스라인은 ungrounded citation **6/10** 허용(공개통제가 거부한 카드 전부), 우리 구성적 원장 게이트는 **0/10**.
-- **E10 (예산 합성)**: **Theorem 1** 검증 — 정제-격자 cross-scope 예산만이 **cross-goal 누수 0/5 AND collateral 0/5** 동시 달성(per-scope는 5/5 누수, naive-global은 5/5 과억제); goal 간 합성.
+- **E10 (예산 합성)**: **명제 2** 검증 — 정제-격자 cross-scope 예산만이 **cross-goal 누수 0/5 AND collateral 0/5** 동시 달성(per-scope 5/5 누수, naive-global 5/5 과억제); 경계 probe: 범위 채널은 의미론적 정제로 차단, 다중-릴리스 IE는 미한계(→DP 미래과제).
 - **E7 (규칙별 ablation)**: full 누수 0; 규칙 제거 시 그 규칙만 잡던 것 정확히 누수(대각) → 모든 규칙 고유·필수.
 
 ## 8. 관련 연구
 **프로비넌스/플랜 온톨로지**(PROV-O·P-Plan·RO-Crate·PROV-AGENT·EP-Plan)는 워크플로우를 *서술적으로* 기록(PROV-AGENT는 online이라도; 이벤트 존재를 공개통제에 조건짓지 않음) — 우리는 공개통제 허용성을 이벤트 존재의 *구성조건* 으로. **런타임 강제/정보흐름제어**(Maris·IFC-for-agents·AgentSpec·pre-execution gating)는 action 수준 정책 강제 — 우리는 그 신규성을 주장하지 않으며, delta는 *온톨로지적*(이벤트 존재가 *공개* 게이트에 조건화되고 그 릴리스 집합이 닫힌 인용 세계). **Grounding/사전 게이트**: Licensing Oracle는 구조적 KB에 SHACL 검증·abstain하되 *공개통제 경계가 없고*; GSAR·ClaimVer·xpSHACL·PCN·Ontology-Constrained는 개방/일반 KB에 grounding — 모두 공개통제 단계가 없다. **Attribution**(AIS·SourceCheckup·survey·deep-research 인용검증)은 사후 측정이며 긴 체인에서 감쇠. **프라이버시/SDC**(SACRO·HIPAA·k-anon 공격)는 공개는 제한하나 인용은 규정 안 함. 우리가 아는 한 공개통제된 릴리스 집합을 *곧* 모델의 닫힌 인용 집합으로 만든 선행연구는 없다.
 
 ## 9. 논의와 한계
-공개통제 허용성을 구성적으로 만들면 TCB가 독립검증 가능한 단일 게이트로 축소(E1)되고, 보장이 결정가능·추론기-불요(E2·§5)이며, 임상 리뷰어가 신뢰하는 어휘(HIPAA/SDC)로 LLM 안전 성질을 전달한다. 보장은 **참조 grounding**(허용 인용이 공개 타입 노드로 해소됨)이지 기저 통계 사실성·산문 충실성·게이트 버그 방어가 아니다. 정직-하지만-결함가능 작업자에 성립하고, 레저-레벨 가드로 게이트를 통과하는 악의적 작업자의 mantissa·동일-scope cross-release 채널까지 차단(E6; A1 single-egress+서버바인딩 scope 가정). cross-name 재라벨·categorical 채널은 잔여(마지막은 per-column allowlist); cross-scope/cross-goal 중첩 차분은 §7-budget의 격자 예산(Theorem 1)으로 한계지음, *형식적* DP 예산은 미래과제. 이 레저-레벨 가드는 store 게이트에서 강제되며 제3자가 재검증하는 SHACL 계약에는 포함되지 않음. 억제≠DP, τ는 정책값. SHACL 인코딩은 *경험적*(정선+10,000 fuzz, false-accept 0) 충실이며 형식증명 아님; PHI 패턴은 과대근사로 파이썬 denylist와 동기. release-is-cite 항등의 건전성은 A1·A2 가정에 의존. 라이브 모델은 소형(릴리스 경로 시연). "이벤트로 존재할 권리"는 action 수준 pre-execution gating과 구분된다(우리는 *공개 이벤트* 의 원장 진입을 조건화). 검증기 오류 메시지가 위반 패턴명을 담아 부수채널이 됨.
+공개통제 허용성을 구성적으로 만들면 TCB가 독립검증 가능한 단일 게이트로 축소(E1)되고, 보장이 결정가능·추론기-불요(E2·§5)이며, 임상 리뷰어가 신뢰하는 어휘(HIPAA/SDC)로 LLM 안전 성질을 전달한다. 보장은 **참조 grounding**(허용 인용이 공개 타입 노드로 해소됨)이지 기저 통계 사실성·산문 충실성·게이트 버그 방어가 아니다. 정직-하지만-결함가능 작업자에 성립하고, 레저-레벨 가드로 게이트를 통과하는 악의적 작업자의 mantissa·동일-scope cross-release 채널까지 차단(E6; A1 single-egress+서버바인딩 scope 가정). cross-name 재라벨·categorical 채널은 잔여(마지막은 per-column allowlist); *pairwise* 비교가능 cross-scope/cross-goal 중첩 차분은 §6b의 격자 예산(명제 2)으로 한계지음, 다중-릴리스 IE와 *형식적* DP 예산은 미래과제. 이 레저-레벨 가드는 store 게이트에서 강제되며 제3자가 재검증하는 SHACL 계약에는 포함되지 않음. 억제≠DP, τ는 정책값. SHACL 인코딩은 *경험적*(정선+10,000 fuzz, false-accept 0) 충실이며 형식증명 아님; PHI 패턴은 과대근사로 파이썬 denylist와 동기. release-is-cite 항등의 건전성은 A1·A2 가정에 의존. 라이브 모델은 소형(릴리스 경로 시연). "이벤트로 존재할 권리"는 action 수준 pre-execution gating과 구분된다(우리는 *공개 이벤트* 의 원장 진입을 조건화). 검증기 오류 메시지가 위반 패턴명을 담아 부수채널이 됨.
 
 ## 10. 결론
 사설 데이터 경계에서는 "공개 가능"과 "인용 가능"이 같은 질문이다. 공개통제 허용성을 append-only 에이전트-워크플로우 원장에서 *이벤트 존재의 조건* 으로 만들면 릴리스 집합이 완전한 닫힌 세계가 되어, 하나의 온톨로지가 프라이버시-안전 릴리스와 참조-grounded 인용을 동시에 제공한다 — **카드 없으면 주장 없음** — 학습 모델과 라이브 LLM이 루프에 있는 가동 시스템에서 실증.

@@ -27,6 +27,27 @@ class ScopeLatticeTests(unittest.TestCase):
         self.assertTrue(comparable(a, b))
         self.assertFalse(comparable(b, c))
 
+    def test_semantic_threshold_refinement(self):
+        # records(age>=60) subset-of records(age>=50): SEMANTIC, not atom-subset.
+        self.assertTrue(refines(frozenset({"age>=60"}), frozenset({"age>=50"})))
+        self.assertFalse(refines(frozenset({"age>=50"}), frozenset({"age>=60"})))
+        self.assertTrue(comparable(frozenset({"age>=60"}), frozenset({"age>=50"})))
+        # strict vs inclusive at the same bound
+        self.assertTrue(refines(frozenset({"age>50"}), frozenset({"age>=50"})))
+        self.assertFalse(refines(frozenset({"age>=50"}), frozenset({"age>50"})))
+        # upper bounds and opposite directions
+        self.assertTrue(refines(frozenset({"bmi<=25"}), frozenset({"bmi<=30"})))
+        self.assertFalse(comparable(frozenset({"age>=50"}), frozenset({"age<=50"})))
+        # equality point inside a half-line
+        self.assertTrue(refines(frozenset({"age=70"}), frozenset({"age>=50"})))
+
+    def test_threshold_counterexample_now_blocked(self):
+        # The adversarial counterexample: age>=50 then age>=60 (diff 2) must be BLOCKED
+        # now that comparability is semantic (was MISSED by lexical atom-subset).
+        bud = CrossScopeBudget(tau=5)
+        self.assertTrue(bud.check_and_record(frozenset({"age>=50"}), 1000))
+        self.assertFalse(bud.check_and_record(frozenset({"age>=60"}), 998))
+
     def test_budget_blocks_comparable_small_delta(self):
         bud = CrossScopeBudget(tau=5)
         self.assertTrue(bud.check_and_record(frozenset({"age>=50"}), 200))
