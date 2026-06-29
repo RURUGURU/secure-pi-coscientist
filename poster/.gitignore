@@ -11,5 +11,7 @@
 *.fls
 .texpadtmp/
 template/.texpadtmp/
-*.pdf
+# Ignore the built paper PDF, but KEEP vector figure PDFs (figures/*.pdf).
+main.pdf
+template/main.pdf
 main.bbl
