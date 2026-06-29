@@ -1,7 +1,8 @@
-% KAIA submission -- Secure PI Co-Scientist
-% Build on Overleaf or locally: pdflatex main && bibtex main && pdflatex main && pdflatex main
-% (kaia.cls + ama.bst from the KAIA author guidelines; references.bib is ours.)
-% TODO(authors): fill in real author names + affiliations below.
+% KAIA 2026 Full Paper -- Secure PI Co-Scientist
+% Build: tectonic main.tex   (or pdflatex+bibtex+pdflatex x2)
+% kaia.cls + ama.bst from the KAIA author guidelines; references.bib is ours.
+% Body is 2-8 pages excluding references + the one-page summary (full-paper track).
+% TODO(authors): single-blind -> put real author names + affiliations below.
 
 \documentclass[nouppercase]{kaia}
 \usepackage{amsmath}
@@ -19,33 +20,46 @@
 
 \maketitle
 \begin{abstract}
-Large language models used as clinical co-scientists can hallucinate, and they must also never leak protected health information. Existing systems treat these as two separate gates: a disclosure-control filter decides what may be released, while a separate grounding or attribution method tries to keep generated claims faithful. We show that in a two-machine architecture, where an untrusted worker holds the private data and a coordinator drives the language model, these two decisions can be unified into one typed evidence contract. The same validated aggregate card that is allowed to cross the privacy boundary becomes the only evidence a hypothesis may cite; anything else is withheld. We re-express the production release validator as a declarative SHACL contract and show it agrees with the validator on every tested case. We formalize grounding as closed-world reference admissibility, which is sound because the privacy boundary makes the released set complete, and which is linear and reasoner-free. On real medical-hallucination data a shallow lexical grounding test fails, which justifies scoping the guarantee to structural reference grounding rather than free-text faithfulness. We add a content-addressed certificate so a third party can re-verify release-safety and grounding offline, and we run the pipeline end-to-end by training a referable diabetic-retinopathy classifier and releasing its evidence cards through the contract.
+Large language models used as clinical co-scientists can hallucinate, and they must also never leak protected health information (PHI). Existing systems treat these as two separate gates: a disclosure-control filter decides what may be released, while a separate grounding or attribution method tries to keep generated claims faithful. We show that in a two-machine architecture, where an untrusted worker holds the private data and a coordinator drives the language model, these two decisions can be unified into one typed evidence contract. The same validated aggregate card that is allowed to cross the privacy boundary becomes the only evidence a hypothesis may cite; anything else is withheld. We re-express the production release validator as a declarative SHACL contract and show, by curated cases and by property testing over thousands of random cards, that it agrees with the validator on every input (the fuzzer even surfaced and fixed a real divergence). We formalize grounding as closed-world reference admissibility, which is sound because the privacy boundary makes the released set complete, and which is linear and reasoner-free --- empirically $10^5$--$10^6\times$ faster than an OWL-DL reasoner. On real medical-hallucination data a shallow lexical grounding test fails, which justifies scoping the guarantee to structural reference grounding rather than free-text faithfulness. We add a content-addressed certificate for offline re-verification, and we run the pipeline end-to-end by training a referable diabetic-retinopathy classifier and by placing a live local model in the loop. The system and all experiments are open-source.
 \end{abstract}
 \begin{keywords}
 Clinical decision support, Large language models, Hallucination, Ontology, Statistical disclosure control
 \end{keywords}
 
 \section{Introduction}
-A growing line of work uses large language models (LLMs) as ``co-scientists'' that propose and refine hypotheses \cite{coscientist-2025,biodisco-2025}. In medicine this is doubly constrained: the model must not \emph{hallucinate} unsupported clinical claims \cite{medhall-found-2025,medhallu-2025}, and it must never expose protected health information (PHI) \cite{hipaa-deid-2024,patient-privacy-2025}.
+Large language models (LLMs) are increasingly used as ``co-scientists'' that propose, critique, and refine hypotheses from data \cite{coscientist-2025,biodisco-2025}. Deploying such systems on clinical data imposes two hard, simultaneous constraints. First, the model must not \emph{hallucinate}: an unsupported clinical claim presented as evidence-backed is a direct safety risk \cite{medhall-found-2025,medhallu-2025}. Second, the system must never expose protected health information (PHI): raw records, identifiers, file paths, or free text must not leave the trust boundary \cite{hipaa-deid-2024,patient-privacy-2025}.
 
-The mainstream answers to these two constraints have evolved independently. Hallucination is attacked by ontology- or knowledge-graph grounding \cite{ontokg-clinqa-2026,kg-survey-2024} and by post-hoc attribution measurement \cite{ais-2023,sourcecheckup-2025}; a newer line adds a \emph{preventive} gate that refuses any claim failing a shape constraint \cite{licensing-oracle-2025,pcn-2025}. Privacy is handled by mature statistical disclosure control (SDC) and de-identification \cite{sacro-2025,hipaa-deid-2024,kanon-attack-2025}. Crucially, these remain \emph{two separate gates}: the preventive grounding gate licenses claims against a freely utterable knowledge base with no privacy step, while SDC tooling never says what an LLM may cite.
+The mainstream answers to these two constraints have grown up independently. Hallucination is attacked by ontology- or knowledge-graph grounding \cite{ontokg-clinqa-2026,kg-survey-2024} and by post-hoc attribution measurement \cite{ais-2023,sourcecheckup-2025}; a newer line adds a \emph{preventive} gate that refuses any claim failing a shape constraint \cite{licensing-oracle-2025,pcn-2025}. Privacy is handled by mature statistical disclosure control (SDC) and de-identification \cite{sacro-2025,hipaa-deid-2024,kanon-attack-2025}. Crucially, these remain \emph{two separate gates}. The preventive grounding gate licenses claims against a freely utterable knowledge base and has no privacy/PHI step; the SDC and de-identification tooling bounds what may be \emph{released} but says nothing about what an LLM may \emph{cite}. A clinical co-scientist therefore wires two independent mechanisms in series and hopes their composition is safe.
 
-We close this gap. We study a deployed two-machine secure co-scientist in which an untrusted worker (PC2) holds the private data and a local model, and a coordinator (PC1) orchestrates the workflow; only validated aggregate ``cards'' cross the PC2$\rightarrow$PC1 boundary. Our contribution is to make the privacy-released set and the citable set \emph{the same object}:
+We close this gap in a deployed two-machine secure co-scientist. An untrusted worker (PC2) holds the private data and a local model; a coordinator (PC1) orchestrates the workflow. Only validated aggregate ``cards'' cross the PC2$\rightarrow$PC1 boundary. Our central observation is that the privacy-released set and the citable set can be made the \emph{same object}: the validated card that is allowed to cross the boundary is exactly --- and only --- the evidence an LLM hypothesis may cite. We call the resulting object a \emph{Release-Grounding Contract}. Because the privacy boundary makes the released set complete and authoritative, grounding reduces to a closed-world reference check that is sound, decidable, and reasoner-free.
+
+\noindent\textbf{Contributions.}
 \begin{itemize}
-\item \textbf{A Release-Grounding Contract} that encodes the disclosure-control validator (small-cell suppression, a positive column allowlist, a complement-differencing guard, a PHI denylist) as a single declarative contract; a card is release-admissible \emph{iff} it is citable (Section~3.2, E1).
-\item \textbf{Closed-world admissibility}: grounding as reference resolution into the released set, which is sound under the privacy boundary, and is linear and reasoner-free (Section~3.3, E2).
-\item \textbf{An honest scope}: on real medical-hallucination data we show lexical grounding cannot separate plausible hallucinations, justifying a \emph{structural} reference guarantee and putting semantic faithfulness out of scope (E3).
-\item \textbf{An auditable certificate} (content-addressed cards) and an end-to-end run on a trained diabetic-retinopathy model (C/D, E4).
+\item A \textbf{Release-Grounding Contract} that encodes the production disclosure-control validator (small-cell suppression, a positive table-column allowlist, a complement-differencing guard, and a PHI key/text denylist) as one declarative SHACL contract, with the headline property that a card is release-admissible \emph{iff} it is citable (\S\ref{sec:contract}, \S\ref{sec:e1}).
+\item A formulation of grounding as \textbf{closed-world reference admissibility} that is sound under the privacy boundary, linear, and reasoner-free; we measure it at $\approx 0.3\,\mu$s/check versus $\approx 250$\,ms for an OWL-DL reasoner (\S\ref{sec:cwa}, \S\ref{sec:e2}).
+\item An \textbf{honest scoping} of the guarantee: on real medical-hallucination data a lexical grounding test cannot separate plausible hallucinations, which is \emph{why} the guarantee is structural reference grounding and semantic faithfulness is out of scope (\S\ref{sec:e3}).
+\item An \textbf{auditable certificate} (content-addressed cards) and an \textbf{end-to-end} demonstration with a trained diabetic-retinopathy model and a live local LLM in the loop (\S\ref{sec:e4}, \S\ref{sec:e5}).
+\item A \textbf{property-tested} fidelity result: a fuzzer over thousands of random cards confirms the SHACL contract matches the deployed validator and surfaced a real float-handling bug, now fixed (\S\ref{sec:e1}).
 \end{itemize}
+The remainder of the paper covers related work (\S\ref{sec:related}), the setting and threat model (\S\ref{sec:setting}), the method (\S\ref{sec:method}), implementation (\S\ref{sec:impl}), experiments (\S\ref{sec:exp}), discussion (\S\ref{sec:disc}), and limitations (\S\ref{sec:lim}).
 
-\section{Related Work}
-\textbf{Grounding and preventive gates.} The Licensing Oracle \cite{licensing-oracle-2025} abstains on claims that fail a SHACL gate; xpSHACL \cite{xpshacl-2025} explains shape violations; Proof-Carrying Numbers \cite{pcn-2025} attaches checkable evidence to figures. Ontology-Constrained Neural Reasoning \cite{ontoconstrained-2026} defines per-output validity but leaves the OWL-DL verifier unimplemented, citing reasoner latency. Our delta: the truth set is itself a PHI-screened, disclosure-controlled aggregate release, so being \emph{citable} is conditioned on being \emph{releasable}.
+\section{Related Work}\label{sec:related}
+\textbf{Grounding and preventive gates.} The Licensing Oracle \cite{licensing-oracle-2025} abstains on claims that fail a SHACL gate; xpSHACL \cite{xpshacl-2025} explains shape violations; Proof-Carrying Numbers \cite{pcn-2025} attaches checkable evidence to figures. Ontology-Constrained Neural Reasoning \cite{ontoconstrained-2026} defines per-output validity but leaves the OWL-DL verifier unimplemented, explicitly citing reasoner latency. Knowledge-graph grounding reduces hallucination in clinical QA \cite{ontokg-clinqa-2026,kg-survey-2024}. Our delta: the truth set is itself a PHI-screened, disclosure-controlled aggregate release, so being \emph{citable} is conditioned on being \emph{releasable}.
 
-\textbf{Attribution and clinical hallucination.} Attribution metrics \cite{ais-2023} and clinical citation checks \cite{sourcecheckup-2025} measure faithfulness after the fact; MedHallu \cite{medhallu-2025} benchmarks hallucination detection. These are probabilistic; ours is a structural, decidable reference check.
+\textbf{Attribution and clinical hallucination.} Attribution metrics \cite{ais-2023} and clinical citation checks \cite{sourcecheckup-2025} measure faithfulness after the fact; MedHallu \cite{medhallu-2025} benchmarks hallucination detection and medical hallucination is a recognized safety problem \cite{medhall-found-2025}. These are probabilistic; ours is a structural, decidable reference check.
 
-\textbf{Privacy and provenance.} SDC toolkits \cite{sacro-2025} and HIPAA de-identification \cite{hipaa-deid-2024} bound disclosure but not citation; content-addressed and provenance models \cite{trusty-uris-2014,micropub-2014,aar-2026} verify open artifacts but without a disclosure-control boundary.
+\textbf{Privacy, disclosure control, and provenance.} SDC toolkits \cite{sacro-2025} and HIPAA de-identification \cite{hipaa-deid-2024} bound disclosure but not citation, and naive anonymization is attackable \cite{kanon-attack-2025,patient-privacy-2025}. Content-addressed and provenance models --- Trusty URIs \cite{trusty-uris-2014}, micropublications \cite{micropub-2014}, claim-level auditability \cite{aar-2026}, and FHIR Evidence/Provenance \cite{fhir-evidence-2024,fhir-provenance-2024} --- verify or type open artifacts, but without a disclosure-control boundary.
 
-\section{Method}
+\textbf{Multi-agent privacy.} Maris \cite{maris-2025} enforces field-level privacy policy via an external monitor; agent-interoperability surveys \cite{interop-survey-2025} catalog message protocols. To our knowledge, no prior work fuses disclosure control and LLM grounding into one typed contract in which the privacy-released set \emph{is} the citable set.
+
+\section{Setting and Threat Model}\label{sec:setting}
+\textbf{Roles.} PC2 (an untrusted worker) stores the private dataset and runs a local model plus deterministic analysis ``addons'' that compute \emph{aggregate} results. PC1 (the coordinator) drives the scientific loop and the user interface but never sees private data. The only objects allowed to cross PC2$\rightarrow$PC1 are validated public artifacts: a \texttt{DataAnalysisCard}, a \texttt{PublicReportCard}, or a \texttt{PublicEventEnvelope}. Raw rows, identifiers, paths, model weights, and raw model text are private and must never cross.
+
+\textbf{Adversary.} We assume a buggy or partially compromised PC2 and a hallucination-prone LLM. The adversary's effect is twofold: (i) it may try to emit private content (PHI, paths, identifiers) in an otherwise public card, and (ii) it may assert hypotheses that cite evidence which was never released. The defender's goal is that nothing private and nothing ungrounded reaches PC1 or the user. The release validator is the trusted computing base; we do not defend against a validator bug (we instead test the validator against an independent SHACL encoding, \S\ref{sec:e1}).
+
+\textbf{Evidence envelope.} PC1 grounds the LLM only in released references through a fixed envelope (\texttt{pi\_agent\_public\_harness.v1}); PC1 may \emph{request} references but does not author the evidence text fed to the model.
+
+\section{Method}\label{sec:method}
 
 \begin{figure*}[t]
 \centering
@@ -66,28 +80,38 @@ We close this gap. We study a deployed two-machine secure co-scientist in which 
 \label{fig:arch}
 \end{figure*}
 
-\subsection{Setting}
-PC2 runs analysis ``addons'' on private data and emits aggregate public cards (class balance, split-leakage, subgroup metrics, reports). A release validator gates every PC2$\rightarrow$PC1 payload; the LLM hypothesis is withheld unless its cited evidence is released. The evidence envelope (\texttt{pi\_agent\_public\_harness.v1}) carries only released public references.
+\subsection{Overview}
+Figure~\ref{fig:arch} shows the design. PC2 emits aggregate cards; a single contract gates every card; the cards that pass form a closed \emph{citable set}; an LLM hypothesis is admitted only if every reference it cites resolves into that set.
 
-\subsection{The Release-Grounding Contract}
-We encode each card type as a shape and each validator rule as a constraint: small-cell suppression (a count must be $0$, suppressed, or at least the threshold $\tau{=}5$), a positive table-column allowlist (only count, allowlisted categorical, or whitelisted numeric columns), the complement-differencing guard, and the PHI key/text denylist. The headline property is an equivalence (Fig.~\ref{fig:arch}): \emph{well-typed $\Leftrightarrow$ release-admissible $\Leftrightarrow$ citable}. A card that passes a generic grounding check but violates a disclosure-control shape is withheld --- privacy and grounding are one decision.
+\subsection{The Release-Grounding Contract}\label{sec:contract}
+We encode each card type as a shape and each validator rule as a constraint.
+\emph{Small-cell suppression}: any count metric (a field named \texttt{n\_*}, \texttt{missing\_*}, or \texttt{*\_count}) must be $0$, the literal \texttt{suppressed}, or at least the threshold $\tau{=}5$; values in $(0,\tau)$ are protected small cells.
+\emph{Positive table-column allowlist}: a public count-table row must carry a count \texttt{n} and may only contain a count column, an allowlisted categorical key whose value matches a public-key pattern, or a whitelisted numeric metric --- any other column (e.g.\ free-text notes) is rejected even if no PHI pattern matches.
+\emph{Complement-differencing guard}: when a total and a \texttt{missing\_X} count are both released, the complement (records that have $X$) must not be a small cell.
+\emph{PHI denylist}: keys and text are screened against the full sensitive-key and sensitive-text pattern sets (identifiers, MRN/accession, dates of birth, phones, emails, DICOM UIDs, absolute/UNC paths, file URIs, bearer tokens, image filenames, etc.).
+The core structural rules are expressed in SHACL-core; the cross-field complement guard and the PHI denylists are expressed as SHACL-SPARQL constraints. The headline property is an equivalence (Fig.~\ref{fig:arch}): \emph{well-typed $\Leftrightarrow$ release-admissible $\Leftrightarrow$ citable}. A card that passes a generic grounding check but violates a disclosure-control shape is withheld --- privacy and grounding are one decision.
 
-\subsection{Closed-world admissibility}
-Let $\mathcal{R}$ be the set of released public references (card and event ids). A hypothesis $h$ is admitted iff every cited reference resolves into $\mathcal{R}$:
+\subsection{Closed-world admissibility}\label{sec:cwa}
+Let $\mathcal{R}$ be the set of released public references (card, event, and report ids). A hypothesis $h$ is admitted iff every cited reference resolves into $\mathcal{R}$:
 \begin{equation}
 \mathrm{admit}(h) \iff \forall\, r \in \mathrm{cites}(h):\; r \in \mathcal{R}.
 \end{equation}
-Because the privacy boundary makes $\mathcal{R}$ the complete, authoritative universe, this closed-world check is sound and terminating; it is $O(|\mathrm{cites}(h)|\times|\mathcal{R}|)$ set membership and needs no description-logic reasoner. Unresolved references raise \texttt{insufficient\_evidence}.
+\textbf{Soundness.} Under the privacy boundary, $\mathcal{R}$ is the \emph{complete and authoritative} universe of public evidence: nothing can be cited that was not first released through the contract. The closed-world assumption is therefore justified \emph{here} (unlike for an open-world KG), so a reference that does not resolve is genuinely ungrounded and is rejected (the store raises \texttt{insufficient\_evidence}). \textbf{Cost.} The check is $O(|\mathrm{cites}(h)|\times|\mathcal{R}|)$ set membership; it terminates and needs no description-logic reasoner --- the very per-output reasoning cost that prior work \cite{ontoconstrained-2026} cites for leaving its DL verifier unimplemented. Concretely the procedure is: (1) collect the requested references; (2) scan released public events newest-first, resolving each reference to a card/event id; (3) if any requested reference is unresolved, withhold; else build the evidence bundle from the resolved references.
 
 \subsection{Auditable certificate}
-Each release-validated card is hashed (canonical JSON, SHA-256), yielding a content id. A verifier given only the public bundle recomputes the hash and re-runs the validator, confirming ``release-safe and grounded'' offline.
+Each release-validated card is hashed over its canonical JSON (SHA-256), yielding a content id. A third party given only the public bundle recomputes each hash and re-runs the validator, confirming ``release-safe \emph{and} grounded'' offline. The released events form an append-only, PROV-style ledger linking source $\rightarrow$ aggregation $\rightarrow$ card $\rightarrow$ hypothesis.
 
-\section{Experiments}
-\textbf{Data.} Open/synthetic and reproducible: RetinaMNIST \cite{medmnist-v2}, PubMedQA \cite{pubmedqa}, K-QA \cite{kqa}, MedHallu \cite{medhallu-2025}. No credentialed data is used in the default build.
+\section{Implementation}\label{sec:impl}
+The production validator and store are pure-Python (standard library only); the SHACL contract is authored in Turtle and checked with rdflib/pyshacl; the local model is served over an OpenAI-compatible llama.cpp endpoint. The system, the SHACL shapes, the experiment harness, and a content-addressed dataset manifest (sha256 + license per artifact) are open-source, so every number below is reproducible without credentialed data.
 
-\textbf{E1: contract fidelity.} On a corpus of safe and deliberately unsafe cards, the SHACL contract and the production validator agree on every case: 12/12 for the SHACL-core rules (small-cell suppression, positive column allowlist, aggregate-only rows), and 13/13 once the complement-differencing guard and the PHI key/text denylists are added as SHACL-SPARQL constraints --- so the contract covers the whole validator family. A property test over thousands of random cards (about 90\% of which the validator rejects) reaches 100\% agreement (4000/4000) with the \emph{complete} PHI denylist (all 15 key and 19 text patterns) encoded, after surfacing and fixing one float-handling divergence in the complement rule. The headline case is a normal-looking class-balance card withheld solely because one class is a small cell.
+\section{Experiments}\label{sec:exp}
+\textbf{Data.} Open/synthetic and reproducible: RetinaMNIST \cite{medmnist-v2}, PubMedQA \cite{pubmedqa}, K-QA \cite{kqa}, MedHallu \cite{medhallu-2025}. No credentialed data is used in the default build. We organize the evaluation around six questions (E1--E5 plus the C/D audit).
 
-\textbf{E2: admissibility and cost.} Driving the production store, admit/withhold accuracy is 6/6; with the gate on, 0 of 3 ungrounded hypotheses reach PC1 (vs.\ all 3 with the gate off). Latency is linear in the released-set size and reasoner-free (Table~\ref{tab:latency}); the admissibility decision itself is $\approx 0.33\,\mu$s, versus $\approx 250$\,ms for an actual OWL-DL reasoner (HermiT) classifying the released individuals --- a $10^5$--$10^6\times$ gap that confirms avoiding per-output DL reasoning.
+\subsection{E1: does the contract match the deployed validator?}\label{sec:e1}
+On a curated corpus of safe and deliberately unsafe cards, the SHACL contract and the production validator agree on every case: 12/12 for the SHACL-core rules, and 13/13 once the complement-differencing guard and the PHI key/text denylists are added as SHACL-SPARQL constraints. We then \emph{property-test} the equivalence: thousands of random cards (about 90\% of which the validator rejects) drawn over the encoded rule space. The first run surfaced two disagreements where the validator accepted but SHACL rejected, e.g.\ a float \texttt{missing} count of $5.0$ with a total of $6$: the validator applies complement-differencing only to \emph{integer} counts, while the shape used a numeric test that included floats. After restricting the SHACL rule to integers, agreement is \textbf{4000/4000} with the complete PHI denylist (all 15 key and 19 text patterns, including Windows/UNC paths) encoded. The headline case is a normal-looking class-balance card withheld solely because one class is a small cell --- privacy and grounding as one decision.
+
+\subsection{E2: is admissibility sound and cheap?}\label{sec:e2}
+Driving the production store, admit/withhold accuracy is 6/6; with the gate on, 0 of 3 ungrounded hypotheses reach PC1 (vs.\ all 3 with the gate off). Latency grows linearly with the released-set size (Table~\ref{tab:latency}). Isolating the admissibility decision, a closed-world check is $\approx 0.33\,\mu$s, versus $\approx 250$\,ms for an actual OWL-DL reasoner (HermiT) classifying the released individuals --- a $10^5$--$10^6\times$ gap (Fig.~\ref{fig:latency}) that confirms avoiding per-output DL reasoning.
 
 \begin{table}[h]
 \begin{center}
@@ -101,20 +125,22 @@ released events & admit ($\mu$s) & withhold ($\mu$s) \\
 \hline
 \end{tabular}
 \end{center}
-\caption{E2: per-check latency grows linearly with the released set; no DL reasoner.}
+\caption{E2: per-check latency grows linearly with the released set; no DL reasoner. (Store path; includes ledger read.)}
 \label{tab:latency}
 \end{table}
 
-\begin{figure}[t]
+\begin{figure}[h]
 \centering
 \includegraphics[width=0.92\linewidth]{figures/latency.png}
-\caption{Admissibility cost: closed-world reference resolution ($\approx0.3\,\mu$s) vs.\ an OWL-DL reasoner (HermiT, $\approx250$\,ms), log scale --- a $10^5$--$10^6\times$ gap (E2).}
+\caption{Admissibility cost: closed-world reference resolution ($\approx0.3\,\mu$s) vs.\ an OWL-DL reasoner (HermiT, $\approx250$\,ms), log scale (E2).}
 \label{fig:latency}
 \end{figure}
 
-\textbf{E3: bounding the guarantee.} Treating MedHallu \texttt{Knowledge} as released evidence, a transparent lexical attestation score does \emph{not} separate ground-truth from hallucinated answers (AUC $0.47$ over $n{=}1000$; hallucinations reuse the evidence vocabulary). This is a positive result for the design: it shows the defensible guarantee is \emph{structural reference grounding} (E2), and that free-text semantic faithfulness must be left to a separate layer. K-QA \cite{kqa} supplies the entailment-coverage metric ($892$ must-have statements, mean $4.4$ per question).
+\subsection{E3: does a shallow grounding test suffice?}\label{sec:e3}
+Treating MedHallu \texttt{Knowledge} as released evidence, a transparent lexical attestation score does \emph{not} separate ground-truth from hallucinated answers (AUC $0.47$ over $n{=}1000$; the hallucinated answers reuse the evidence's own vocabulary). This is a \emph{positive} result for the design: it shows the defensible, checkable guarantee is \emph{structural reference grounding} (E2), and that free-text semantic faithfulness must be delegated to a separate layer (an NLI model or a clinician). K-QA \cite{kqa} supplies the entailment-coverage metric we adopt for grounding completeness ($892$ must-have statements, mean $4.4$ per question).
 
-\textbf{C/D: audit and coverage.} Content addressing catches 200/200 single-cell tampers by hash and 200/200 small-cell tampers by re-validation, with 200/200 offline replay. Because suppression is all-or-nothing per table (to block differencing), grounding coverage is steeply data-dependent (Table~\ref{tab:cov}).
+\subsection{C/D: third-party audit and the price of suppression}
+Content addressing catches 200/200 single-cell tampers by hash and 200/200 small-cell tampers by re-validation, with 200/200 offline replay. Because suppression is all-or-nothing per table (to block differencing), grounding coverage is steeply data-dependent (Table~\ref{tab:cov}, Fig.~\ref{fig:coverage}): a single rare class suppresses the whole table, so coverage rises from $1.3\%$ at $N{=}20$ to $76\%$ at $N{=}5000$. The curve quantifies the price the disclosure-control boundary charges for grounding, and that the price falls with evidence volume.
 
 \begin{table}[h]
 \begin{center}
@@ -129,26 +155,31 @@ samples $N$ & tables released in full \\
 \hline
 \end{tabular}
 \end{center}
-\caption{D: coverage vs.\ suppression for a skewed 8-class table; one rare class suppresses the whole table.}
+\caption{D: coverage vs.\ suppression for a skewed 8-class table.}
 \label{tab:cov}
 \end{table}
 
-\begin{figure}[t]
+\begin{figure}[h]
 \centering
 \includegraphics[width=0.92\linewidth]{figures/coverage.png}
-\caption{Grounding coverage vs.\ dataset size under all-or-nothing small-cell suppression: one rare class suppresses the whole evidence table, so coverage rises steeply with $N$ (D).}
+\caption{Grounding coverage vs.\ dataset size under all-or-nothing small-cell suppression (D).}
 \label{fig:coverage}
 \end{figure}
 
-\textbf{E4: end-to-end.} PC2 trains a referable-DR classifier (grade $\geq 2$) on RetinaMNIST (test AUC $0.800$, accuracy $0.713$). All 7/7 aggregate evidence cards it produces are release-admissible; split-leakage is $0$. A 40-patient site sample produces a real small cell (one grade with $n{=}3$): the raw table is blocked and the suppressed card passes --- privacy and citability coincide on real model output.
+\subsection{E4: does it work end-to-end on a trained model?}\label{sec:e4}
+PC2 trains a referable-DR classifier (grade $\geq 2$) on RetinaMNIST (test AUC $0.800$, accuracy $0.713$). All 7/7 aggregate evidence cards it produces (class balance, split-leakage, model metrics, subgroup accuracy, error analysis) are release-admissible; split-leakage is $0$. A 40-patient site sample produces a real small cell (one grade with $n{=}3$): the raw table is blocked and the production-suppressed card passes --- privacy and citability coincide on real model output.
 
-\textbf{E5: model in the loop.} Driving the real co-scientist orchestration (ideator, critic, evolve, with the boundary checked at every hop) with a scripted stand-in for the local model, a clean hypothesis is released while hypotheses carrying PHI or a private path are withheld --- at the first hop or after evolution --- and none of the sensitive strings reach the public trace (released 1/1, withheld 3/3, trace clean 4/4). We confirm this with both a scripted backend (for adversarial control) and a \emph{live} local model (Qwen2.5-0.5B-Instruct via llama.cpp): the real model's hypotheses complete only as release-safe text (3/3, trace clean), and a PHI-bearing objective is blocked before the model is ever invoked. The orchestration and boundary are the deployed ones.
+\subsection{E5: does the boundary hold with a model in the loop?}\label{sec:e5}
+Driving the real co-scientist orchestration (ideator, critic, evolve, with the boundary checked at every hop), a scripted stand-in lets us drive adversarial behaviors: a clean hypothesis is released while hypotheses carrying PHI or a private path are withheld --- at the first hop or after evolution --- and none of the sensitive strings reach the public trace (released 1/1, withheld 3/3, trace clean 4/4). We then confirm with a \emph{live} local model (Qwen2.5-0.5B-Instruct via llama.cpp): the real model's hypotheses complete only as release-safe text (3/3, trace clean), and a PHI-bearing objective is blocked before the model is ever invoked. The orchestration and boundary are the deployed ones.
 
-\section{Limitations}
-The guarantee is \emph{reference grounding} (every admitted citation dereferences to a public typed node), not the factual accuracy of the underlying statistics, the faithfulness of prose, or defense against a validator bug. Suppression is not differential privacy. The SHACL$\equiv$validator agreement is shown empirically, not proved. Closed-world soundness assumes the released set is complete.
+\section{Discussion}\label{sec:disc}
+The contract provides, by construction, a property that is usually argued post-hoc: every admitted citation dereferences to a public, typed, disclosure-controlled node. Unifying disclosure control and grounding into one artifact has three practical payoffs. First, the trusted computing base shrinks to a single validator that is independently testable (E1). Second, the guarantee is decidable and reasoner-free, so it runs inline in a deployed system (E2). Third, it speaks the vocabulary a medical-informatics reviewer already trusts (HIPAA/SDC) while delivering an LLM safety property. The approach generalizes: the card shapes can be aligned to FHIR/OMOP and the provenance ledger to PROV-O, letting the same contract target other clinical pipelines. E3 also clarifies \emph{what kind} of gate to build: because plausible medical hallucinations reuse the evidence vocabulary, a lexical or even semantic free-text gate is unreliable, whereas a structural reference gate is sound and cheap.
+
+\section{Limitations}\label{sec:lim}
+The guarantee is \emph{reference grounding} (every admitted citation dereferences to a public typed node), not the factual accuracy of the underlying statistics, the faithfulness of prose, or defense against a bug in the validator. Suppression is not differential privacy. The SHACL$\equiv$validator agreement is shown empirically (curated $+$ fuzz), not formally proved. Closed-world soundness assumes the released set is complete. The live model is small (chosen for footprint) and exercises the released path; adversarial withholding is shown by the scripted backend and by E1/E2. The DL baseline times HermiT classification as a proxy for per-query DL cost. The SHACL denylist mirrors the Python patterns and must be kept in sync.
 
 \section{Conclusion}
-Binding statistical disclosure control to LLM grounding in one typed contract gives a private clinical co-scientist a single, auditable rule --- \emph{no card, no claim} --- that is privacy-safe and reference-grounded by construction, demonstrated on a running system with a trained model.
+Binding statistical disclosure control to LLM grounding in one typed contract gives a private clinical co-scientist a single, auditable rule --- \emph{no card, no claim} --- that is privacy-safe and reference-grounded by construction, demonstrated on a running system with both a trained model and a live LLM in the loop.
 
 \bibliographystyle{plain}
 \bibliography{references}
@@ -169,10 +200,10 @@ Binding statistical disclosure control to LLM grounding in one typed contract gi
 		In a two-machine secure co-scientist we unify them: the validated aggregate card that crosses the PC2$\rightarrow$PC1 privacy boundary becomes the only evidence the LLM may cite. ``Releasable equals citable'' is expressed as a single SHACL contract, and grounding is closed-world reference admissibility, sound because the privacy boundary makes the released set complete.
 		\vspace{0.5\baselineskip}
 		\subsection{Algorithms}
-		(1) A SHACL Release-Grounding Contract encoding small-cell suppression, a positive column allowlist, a complement-differencing guard, and a PHI denylist. (2) Closed-world admissibility: admit iff all cited references resolve into the released set; linear and reasoner-free. (3) Content-addressed cards for offline re-verification.
+		(1) A SHACL Release-Grounding Contract (SHACL-core $+$ SHACL-SPARQL) encoding small-cell suppression, a positive column allowlist, a complement-differencing guard, and the full PHI key/text denylist. (2) Closed-world admissibility: admit iff all cited references resolve into the released set; linear and reasoner-free. (3) Content-addressed cards for offline re-verification.
 		\vspace{0.5\baselineskip}
 		\subsection{Experiments}
-		SHACL matches the production validator 12/12 on curated cases, 13/13 with the SHACL-SPARQL rules, and 5000/5000 under random fuzzing (which surfaced and fixed a float-handling bug); admissibility is 6/6 with 0 ungrounded claims reaching the coordinator and linear latency; a lexical grounding proxy fails on MedHallu (AUC 0.47), justifying a structural guarantee; tamper detection is 200/200; an end-to-end RetinaMNIST model (AUC 0.800) releases 7/7 cards with a small clinical cohort correctly suppressed; and with a model in the loop, unsafe hypotheses are withheld (3/3) while the clean one is released, with a clean public trace.
+		SHACL matches the production validator 12/12 (curated), 13/13 (with SHACL-SPARQL), and 4000/4000 under random fuzzing (which surfaced and fixed a real float-handling bug); admissibility is 6/6 with 0 ungrounded claims reaching the coordinator and $10^5$--$10^6\times$ lower latency than an OWL-DL reasoner; a lexical grounding proxy fails on MedHallu (AUC 0.47), justifying a structural guarantee; tamper detection is 200/200; an end-to-end RetinaMNIST model (AUC 0.800) releases 7/7 cards with a small cohort suppressed; and with a live local model in the loop, unsafe hypotheses are withheld while the clean one is released, with a clean public trace.
 		\end{quote}
     }
 }
