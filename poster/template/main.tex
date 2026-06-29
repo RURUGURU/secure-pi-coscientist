@@ -5,6 +5,9 @@
 
 \documentclass[nouppercase]{kaia}
 \usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning}
 
 \title{Binding Disclosure Control to Hallucination-Free Grounding: A Single Evidence Contract for a Private Clinical Co-Scientist}
 
@@ -43,11 +46,31 @@ We close this gap. We study a deployed two-machine secure co-scientist in which 
 \textbf{Privacy and provenance.} SDC toolkits \cite{sacro-2025} and HIPAA de-identification \cite{hipaa-deid-2024} bound disclosure but not citation; content-addressed and provenance models \cite{trusty-uris-2014,micropub-2014,aar-2026} verify open artifacts but without a disclosure-control boundary.
 
 \section{Method}
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[
+  node distance=5mm and 9mm,
+  box/.style={draw, rounded corners, align=center, inner sep=4pt, font=\small, text width=32mm, minimum height=13mm},
+  gate/.style={draw, fill=black!6, align=center, inner sep=4pt, font=\small, text width=42mm, minimum height=13mm},
+  >={Stealth[]}]
+\node[box] (pc2) {\textbf{PC2} (untrusted)\\ private data $+$ local LLM\\ analysis addons};
+\node[gate, right=of pc2] (gate) {\textbf{SHACL Release-Grounding Contract}\\ PHI denylist $\cdot$ small-cell $n{\ge}5$\\ column allowlist $\cdot$ complement guard};
+\node[box, right=of gate] (pc1) {\textbf{PC1} closed citable set\\ \{card, event, report ids\}};
+\node[box, right=of pc1, text width=30mm] (dec) {LLM hypothesis:\\ \textbf{ADMIT} iff every cited ref resolves, else \textbf{WITHHELD}};
+\draw[->] (pc2) -- node[above, font=\scriptsize]{cards} (gate);
+\draw[->] (gate) -- node[above, font=\scriptsize, align=center]{well-typed $=$\\ releasable $=$ citable} (pc1);
+\draw[->] (pc1) -- (dec);
+\end{tikzpicture}
+\caption{The Release-Grounding Contract. One SHACL gate makes disclosure-control and grounding the \emph{same} decision: only validated aggregate cards cross PC2$\rightarrow$PC1 and become the only evidence an LLM hypothesis may cite.}
+\label{fig:arch}
+\end{figure*}
+
 \subsection{Setting}
 PC2 runs analysis ``addons'' on private data and emits aggregate public cards (class balance, split-leakage, subgroup metrics, reports). A release validator gates every PC2$\rightarrow$PC1 payload; the LLM hypothesis is withheld unless its cited evidence is released. The evidence envelope (\texttt{pi\_agent\_public\_harness.v1}) carries only released public references.
 
 \subsection{The Release-Grounding Contract}
-We encode each card type as a shape and each validator rule as a constraint: small-cell suppression (a count must be $0$, suppressed, or at least the threshold $\tau{=}5$), a positive table-column allowlist (only count, allowlisted categorical, or whitelisted numeric columns), the complement-differencing guard, and the PHI key/text denylist. The headline property is an equivalence: \emph{well-typed $\Leftrightarrow$ release-admissible $\Leftrightarrow$ citable}. A card that passes a generic grounding check but violates a disclosure-control shape is withheld --- privacy and grounding are one decision.
+We encode each card type as a shape and each validator rule as a constraint: small-cell suppression (a count must be $0$, suppressed, or at least the threshold $\tau{=}5$), a positive table-column allowlist (only count, allowlisted categorical, or whitelisted numeric columns), the complement-differencing guard, and the PHI key/text denylist. The headline property is an equivalence (Fig.~\ref{fig:arch}): \emph{well-typed $\Leftrightarrow$ release-admissible $\Leftrightarrow$ citable}. A card that passes a generic grounding check but violates a disclosure-control shape is withheld --- privacy and grounding are one decision.
 
 \subsection{Closed-world admissibility}
 Let $\mathcal{R}$ be the set of released public references (card and event ids). A hypothesis $h$ is admitted iff every cited reference resolves into $\mathcal{R}$:
@@ -82,6 +105,13 @@ released events & admit ($\mu$s) & withhold ($\mu$s) \\
 \label{tab:latency}
 \end{table}
 
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\linewidth]{figures/latency.png}
+\caption{Admissibility cost: closed-world reference resolution ($\approx0.3\,\mu$s) vs.\ an OWL-DL reasoner (HermiT, $\approx250$\,ms), log scale --- a $10^5$--$10^6\times$ gap (E2).}
+\label{fig:latency}
+\end{figure}
+
 \textbf{E3: bounding the guarantee.} Treating MedHallu \texttt{Knowledge} as released evidence, a transparent lexical attestation score does \emph{not} separate ground-truth from hallucinated answers (AUC $0.47$ over $n{=}1000$; hallucinations reuse the evidence vocabulary). This is a positive result for the design: it shows the defensible guarantee is \emph{structural reference grounding} (E2), and that free-text semantic faithfulness must be left to a separate layer. K-QA \cite{kqa} supplies the entailment-coverage metric ($892$ must-have statements, mean $4.4$ per question).
 
 \textbf{C/D: audit and coverage.} Content addressing catches 200/200 single-cell tampers by hash and 200/200 small-cell tampers by re-validation, with 200/200 offline replay. Because suppression is all-or-nothing per table (to block differencing), grounding coverage is steeply data-dependent (Table~\ref{tab:cov}).
@@ -102,6 +132,13 @@ samples $N$ & tables released in full \\
 \caption{D: coverage vs.\ suppression for a skewed 8-class table; one rare class suppresses the whole table.}
 \label{tab:cov}
 \end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\linewidth]{figures/coverage.png}
+\caption{Grounding coverage vs.\ dataset size under all-or-nothing small-cell suppression: one rare class suppresses the whole evidence table, so coverage rises steeply with $N$ (D).}
+\label{fig:coverage}
+\end{figure}
 
 \textbf{E4: end-to-end.} PC2 trains a referable-DR classifier (grade $\geq 2$) on RetinaMNIST (test AUC $0.800$, accuracy $0.713$). All 7/7 aggregate evidence cards it produces are release-admissible; split-leakage is $0$. A 40-patient site sample produces a real small cell (one grade with $n{=}3$): the raw table is blocked and the suppressed card passes --- privacy and citability coincide on real model output.
 

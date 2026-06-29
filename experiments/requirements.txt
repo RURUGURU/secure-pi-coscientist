@@ -22,3 +22,6 @@ owlrl>=6.0
 
 # E5 live model uses llama.cpp (external): `brew install llama.cpp` + a GGUF in
 # models/ (e.g. Qwen2.5-0.5B-Instruct). Not a pip dependency.
+
+# Figures (poster/template/figures/*.png via experiments/figures/make_figures.py)
+matplotlib>=3.7
