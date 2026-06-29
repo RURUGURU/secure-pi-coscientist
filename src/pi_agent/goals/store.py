@@ -17,7 +17,7 @@ except ImportError:  # pragma: no cover - non-POSIX fallback
     fcntl = None  # type: ignore[assignment]
 
 from pi_agent.contracts.events import validate_public_event_dict
-from pi_agent.contracts.cards import PublicEventEnvelope
+from pi_agent.contracts.cards import PublicEventEnvelope, validate_public_release
 from pi_agent.contracts.harness import make_public_harness_evidence_bundle
 from pi_agent.contracts.release import validate_public_payload
 from pi_agent.goals.approval import ProposalApprovalError, StepProposal
@@ -219,6 +219,14 @@ class GoalStore:
         )
 
         public_event = event.to_public_dict()
+        # [SECURITY][Risk:High][Scope:constitutive_release_gate]
+        # Disclosure-control is constitutive of event existence: the FULL release
+        # contract (small-cell suppression, positive table-column allowlist,
+        # complement-differencing guard, PHI key/text denylist) must hold for any
+        # card/report to enter the append-only ledger -- not only the envelope's
+        # PHI/text scan. A failing payload raises before the write, so no
+        # disclosure-unsafe public event can exist in the ledger.
+        validate_public_release(public_event)
         path = self._events_path(goal.goal_id)
         with path.open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(public_event, ensure_ascii=False, sort_keys=True) + "\n")

@@ -126,6 +126,18 @@ def main() -> int:
         print(f"randomized admissibility fuzz   : {fuzz_correct}/{n_fuzz} "
               f"({100*fuzz_correct//n_fuzz}%) match ground truth (admit iff all cited resolve)")
 
+        # (1c) depth-invariance: per-hop admit/withhold accuracy as workflow depth grows.
+        # Membership is re-decided each hop (memoryless in hop count), so accuracy
+        # should stay 100% at every depth -- it does not degrade like post-hoc attribution.
+        print("\n=== depth-invariance: per-hop accuracy vs workflow depth D ===")
+        print(f"{'depth D':>8}  {'accuracy':>9}")
+        depth_ok = True
+        for D in (2, 5, 10, 20, 40):
+            gid, rel = build_goal(store, D)
+            c = int(admit(store, gid, [rel[-1]]) is True) + int(admit(store, gid, ["pub-card-9999"]) is False)
+            depth_ok = depth_ok and (c == 2)
+            print(f"{D:>8}  {c}/2 ({100*c//2}%)")
+
         # (3) latency curve vs released-set size (3 cited refs per check)
         print("\n=== latency vs released-set size (mean over 200 checks, 3 refs) ===")
         print(f"{'n_events':>9}  {'admit_us':>9}  {'withhold_us':>11}")

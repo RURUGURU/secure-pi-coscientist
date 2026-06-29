@@ -13,6 +13,7 @@ admit/withhold accuracy          : 6/6 (100%)
 ungrounded reaching PC1 (gate OFF): 3
 ungrounded reaching PC1 (gate ON) : 0  (target 0)
 randomized admissibility fuzz   : 4000/4000 (100%) match ground truth
+depth-invariance (D=2,5,10,20,40): 2/2 (100%) at every depth  <-- accuracy flat in workflow depth
 
 === latency vs released-set size (mean over 200 checks, 3 refs) ===
  n_events   admit_us  withhold_us
