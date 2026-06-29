@@ -16,7 +16,10 @@ python3 data/download_all.py     # if you have not already
 The main `pi_agent` package stays **stdlib-only**; all third-party deps
 (rdflib, pyshacl, pyarrow) are confined to `experiments/.venv`.
 
-## The three experiments
+## The experiments (E1–E7 + C/D)
+
+> Authoritative status + numbers are in the **Results** table below and each
+> experiment's `RESULTS.md`. Sketches:
 
 ### E1 — The Release-Grounding Contract is sound (`e1_contract/`)
 **Claim:** the disclosure-control gate and the LLM grounding gate are *one* SHACL
@@ -40,16 +43,30 @@ universe, `claim admissible ⇔ every cited term resolves into ReleasedRefs` is 
 - **Metrics:** grounding-completeness, admit/withhold accuracy vs ground truth,
   per-payload latency vs an (optional) HermiT/ELK DL baseline as ontology size grows.
 
-### E3 — Hallucination is gated, not just measured (`e3_hallucination/`)
-**Claim:** routing answers through the contract reduces hallucination that
-reaches PC1 to ~0 for *grounding* failures (not factuality).
-- K-QA: contradiction of gold statements = hallucination; Must-Have entailment =
-  grounding coverage. MedHallu: can the gate block plausible-but-hallucinated
-  answers across difficulty tiers?
-- **Metrics:** hallucination rate (gate **off** raw LLM vs **on**), entailment
-  coverage; report by MedHallu difficulty tier.
+### E3 — Bounding the guarantee (`e3_hallucination/`)
+**Finding (honest, negative):** a *lexical* attestation gate does **not** separate
+real medical hallucinations from ground truth on MedHallu (AUC 0.47, 95% CI
+0.45–0.49, below chance — hallucinations reuse the evidence vocabulary). This
+*justifies* scoping the guarantee to **structural reference grounding** (E2) and
+putting free-text semantic faithfulness out of scope. K-QA supplies the
+entailment-coverage metric (892 Must-Have statements).
 
-### (Cross-cutting) Auditable certificate (`option C/D`)
+### E4 — End-to-end on a trained model (`e4_pipeline/`)
+Train a referable-DR classifier on RetinaMNIST (illustrative), emit aggregate
+cards, gate them; a small clinical cohort triggers real suppression.
+
+### E5 — Model in the loop (`e5_llm_loop/`)
+Scripted backend (output-side withholding) + a live llama.cpp model (released
+path + pre-invocation blocking) through the real orchestration.
+
+### E6 — Red team (`e6_redteam/`)
+Covert channels a *malicious* worker can still use → scopes the guarantee to an
+honest-but-buggy worker.
+
+### E7 — Per-rule ablation (`e7_ablation/`)
+Drop one rule group at a time; each catches a distinct set (clean diagonal).
+
+### (Cross-cutting) Auditable certificate (`cd_audit/`, option C/D)
 - Content-addressed card IDs (sha256 of the validated public dict, reusing
   `approval._sha256_hex`) + a PROV-O graph of `source → de-id/aggregate → card →
   hypothesis`, packaged as an RO-Crate so a reviewer re-verifies offline.

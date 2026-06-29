@@ -1,30 +1,25 @@
-# Poster
+# Paper — "Releasable = Citable" (KAIA 2026 full-paper track)
 
-Medical-informatics poster: **"Releasable = Citable"** — one SHACL evidence
-contract that makes disclosure-control the grounding gate for a private clinical
-co-scientist.
+KAIA 2026 full paper: one SHACL evidence contract that makes disclosure-control
+the grounding gate for a private clinical co-scientist.
 
 ## Contents
-- [`PLAN.md`](PLAN.md) — master plan (poster + data + experiments + GitHub).
-- [`poster_content.md`](poster_content.md) — full section text, ready to map into LaTeX.
-- [`references.bib`](references.bib) — verified BibTeX (real sources only).
-- [`figures/`](figures/) — diagrams + auto-generated result figures.
-- `poster.tex` — **add your LaTeX template here** (see below).
+- [`template/main.tex`](template/main.tex) — **the paper** (English; KAIA `kaia.cls`).
+  Build: `cd template && tectonic main.tex` (or `pdflatex`+`bibtex`+`pdflatex`×2).
+  Output `template/main.pdf` (~8 pp; body ~5.5 pp, within the 2–8 pp limit excl.
+  references + the 1-page summary). Build artifacts (`*.pdf`, `*.aux`, …) are gitignored.
+- [`template/references.bib`](template/references.bib) — verified BibTeX (real sources only).
+- [`template/figures/`](template/figures/) — Fig. 2/3 PNGs (regenerate with
+  `experiments/.venv/bin/python experiments/figures/make_figures.py`); Fig. 1 is inline TikZ.
+- [`main_ko.md`](main_ko.md) — **Korean companion translation** (reference only; the
+  submission is the English PDF).
+- [`PLAN.md`](PLAN.md) — workstream status.
 
 Background/novelty rationale: [`../docs/poster_novelty_2026.md`](../docs/poster_novelty_2026.md).
+Experiments behind every number: [`../experiments/`](../experiments/).
 
-## ➜ Drop your LaTeX template here
-Put your poster template (e.g. `poster.tex` + any `.cls`/`.sty`, such as
-`beamerposter`, `tikzposter`, or a venue template) into this folder. Once it is
-here I will:
-1. wire the section text from `poster_content.md` into the template,
-2. use `references.bib` for citations,
-3. drop figures into `figures/`,
-4. build it to PDF.
-
-## Build (after the template is added)
-```bash
-cd poster
-latexmk -pdf poster.tex        # or: pdflatex poster.tex && bibtex poster && pdflatex ...
-```
-(No template is committed yet, so there is nothing to build until you add one.)
+## Submission notes (KAIA EasyChair)
+- Paper PDF: **English** (incl. abstract) — as in `main.tex`.
+- EasyChair web form: **Title in English, Abstract in Korean** (paste the Korean
+  abstract from `main_ko.md`). Single-blind → keep real author names.
+- TODO before submission: fill the author/affiliation placeholders in `main.tex`.

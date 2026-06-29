@@ -23,14 +23,16 @@ Legend: ✅ done · 🔜 next · ⏳ blocked/waiting · ◻ planned
   downloaded; `data/raw/MANIFEST.json` (sha256 + license). Raw data gitignored.
 - ◻ Optional: Synthea cohort generation (needs Java) — script + doc only for now.
 
-### W2 — Poster authoring
-- ✅ `poster/poster_content.md` — full section text, ready to drop into LaTeX.
-- ✅ `poster/references.bib` — verified BibTeX.
-- ⏳ **`poster/poster.tex`** — *waiting on the user's LaTeX template*. Once dropped
-  in, fill it from `poster_content.md` + `references.bib`, then build to PDF.
-- 🔜 `poster/figures/architecture.svg` — central diagram
-  (PC2 addons → SHACL gate → PC1 closed citable set → ADMIT/WITHHELD).
-- ◻ Results figures from W3 (auto-generated into `poster/figures/`).
+### W2 — Paper authoring (KAIA full-paper track)
+- ✅ **`template/main.tex`** — full paper written into the KAIA template and built
+  to PDF with tectonic (~8 pp; body ~5.5 pp within the 2–8 pp limit).
+- ✅ `template/references.bib` — verified BibTeX (cited refs confirmed to exist).
+- ✅ Figures: Fig. 1 inline TikZ (PC2 → SHACL gate → PC1 closed citable set →
+  ADMIT/WITHHELD); Fig. 2 (latency) + Fig. 3 (coverage) PNGs from
+  `experiments/figures/make_figures.py`.
+- ✅ `main_ko.md` — Korean companion translation (reference; submission is English).
+- ◻ TODO (user): fill author/affiliation placeholders; paste the Korean abstract
+  into the EasyChair form (title English, abstract Korean).
 
 ### W3 — Experiments (evidence for the poster)
 - 🔜 **E1 Release-Grounding Contract** (`experiments/e1_contract/`): author SHACL
@@ -62,7 +64,7 @@ Legend: ✅ done · 🔜 next · ⏳ blocked/waiting · ◻ planned
 2. **E1** (SHACL shapes + equivalence) — the core novelty made executable.
 3. **E3** (hallucination numbers) — the headline metric for the audience.
 4. **E2 + Audit** — soundness/latency + reproducibility certificate.
-5. Generate figures → fill **`poster.tex`** (after template arrives) → build PDF.
+5. ✅ Figures generated → paper filled (`template/main.tex`) → PDF built.
 
 ## Dependencies / environment
 - Main package stays **stdlib-only**; experiment deps isolated in
