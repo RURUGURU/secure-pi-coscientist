@@ -64,6 +64,7 @@ reaches PC1 to ~0 for *grounding* failures (not factuality).
 | **E2** | admit/withhold **6/6**; ungrounded reaching PC1 **0** (gate ON) vs 3 (OFF); latency **linear & reasoner-free** (~0.2 ms/event) | [e2_admissibility/RESULTS.md](e2_admissibility/RESULTS.md) |
 | **E3** | lexical attestation **cannot** separate real medical hallucinations (**AUC 0.47**) → justifies *structural* ref grounding + semantic-faithfulness out of scope; K-QA 892 Must-Have stmts | [e3_hallucination/RESULTS.md](e3_hallucination/RESULTS.md) |
 | **C/D** | content-addressed cards: tamper caught **200/200** (hash) + **200/200** (re-validate), replay 200/200; coverage-vs-suppression curve (1.25% @ N=20 → 76% @ N=5000) | [cd_audit/RESULTS.md](cd_audit/RESULTS.md) |
+| **E4** | real training on RetinaMNIST (referable-DR **AUC 0.800**) → **7/7** evidence cards release-admissible; small 40-patient cohort small cell BLOCKED then suppressed-PASS | [e4_pipeline/RESULTS.md](e4_pipeline/RESULTS.md) |
 
 ## Honesty (must appear on the poster)
 The guarantee is **reference-grounding/admissibility** — every admitted citation

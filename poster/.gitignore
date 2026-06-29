@@ -1,0 +1,13 @@
+# Original template archive (extracted into template/)
+*.zip
+# LaTeX build artifacts
+*.aux
+*.log
+*.out
+*.synctex.gz
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+.texpadtmp/
+template/.texpadtmp/

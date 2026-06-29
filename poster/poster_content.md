@@ -85,6 +85,7 @@ FHIR R5 \cite{fhir-r5} + PROV-O + SHACL \cite{shacl-w3c}.
 | Grounding metric | entailment coverage (K-QA Must-Have) | — | **892 stmts, mean 4.4/q** [E3] |
 | Audit (C) | tamper-detection; offline replay | — | **200/200 hash + 200/200 re-validate** [C] |
 | Coverage (D) | grounding coverage vs suppression | — | **1.25%@N=20 → 76%@N=5000** [D] |
+| End-to-end (E4) | real model → evidence cards → contract | — | **AUC 0.800; 7/7 cards admissible; small cohort suppressed** [E4] |
 
 **Headline figure:** a hypothesis that passes a generic grounding check yet is
 `WITHHELD` because it violates the disclosure-control SHACL shape — one image

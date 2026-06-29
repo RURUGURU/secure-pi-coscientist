@@ -12,6 +12,9 @@ pyarrow>=15.0
 pandas>=2.0
 numpy>=1.26
 
+# E4 — end-to-end training on RetinaMNIST (real model -> evidence cards)
+scikit-learn>=1.4
+
 # Optional: E2 OWL-DL latency baseline (HermiT/ELK via owlready2). Heavy; only
 # needed to produce the "closed-world vs DL reasoner" timing figure.
 # owlready2>=0.46
