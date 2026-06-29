@@ -21,7 +21,30 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.colors import ListedColormap
+from matplotlib.patches import Patch
 import numpy as np
+
+# Publication-quality, consistent with the paper (serif/Times-like).
+plt.rcParams.update({
+    "font.family": "serif",
+    "mathtext.fontset": "dejavuserif",
+    "font.size": 9,
+    "axes.titlesize": 10,
+    "axes.titleweight": "bold",
+    "axes.labelsize": 9,
+    "axes.linewidth": 0.8,
+    "axes.spines.top": False,
+    "axes.spines.right": False,
+    "xtick.labelsize": 8,
+    "ytick.labelsize": 8,
+    "legend.fontsize": 7.5,
+    "legend.frameon": True,
+    "legend.framealpha": 0.9,
+    "figure.facecolor": "white",
+    "savefig.bbox": "tight",
+    "savefig.pad_inches": 0.03,
+})
+GREEN, RED, BLUE, GRAY = "#2E8B57", "#C0392B", "#2C6FB5", "#BFC4C9"
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "src"
@@ -50,14 +73,14 @@ def coverage_figure() -> None:
             _, suppressed = safe_count_table(counts, "label")
             released += int(not suppressed)
         cov.append(100.0 * released / T)
-    fig, ax = plt.subplots(figsize=(3.4, 2.5))
-    ax.plot(Ns, cov, "o-", color="#1f77b4", lw=2, ms=5)
+    fig, ax = plt.subplots(figsize=(3.5, 2.6))
+    ax.plot(Ns, cov, "o-", color=BLUE, lw=2.2, ms=5)
     ax.set_xscale("log")
     ax.set_xlabel("dataset size $N$ (log)")
     ax.set_ylabel("evidence tables citable (%)")
     ax.set_ylim(0, 100)
-    ax.grid(True, which="both", ls=":", alpha=0.5)
-    ax.set_title("Grounding coverage vs. suppression", fontsize=9)
+    ax.grid(True, which="both", ls=":", alpha=0.45)
+    ax.set_title("Grounding coverage vs. suppression")
     fig.tight_layout()
     fig.savefig(OUT / "coverage.pdf")
     plt.close(fig)
@@ -77,15 +100,15 @@ def latency_figure() -> None:
     # representative best-of-3 HermiT totals (machine-dependent); floor ~214 ms
     dl_us = [218e3, 246e3, 340e3, 722e3]
     floor_us = 214e3
-    fig, ax = plt.subplots(figsize=(3.4, 2.5))
-    ax.plot(Ns, dl_us, "s-", color="#d62728", lw=2, ms=5, label="OWL-DL reasoner call (HermiT)")
-    ax.axhline(floor_us, color="#d62728", ls="--", lw=1, alpha=0.6, label="JVM startup floor")
-    ax.plot(Ns, cw_us, "o-", color="#2ca02c", lw=2, ms=5, label="closed-world (ours)")
+    fig, ax = plt.subplots(figsize=(3.5, 2.6))
+    ax.plot(Ns, dl_us, "s-", color=RED, lw=2.2, ms=5, label="OWL-DL reasoner call (HermiT)")
+    ax.axhline(floor_us, color=RED, ls="--", lw=1, alpha=0.55, label="JVM startup floor")
+    ax.plot(Ns, cw_us, "o-", color=GREEN, lw=2.2, ms=5, label="closed-world (ours)")
     ax.set_xscale("log"); ax.set_yscale("log")
     ax.set_xlabel("released evidence nodes (log)")
     ax.set_ylabel("per-check latency ($\\mu$s, log)")
-    ax.grid(True, which="both", ls=":", alpha=0.5)
-    ax.legend(fontsize=6.5, loc="center right")
+    ax.grid(True, which="both", ls=":", alpha=0.45)
+    ax.legend(loc="center right")
     ax.set_title("Admissibility: set membership vs a DL call", fontsize=9)
     fig.tight_layout()
     fig.savefig(OUT / "latency.pdf")
@@ -108,18 +131,31 @@ def ablation_figure() -> None:
         [P, P, P, P, P],   # safe
     ]
     M = np.array(M)
-    cmap = ListedColormap(["#2ca02c", "#d62728", "#c7c7c7"])  # block, LEAK, pass
-    fig, ax = plt.subplots(figsize=(4.2, 3.0))
+    cmap = ListedColormap([GREEN, RED, GRAY])  # 0 block, 1 LEAK, 2 pass
+    fig, ax = plt.subplots(figsize=(4.4, 3.1))
     ax.imshow(M, cmap=cmap, vmin=0, vmax=2, aspect="auto")
-    ax.set_xticks(range(len(cols))); ax.set_xticklabels(cols, rotation=25, ha="right", fontsize=7.5)
-    ax.set_yticks(range(len(rows))); ax.set_yticklabels(rows, fontsize=7.5)
-    ax.set_xlabel("rule group removed", fontsize=8)
-    for i in range(len(rows)):
+    ax.set_xticks(range(len(cols))); ax.set_xticklabels(cols, rotation=20, ha="right")
+    ax.set_yticks(range(len(rows))); ax.set_yticklabels(rows)
+    ax.set_xlabel("rule group removed")
+    # clean white grid between cells
+    ax.set_xticks(np.arange(-.5, len(cols), 1), minor=True)
+    ax.set_yticks(np.arange(-.5, len(rows), 1), minor=True)
+    ax.grid(which="minor", color="white", lw=2)
+    ax.tick_params(which="minor", length=0)
+    ax.tick_params(which="major", length=0)
+    for sp in ax.spines.values():
+        sp.set_visible(False)
+    for i in range(len(rows)):                       # mark only the danger cells
         for j in range(len(cols)):
-            txt = {B: "block", L: "LEAK", P: "pass"}[M[i, j]]
-            ax.text(j, i, txt, ha="center", va="center", fontsize=6.5,
-                    color="white" if M[i, j] != P else "black")
-    ax.set_title("E7: red = leaks when that rule is dropped", fontsize=8.5)
+            if M[i, j] == L:
+                ax.text(j, i, "LEAK", ha="center", va="center", fontsize=7,
+                        color="white", fontweight="bold")
+    ax.set_title("E7: per-rule ablation", pad=18)
+    ax.legend(handles=[Patch(facecolor=GREEN, label="blocked (safe)"),
+                       Patch(facecolor=RED, label="LEAK"),
+                       Patch(facecolor=GRAY, label="safe card passes")],
+              ncol=3, loc="lower center", bbox_to_anchor=(0.5, 1.005),
+              frameon=False, handlelength=1.0, columnspacing=1.0, fontsize=7)
     fig.tight_layout()
     fig.savefig(OUT / "ablation.pdf")
     plt.close(fig)
@@ -151,26 +187,28 @@ def modeleval_figure() -> None:
     boot = np.array(boot)
     lo, hi = np.percentile(boot, 2.5, axis=0), np.percentile(boot, 97.5, axis=0)
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.0, 2.7))
-    ax1.plot([0, 1], [0, 1], ls=":", color="gray", lw=1)
-    ax1.fill_between(grid, lo, hi, color="#1f77b4", alpha=0.2, label="95% CI")
-    ax1.plot(fpr, tpr, color="#1f77b4", lw=2, label=f"ROC (AUC={auc:.2f})")
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.2, 2.8))
+    ax1.plot([0, 1], [0, 1], ls=":", color="0.6", lw=1)
+    ax1.fill_between(grid, lo, hi, color=BLUE, alpha=0.18, label="95% CI")
+    ax1.plot(fpr, tpr, color=BLUE, lw=2.2, label=f"ROC (AUC = {auc:.2f})")
+    ax1.set_xlim(0, 1); ax1.set_ylim(0, 1)
     ax1.set_xlabel("false positive rate"); ax1.set_ylabel("true positive rate")
-    ax1.set_title("E4: referable-DR ROC (illustrative)", fontsize=9)
-    ax1.legend(fontsize=7, loc="lower right"); ax1.grid(True, ls=":", alpha=0.5)
+    ax1.set_title("E4: referable-DR ROC (illustrative)")
+    ax1.legend(loc="lower right"); ax1.grid(True, ls=":", alpha=0.45)
 
     # E1 fuzz reason distribution (representative, 10x1000 multi-seed run)
     labels = ["accept", "small-\ncell", "PHI /\ncompl.", "type\nerr.", "struct.\nother"]
     vals = [9, 19, 57, 10, 5]
-    colors = ["#2ca02c", "#ff7f0e", "#d62728", "#9467bd", "#8c564b"]
-    ax2.bar(labels, vals, color=colors, width=0.7)
+    colors = [GREEN, "#E08E0B", RED, "#7E57C2", GRAY]
+    ax2.bar(labels, vals, color=colors, width=0.72, edgecolor="white", linewidth=0.6)
     ax2.set_ylabel("% of random cards")
-    ax2.set_title("E1: fuzz reason coverage (0 false-accepts)", fontsize=9)
-    ax2.tick_params(axis="x", labelsize=7.5)
-    ax2.grid(True, axis="y", ls=":", alpha=0.5)
+    ax2.set_title("E1: fuzz reason coverage")
+    ax2.grid(True, axis="y", ls=":", alpha=0.45)
     for i, v in enumerate(vals):
-        ax2.text(i, v + 1, f"{v}%", ha="center", fontsize=7)
-    ax2.set_ylim(0, 65)
+        ax2.text(i, v + 1.2, f"{v}%", ha="center", fontsize=7.5)
+    ax2.set_ylim(0, 70)
+    ax2.text(-0.42, 30, "0 false-accepts\n(never under-blocks)", ha="left", va="center",
+             fontsize=7.5, color=GREEN, fontweight="bold")
     fig.tight_layout()
     fig.savefig(OUT / "modeleval.pdf")
     plt.close(fig)
