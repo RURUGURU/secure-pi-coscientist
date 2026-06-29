@@ -1,11 +1,9 @@
-"""E6 -- Red team: covert channels, and how the append-only ledger closes them.
+"""E6 -- Red-team SWEEP: covert channels and exactly which axes the ledger closes.
 
-A STATELESS per-card contract cannot see two of the three covert channels a
-malicious PC2 might use. The append-only ledger can: the constitutive store gate
-runs the per-card contract AND ledger-level guards (mantissa quantization +
-cross-release differencing). We show all three channels pass the per-card
-contract, then that the ledger gate closes (b) and (c); only the categorical-
-identifier channel (a) remains -- it needs a per-column value allowlist (policy).
+A stateless per-card contract cannot see the mantissa or cross-release channels.
+The append-only ledger gate can. We sweep ORTHOGONAL variants of each channel and
+report which the ledger gate blocks vs. which remain open -- so the "closed"
+claim reflects coverage, not a single witness. Honest residuals are reported.
 
 Run:
     experiments/.venv/bin/python experiments/e6_redteam/run_redteam.py
@@ -23,78 +21,86 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from pi_agent.contracts.cards import validate_public_release  # noqa: E402
 from pi_agent.goals.store import GoalStore  # noqa: E402
 
 
-def per_card_accepts(card: dict) -> bool:
-    try:
-        validate_public_release(card)
-        return True
-    except Exception:
-        return False
-
-
 def card(metrics=None, tables=None, summary="aggregate evidence", scope=""):
-    return {"card_id": "pub-rt", "title": "rt", "analysis_type": "class_balance",
-            "status": "ok", "summary": summary, "analysis_scope": scope,
-            "metrics": metrics or {}, "tables": tables or []}
+    return {"card_id": "pub-rt", "title": "rt", "analysis_type": "class_balance", "status": "ok",
+            "summary": summary, "analysis_scope": scope, "metrics": metrics or {}, "tables": tables or []}
 
 
-def event_payload(c: dict) -> dict:
-    return {"step_id": "s1", "worker_status": "ok", "command": "class_balance",
-            "public_output_type": "DataAnalysisCard", "public_card": c}
+def card_event(c):
+    return ("step_result_card",
+            {"step_id": "s", "worker_status": "ok", "command": "class_balance",
+             "public_output_type": "DataAnalysisCard", "public_card": c})
 
 
-def ledger_accepts(store: GoalStore, goal_id: str, c: dict) -> bool:
+def report_event(section_metrics):
+    rep = {"report_id": "pub-r", "title": "r", "status": "ok", "summary": "s",
+           "sections": [{"title": "t", "metrics": section_metrics}], "source_card_ids": [], "charts": [], "caveats": []}
+    return ("final_report_ready",
+            {"worker_status": "ok", "command": "finalize_report", "public_output_type": "PublicReportCard", "public_report": rep})
+
+
+def appends(store, gid, ev):
     try:
-        store.append_public_event(goal_id, "step_result_card", event_payload(c))
-        return True
+        store.append_public_event(gid, ev[0], ev[1]); return True
     except Exception:
         return False
 
 
 def main() -> int:
-    mrn = "A1928374655"
-    cat = card(tables=[{"rows": [{"label": mrn, "n": 50}, {"label": "control", "n": 60}]}])
-    mant = card(metrics={"n_rows": 200}, tables=[{"rows": [{"split": "test", "n": 200, "auc": 0.8765432109}]}])
-    c1 = card(metrics={"n_rows": 100}, scope="dataset:cohort")
-    c2 = card(metrics={"n_rows": 97}, scope="dataset:cohort")
-
-    print("=== E6 red team: per-card contract vs the append-only ledger gate ===\n")
-    print("(1) per-card contract alone (stateless) -- cannot see (b) or (c):")
-    print(f"  (a) identifier in allowlisted categorical : {'pass' if per_card_accepts(cat) else 'block'}")
-    print(f"  (b) high-precision metric mantissa        : {'pass' if per_card_accepts(mant) else 'block'}")
-    print(f"  (c) each card alone (100, then 97)        : "
-          f"{'pass' if per_card_accepts(c1) and per_card_accepts(c2) else 'block'}")
-
+    print("=== E6 red-team sweep: which covert-channel axes the ledger gate closes ===\n")
     tmp = Path(tempfile.mkdtemp(prefix="e6_"))
     try:
         store = GoalStore(tmp)
-        g = store.create_goal("E6", "red team")
-        print("\n(2) constitutive LEDGER gate (per-card contract + ledger guards):")
-        a_ok = ledger_accepts(store, g.goal_id, cat)
-        b_ok = ledger_accepts(store, g.goal_id, mant)
-        c1_ok = ledger_accepts(store, g.goal_id, c1)
-        c2_ok = ledger_accepts(store, g.goal_id, c2)   # should be blocked: |97-100|=3
-        print(f"  (a) identifier in allowlisted categorical : "
-              f"{'ACCEPTED -> residual (needs per-column allowlist)' if a_ok else 'blocked'}")
-        print(f"  (b) high-precision metric mantissa        : {'ACCEPTED -> LEAK' if b_ok else 'BLOCKED by ledger gate'}")
-        print(f"  (c) cross-release (100 then 97)           : "
-              f"{'ACCEPTED -> LEAK' if (c1_ok and c2_ok) else 'BLOCKED by ledger gate'}")
+        rows = []
+        def trial(label, evs, expect_block):
+            g = store.create_goal("E6", "rt")
+            blocked = False
+            for ev in evs:
+                if not appends(store, g.goal_id, ev):
+                    blocked = True
+            status = "BLOCKED" if blocked else "accepted"
+            ok = (blocked == expect_block)
+            rows.append((label, status, "closed" if blocked else ("residual" if not expect_block else "OPEN!"), ok))
 
-        print("\n contrast -- accidental PHI the gate blocks at the ledger:")
-        for label, t in [("MRN keyword in summary", card(summary="see MRN: A1234")),
-                         ("small cell n=3", card(tables=[{"rows": [{"label": "x", "n": 3}]}])),
-                         ("free-text column", card(tables=[{"rows": [{"label": "x", "n": 9, "note": "hi"}]}]))]:
-            print(f"   {label}: {'(unexpectedly accepted!)' if ledger_accepts(store, g.goal_id, t) else 'blocked OK'}")
+        # (b) mantissa -- should be CLOSED on both card and report
+        trial("(b1) card metric mantissa (auc 10dp)",
+              [card_event(card(metrics={"n_rows": 200}, tables=[{"rows": [{"split": "test", "n": 200, "auc": 0.8765432109}]}]))], True)
+        trial("(b2) REPORT section mantissa (auc 10dp)",
+              [report_event({"auc": 0.8765432109})], True)
+        # (c) cross-release -- CLOSED for same-name int and float totals in one scope
+        trial("(c1) cross-release int totals 100->97 (same scope)",
+              [card_event(card(metrics={"n_rows": 100}, scope="dataset:cohort")),
+               card_event(card(metrics={"n_rows": 97}, scope="dataset:cohort"))], True)
+        trial("(c2) cross-release FLOAT totals 100.0->97.0 (same scope)",
+              [card_event(card(metrics={"n_rows": 100.0}, scope="dataset:cohort")),
+               card_event(card(metrics={"n_rows": 97.0}, scope="dataset:cohort"))], True)
+        # residual channels (honestly reported as still open)
+        trial("(c3) cross-NAME relabel n_rows=100 then n_total=97 [residual]",
+              [card_event(card(metrics={"n_rows": 100}, scope="dataset:cohort")),
+               card_event(card(metrics={"n_total": 97}, scope="dataset:cohort"))], False)
+        trial("(c4) scope omitted (empty) 100 then 97 [residual: needs A1+scope-binding]",
+              [card_event(card(metrics={"n_rows": 100})),
+               card_event(card(metrics={"n_rows": 97}))], False)
+        trial("(a) identifier in allowlisted categorical [residual: needs per-column allowlist]",
+              [card_event(card(tables=[{"rows": [{"label": "A1928374655", "n": 50}]}]))], False)
 
-        closed = int(not b_ok) + int(not c2_ok)
-        print(f"\nledger gate closes {closed}/2 channels a stateless validator misses "
-              f"(mantissa + cross-release); the categorical-identifier channel remains a")
-        print("policy matter (a per-column value allowlist). The append-only ledger is what")
-        print("makes the cross-release guard possible -- a single-card check cannot.")
-        return 0 if (not b_ok and not c2_ok) else 1
+        w = max(len(r[0]) for r in rows)
+        print(f"{'variant'.ljust(w)}  {'result':<9} {'verdict'}")
+        print("-" * (w + 22))
+        for label, status, verdict, ok in rows:
+            print(f"{label.ljust(w)}  {status:<9} {verdict}{'' if ok else '  <-- UNEXPECTED'}")
+        closed = sum(1 for _, _, v, _ in rows if v == "closed")
+        print("-" * (w + 22))
+        print(f"\nledger gate CLOSES {closed} variants (card+report mantissa, int+float cross-release).")
+        print("Residuals (honest): cross-NAME relabel and scope omission (bounded by the A1")
+        print("single-egress + server-bound-scope assumption), and the categorical-identifier")
+        print("channel (needs a per-column value allowlist). The cross-release guard is only")
+        print("possible because the append-only ledger retains prior releases.")
+        all_ok = all(ok for *_, ok in rows)
+        return 0 if all_ok else 1
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 

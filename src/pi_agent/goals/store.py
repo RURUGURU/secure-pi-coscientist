@@ -3,6 +3,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, replace
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -261,41 +262,50 @@ class GoalStore:
         violation so the event never enters the ledger.
         """
         payload = public_event.get("public_payload")
-        card = payload.get("public_card") if isinstance(payload, dict) else None
-        if not isinstance(card, dict):
+        if not isinstance(payload, dict):
             return
 
-        # (b) mantissa quantization: no high-precision float payloads.
-        def _check_precision(d: Any, where: str) -> None:
-            if not isinstance(d, dict):
-                return
-            for key, value in d.items():
-                if isinstance(value, float) and not isinstance(value, bool):
-                    if round(value, _MAX_PUBLIC_METRIC_DECIMALS) != value:
-                        raise PublicReleaseError(
-                            f"public_release_blocked:over_precise_metric:{where}.{key}"
-                        )
+        # (b) mantissa quantization over the WHOLE public payload (DataAnalysisCard
+        # metrics/tables AND PublicReportCard sections/charts): no public numeric
+        # value may carry an attacker-controlled high-precision payload.
+        def _scan_precision(value: Any, where: str) -> None:
+            if isinstance(value, dict):
+                for key, child in value.items():
+                    _scan_precision(child, f"{where}.{key}")
+            elif isinstance(value, (list, tuple)):
+                for index, child in enumerate(value):
+                    _scan_precision(child, f"{where}[{index}]")
+            elif isinstance(value, float) and not isinstance(value, bool):
+                if math.isfinite(value) and round(value, _MAX_PUBLIC_METRIC_DECIMALS) != value:
+                    raise PublicReleaseError(f"public_release_blocked:over_precise_metric:{where}")
 
-        _check_precision(card.get("metrics"), "$.metrics")
-        tables = card.get("tables")
-        if isinstance(tables, list):
-            for ti, table in enumerate(tables):
-                rows = table.get("rows") if isinstance(table, dict) else None
-                if isinstance(rows, list):
-                    for ri, row in enumerate(rows):
-                        _check_precision(row, f"$.tables[{ti}].rows[{ri}]")
+        # Scope the scan to the released aggregate artifacts (card AND report),
+        # not the envelope (whose timestamps are legitimately high-precision).
+        for _k in ("public_card", "public_report"):
+            _sub = payload.get(_k)
+            if isinstance(_sub, dict):
+                _scan_precision(_sub, f"$.{_k}")
 
         # (c) cross-release differencing: within one EXPLICIT analysis scope, a
-        # newly released total must not differ from a prior released total by a
-        # protected small cell (the complement is then a small cell).
+        # newly released total (int OR float) must not differ from a prior released
+        # total of the same name by a protected small cell. Scope-relabel/omission
+        # and cross-name evasion are bounded by the A1 single-egress + server-bound
+        # scope assumption (see paper limitations).
+        card = payload.get("public_card")
+        if not isinstance(card, dict):
+            return
         scope = str(card.get("analysis_scope", "")).strip()
         metrics = card.get("metrics")
         if not scope or not isinstance(metrics, dict):
             return
-        totals = {
-            k: v for k, v in metrics.items()
-            if k in _TOTAL_METRIC_NAMES and isinstance(v, int) and not isinstance(v, bool)
-        }
+
+        def _numeric_total(v: Any) -> float | None:
+            if isinstance(v, bool) or not isinstance(v, (int, float)):
+                return None
+            return float(v) if math.isfinite(v) else None
+
+        totals = {k: _numeric_total(v) for k, v in metrics.items() if k in _TOTAL_METRIC_NAMES}
+        totals = {k: v for k, v in totals.items() if v is not None}
         if not totals:
             return
         for prior in self.read_events(goal_id):
@@ -309,12 +319,11 @@ class GoalStore:
             if not isinstance(prior_metrics, dict):
                 continue
             for name, new_value in totals.items():
-                prior_value = prior_metrics.get(name)
-                if isinstance(prior_value, int) and not isinstance(prior_value, bool):
-                    if 0 < abs(new_value - prior_value) < COUNT_SUPPRESSION_THRESHOLD:
-                        raise PublicReleaseError(
-                            f"public_release_blocked:cross_release_differencing:{scope}.{name}"
-                        )
+                prior_value = _numeric_total(prior_metrics.get(name))
+                if prior_value is not None and 0 < abs(new_value - prior_value) < COUNT_SUPPRESSION_THRESHOLD:
+                    raise PublicReleaseError(
+                        f"public_release_blocked:cross_release_differencing:{scope}.{name}"
+                    )
 
     def propose_step(self, goal_id: str, *args: Any, **kwargs: Any) -> StepProposal:
         with self._mutation_lock():
