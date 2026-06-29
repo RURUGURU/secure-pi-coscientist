@@ -168,9 +168,30 @@ def main() -> int:
         print(f"{f'C  DP Laplace (eps={eps})':<34}{f'{rec}/{M}':>13}{'100%':>10}{f'+/-{mae:.1f}/count':>16}")
     print("-" * 73)
     print(f"\nThe per-card contract leaks {leakA}/{M} small cells by cross-release differencing;")
-    print(f"the ledger gate leaks {leakB}/{M}, at a {100 - 100*passB//att}% coverage cost (blocked legit")
-    print("releases). DP blocks exact recovery but perturbs EVERY released count; the ledger")
-    print("gate keeps released counts exact and instead suppresses the unsafe ones.")
+    print(f"the ledger gate leaks {leakB}/{M}, at a {100 - 100*passB//att}% release-suppression rate. On this")
+    print("nested-filtering workload EVERY suppressed release would itself reveal a small cell")
+    print("by differencing, so genuine collateral (suppressing a safe, independent release) is")
+    print("0 here -- we measure true collateral on an independent-re-analysis workload below.")
+    print("Naive per-count Laplace DP blocks exact recovery but perturbs EVERY released count;")
+    print("the ledger gate keeps released counts exact and instead suppresses the unsafe ones.")
+
+    # --- genuine collateral cost: independent (non-nested) re-analyses ---
+    # K legitimate, independent cohort counts per scope (no intended small cell);
+    # the guard still suppresses any that coincidentally land within tau of a prior.
+    crng = random.Random(424242)
+    coll_total = coll_suppressed = 0
+    for s in range(S_COHORTS):
+        released = []
+        for _ in range(CHAIN):
+            t = 100 + crng.randint(0, 40)  # independent draw in a 41-wide band
+            coll_total += 1
+            if all(abs(t - r) >= tau for r in released):
+                released.append(t)
+            else:
+                coll_suppressed += 1  # legitimate release suppressed by coincidence
+    print(f"\nIndependent-re-analysis workload ({S_COHORTS}x{CHAIN} legit counts, no intended small cell):")
+    print(f"  genuine collateral suppression = {coll_suppressed}/{coll_total} "
+          f"({100*coll_suppressed/coll_total:.1f}%) -- the real privacy-utility cost.")
 
     sweep = []
     for t in range(2, 21):
@@ -188,6 +209,8 @@ def main() -> int:
             "configs_tau5": {"shacl_only": {"leak": leakA, "cov": round(100 * passA / att, 1)},
                              "ours": {"leak": leakB, "cov": round(100 * passB / att, 1)},
                              "dp": dp},
+            "collateral": {"total": coll_total, "suppressed": coll_suppressed,
+                           "rate": round(100 * coll_suppressed / coll_total, 1)},
             "sweep": sweep}
     out = Path(__file__).resolve().parent / "leakage_sweep.json"
     out.write_text(json.dumps(data, indent=2))

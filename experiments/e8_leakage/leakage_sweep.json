@@ -21,6 +21,11 @@
       }
     }
   },
+  "collateral": {
+    "total": 84,
+    "suppressed": 36,
+    "rate": 42.9
+  },
   "sweep": [
     {
       "tau": 2,

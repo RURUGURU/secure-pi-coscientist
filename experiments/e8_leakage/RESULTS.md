@@ -37,14 +37,22 @@ Privacy-utility sweep (`leakage_sweep.json`), attacker = per-card vs ledger gate
 - The **per-card contract leaks 30/30** designed small cells: each is a difference
   of two large, individually-safe same-scope totals — invisible to a stateless
   per-card check. This is the *measured* version of the E6 cross-release witness.
-- The **constitutive ledger gate leaks 0/30** at a **30% coverage cost** (legitimate
-  same-scope releases within τ of a prior release are suppressed). Across τ the
-  leakage stays 0 while coverage degrades gracefully (89%→55%) — a clean
-  privacy-utility frontier.
-- **Differential privacy (Laplace) is a weak fit here**: at ε=1 the ±0.8 noise
-  rarely changes a diff, so the attacker still recovers **21/30** exactly; ε=0.5
-  drops recovery to 14/30 but injects ±1.9 error into **every** released count.
-  Our gate keeps released counts **exact** and instead suppresses the unsafe ones.
+- The **constitutive ledger gate leaks 0/30** at a **30% release-suppression rate**.
+  On this nested-filtering workload **every** suppressed release would itself reveal
+  a small cell by differencing, so genuine collateral (suppressing a *safe,
+  independent* release) is **0** here. Across τ the leakage stays 0 while coverage
+  degrades gracefully (89%→55%).
+- **Genuine collateral cost (independent re-analyses).** On a second workload of
+  12×7 *independent* legitimate counts (no intended small cell), the same-scope
+  guard suppresses **36/84 = 42.9%** by coincidence — the real privacy-utility cost
+  of a guard that cannot tell a nested filter from an independent re-count. This
+  motivates the scope-lattice composition (E10/§Theorem 1), which only compares
+  *comparable* scopes and so avoids suppressing genuinely independent ones.
+- **Naive per-count Laplace DP is a weak fit here**: at ε=1 the ±0.8 noise rarely
+  changes a diff, so the attacker still recovers **21/30** exactly; ε=0.5 drops
+  recovery to 14/30 but injects ±1.9 error into **every** released count. (This is
+  the *uncomposed* DP regime; a budgeted/composed mechanism is future work.) Our
+  gate keeps released counts **exact** and instead suppresses the unsafe ones.
 
 ## Honest scope
 The guard (and this measurement) covers the **same-name, same-scope** integer/float

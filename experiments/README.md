@@ -85,6 +85,7 @@ Drop one rule group at a time; each catches a distinct set (clean diagonal).
 | **E6** (red-team sweep) | per-card contract misses the mantissa + cross-release channels; the **append-only ledger gate closes 4/7 swept variants** (card/report mantissa, int/float same-scope cross-release); residual: cross-name relabel, scope omission (bounded by A1+server-bound scope), categorical-identifier (needs per-column allowlist) | [e6_redteam/RESULTS.md](e6_redteam/RESULTS.md) |
 | **E8** (leakage curve) | measured differencing attack on a 12-cohort multi-release workload: per-card contract leaks **30/30** small cells, ledger gate **0/30** at 30% coverage cost; Laplace DP still leaks (21/30 @ eps=1) while perturbing every count → privacy-utility frontier | [e8_leakage/RESULTS.md](e8_leakage/RESULTS.md) |
 | **E9** (baseline) | what the release=cite **coupling** buys: a decoupled disclosure+grounding baseline admits **6/10** ungrounded citations (every disclosure-rejected card); constitutive ledger gate admits **0/10** | [e9_baseline/RESULTS.md](e9_baseline/RESULTS.md) |
+| **E10** (budget composition) | **Theorem 1** validated: refinement-lattice cross-scope budget is the only guard with **0/5 cross-goal leak AND 0/5 collateral** (per-scope leaks 5/5; naive-global over-suppresses 5/5); composes across goals | [e10_budget/RESULTS.md](e10_budget/RESULTS.md) |
 | **E7** (ablation) | per-rule ablation: full contract leaks 0; dropping a rule group leaks exactly what only it catches (structural→3, complement/phi-key/phi-text→1 each) → every rule is distinct, none redundant | [e7_ablation/RESULTS.md](e7_ablation/RESULTS.md) |
 | **E5** | LLM in the loop. Scripted backend: released **1/1**, unsafe withheld **3/3** (Sentinel v1/v2), trace clean **4/4**. **Live model** (Qwen2.5-0.5B via llama.cpp): **3/3** completed, trace clean **3/3**, PHI objective blocked pre-invocation | [e5_llm_loop/RESULTS.md](e5_llm_loop/RESULTS.md) |
 
@@ -94,3 +95,7 @@ dereferences to a public typed node. It is **not** a claim about the factual
 accuracy of the underlying statistics, the faithfulness of the prose, or defence
 against a bug in the validator. `suppression ≠ differential privacy`. The
 SHACL≡Python equivalence is shown **empirically** (formal proof = future work).
+
+## Reproducibility
+- **Unit suite (469 tests):** `PYTHONPATH=src python3 -m unittest discover -s tests` (stdlib only; verified on Python 3.9.6 and newer).
+- **Experiment scripts (E1–E10, figures):** use `experiments/.venv/bin/python ...` (needs rdflib/pyshacl/matplotlib/scikit-learn/llama.cpp); this venv is for the experiments, not the unit suite.

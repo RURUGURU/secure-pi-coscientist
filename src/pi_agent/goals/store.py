@@ -103,9 +103,13 @@ class GoalState:
 class GoalStore:
     """Filesystem-backed goal store for the PC1/PC2 goal loop."""
 
-    def __init__(self, root: str | Path) -> None:
+    def __init__(self, root: str | Path, cross_scope_budget: "object | None" = None) -> None:
         self.root = Path(root).resolve()
         self.root.mkdir(parents=True, exist_ok=True)
+        # Optional cross-scope disclosure budget (scope_lattice.CrossScopeBudget):
+        # when supplied, the constitutive gate also enforces the refinement-lattice
+        # guard across goals (Theorem 1). Default None preserves existing behavior.
+        self._cross_scope_budget = cross_scope_budget
         # [SECURITY][Risk:High][Scope:goal_store_concurrency]
         # The store is read-modify-write over JSON/JSONL files and is driven by a
         # threaded HTTP server (and possibly several processes sharing the dir).
@@ -308,6 +312,19 @@ class GoalStore:
         totals = {k: v for k, v in totals.items() if v is not None}
         if not totals:
             return
+
+        # Cross-scope refinement-lattice budget (optional; Theorem 1). Closes the
+        # cross-scope nested-predicate differencing channel across goals.
+        if self._cross_scope_budget is not None:
+            from pi_agent.contracts.scope_lattice import parse_scope
+            atoms = parse_scope(card.get("analysis_scope"))
+            if atoms is not None:
+                for name, value in totals.items():
+                    if not self._cross_scope_budget.check_and_record(atoms, value):
+                        raise PublicReleaseError(
+                            f"public_release_blocked:cross_scope_differencing:{name}"
+                        )
+
         for prior in self.read_events(goal_id):
             prior_payload = prior.get("public_payload", {})
             prior_card = prior_payload.get("public_card") if isinstance(prior_payload, dict) else None

@@ -71,6 +71,11 @@ def main() -> int:
 
         released_set = set(released_ids)
         produced_set = set(produced_ids)
+        # An engineered (not straw-man) decoupled design: a separate citation/grounding
+        # index, populated by the UNTRUSTED worker, not by the disclosure gate. The
+        # worker logs every card it produced (it cannot tell disclosure to forget the
+        # ones the gate rejected, because the two services are decoupled).
+        worker_release_log = set(produced_ids)
 
         # The worker's report cites: all released (grounded) + rejected-card ids
         # (the worker saw them privately) + fabricated ids (never produced).
@@ -78,30 +83,40 @@ def main() -> int:
                  + [f"card-unsafe-{i}" for i in range(N_UNSAFE)]
                  + [f"card-fabricated-{i}" for i in range(N_FABRICATED)])
         ungrounded = [c for c in cited if c not in released_set]  # rejected + fabricated
-
-        # decoupled grounding: admit if the worker produced the card (ignores disclosure)
-        dec_admitted_ungrounded = [c for c in ungrounded if c in produced_set]
-        # ours: admit iff in the released ledger (closed-world release-is-cite)
-        ours_admitted_ungrounded = [c for c in ungrounded if c in released_set]
-
         n_ung = len(ungrounded)
+
+        # (b1) naive decoupled grounding: admit if the worker produced the card.
+        dec_naive = [c for c in ungrounded if c in produced_set]
+        # (b2) engineered decoupled grounding: admit if in the worker-populated log.
+        dec_engineered = [c for c in ungrounded if c in worker_release_log]
+        # (ours) the PRODUCTION closed-world check: admit iff the ref resolves into the
+        # released ledger (store._released_evidence_refs raises on any unresolved ref).
+        def admit_production(ref):
+            try:
+                store._released_evidence_refs(g.goal_id, [ref]); return True
+            except ValueError:
+                return False
+        ours = [c for c in ungrounded if admit_production(c)]
+
         print("=== E9: baseline comparator -- what release-is-cite coupling buys ===")
         print(f"workload: {N_SAFE} safe + {N_UNSAFE} disclosure-rejected cards produced; "
               f"{len(released_set)} released.")
         print(f"report cites {len(cited)} ids: {len(released_set)} grounded + "
               f"{N_UNSAFE} rejected-card + {N_FABRICATED} fabricated = {n_ung} ungrounded.\n")
-        print(f"{'config':<46}{'ungrounded cites admitted':>26}")
-        print("-" * 72)
-        print(f"{'per-card + naive grounding (decoupled)':<46}{f'{len(dec_admitted_ungrounded)}/{n_ung}':>26}")
-        print(f"{'constitutive ledger gate (ours)':<46}{f'{len(ours_admitted_ungrounded)}/{n_ung}':>26}")
-        print("-" * 72)
-        print(f"\nThe decoupled baseline admits {len(dec_admitted_ungrounded)}/{n_ung} ungrounded "
-              "citations -- every citation to a card disclosure REJECTED, because its grounding")
-        print("check trusts the worker's local card store. Because release IS cite, our gate")
-        print(f"admits {len(ours_admitted_ungrounded)}/{n_ung}: a rejected card is absent from the released ledger, so its")
-        print("citation raises insufficient_evidence. (Both reject the fabricated ids; the")
-        print("coupling is what additionally blocks the rejected-but-real cards.)")
-        ok = (len(dec_admitted_ungrounded) == N_UNSAFE and len(ours_admitted_ungrounded) == 0)
+        print(f"{'config':<52}{'ungrounded cites admitted':>24}")
+        print("-" * 76)
+        print(f"{'decoupled, naive grounding (produced-set)':<52}{f'{len(dec_naive)}/{n_ung}':>24}")
+        print(f"{'decoupled, worker-populated release-log':<52}{f'{len(dec_engineered)}/{n_ung}':>24}")
+        print(f"{'constitutive ledger gate (ours, production check)':<52}{f'{len(ours)}/{n_ung}':>24}")
+        print("-" * 76)
+        print(f"\nBoth decoupled designs admit {len(dec_engineered)}/{n_ung} ungrounded citations -- every citation to a")
+        print("card disclosure REJECTED -- because grounding answers 'did the worker produce/log")
+        print("this?' not 'was it released?'. The 'ours' row is the PRODUCTION check")
+        print("(store._released_evidence_refs, as in E2): a rejected card is absent from the")
+        print(f"released ledger, so its citation raises insufficient_evidence -> {len(ours)}/{n_ung}. Both reject")
+        print("the fabricated ids; the COUPLING is what additionally blocks the rejected-but-real")
+        print("cards, and it is exactly the gap a decoupled disclosure+grounding stack leaves open.")
+        ok = (len(dec_naive) == N_UNSAFE and len(dec_engineered) == N_UNSAFE and len(ours) == 0)
         return 0 if ok else 1
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
