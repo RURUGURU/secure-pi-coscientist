@@ -60,9 +60,37 @@ phi_email / phi_ssn / phi_http / phi_patient_code / phi_dicom_uid,
 sensitive_key_mrn / sensitive_key_ssn, plus a clean rich control. The
 SHACL contract now covers the **whole** validator family.
 
+## Iteration 3 — property / fuzz testing
+
+Reproduce:
+```bash
+experiments/.venv/bin/python experiments/e1_contract/run_fuzz.py 5000
+```
+
+Generates random cards spanning the encoded rule space (adversarial counts,
+table columns/values, complement totals+missing, encoded PHI/keys) and checks
+SHACL(core+SPARQL) against the validator on each:
+
+```
+fuzz cards            : 5000
+python rejected       : 4508  (90%)  | accepted: 492
+SHACL <-> validator   : 5000/5000 (100.00%)
+No disagreements.
+```
+
+**The fuzz test found and fixed a real bug.** The first run (3000 cards) hit
+2 disagreements where Python accepted but SHACL rejected, e.g.
+`{missing_label: 5.0, n_total: 6}`: the validator only applies complement-
+differencing to **integer** totals/missing (`isinstance(v, int)`), excluding
+floats, while the SHACL shape used `isNumeric` (which includes floats). Fixed by
+restricting the complement SPARQL to `xsd:integer`. After the fix, 5000/5000 agree.
+This is exactly why curated corpora are not enough.
+
 ## Scope / honesty
 - Iteration 1 = small-cell counts, positive table-column allowlist, aggregate-only
   rows (12/12). Iteration 2 adds complement-differencing + PHI key/text (13/13).
+- Iteration 3 = 5000-card property test (100%), after fixing a float-handling
+  divergence the fuzzer surfaced.
 - The SHACL-SPARQL regexes are written backslash-free and mirror `release.py`
   for the subset the corpus exercises; the full production denylist has more
   patterns (UNC/file-URI/bearer/etc.) — straightforward to add the same way.

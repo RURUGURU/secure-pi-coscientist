@@ -29,7 +29,10 @@ c:ComplementShape a sh:NodeShape ;
                 $this c:countMetric ?m . ?m c:name ?mn ; c:value ?mv .
                 FILTER( ?tn IN ('n_rows','n_total','n_samples','n_records','n_patients','n_cases','n_examples','n_subjects','n_observations') )
                 FILTER( STRSTARTS(?mn, 'missing_') )
-                FILTER( isNumeric(?tv) && isNumeric(?mv) )
+                # mirror the validator: only INTEGER totals/missing are differenced
+                # (isinstance(v, int) and not bool); floats are excluded.
+                FILTER( datatype(?tv) = <http://www.w3.org/2001/XMLSchema#integer>
+                     && datatype(?mv) = <http://www.w3.org/2001/XMLSchema#integer> )
                 BIND( (?tv - ?mv) AS ?present )
                 FILTER( ?present > 0 && ?present < 5 )
             }
