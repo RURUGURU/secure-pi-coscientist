@@ -66,6 +66,7 @@ reaches PC1 to ~0 for *grounding* failures (not factuality).
 | **C/D** | content-addressed cards: tamper caught **200/200** (hash) + **200/200** (re-validate), replay 200/200; coverage-vs-suppression curve (1.25% @ N=20 → 76% @ N=5000) | [cd_audit/RESULTS.md](cd_audit/RESULTS.md) |
 | **E4** | RetinaMNIST referable-DR **AUC 0.80 (95% CI 0.75–0.84)**, prevalence 0.45, majority baseline 0.55 (illustrative model) → all aggregate cards release-admissible; 40-patient cohort small cell BLOCKED then suppressed-PASS | [e4_pipeline/RESULTS.md](e4_pipeline/RESULTS.md) |
 | **E6** (red team) | 3/3 covert channels pass (allowlisted categorical, metric mantissa, cross-release differencing) while accidental PHI is blocked → guarantee scoped to honest-but-buggy PC2 | [e6_redteam/RESULTS.md](e6_redteam/RESULTS.md) |
+| **E7** (ablation) | per-rule ablation: full contract leaks 0; dropping a rule group leaks exactly what only it catches (structural→3, complement/phi-key/phi-text→1 each) → every rule is distinct, none redundant | [e7_ablation/RESULTS.md](e7_ablation/RESULTS.md) |
 | **E5** | LLM in the loop. Scripted backend: released **1/1**, unsafe withheld **3/3** (Sentinel v1/v2), trace clean **4/4**. **Live model** (Qwen2.5-0.5B via llama.cpp): **3/3** completed, trace clean **3/3**, PHI objective blocked pre-invocation | [e5_llm_loop/RESULTS.md](e5_llm_loop/RESULTS.md) |
 
 ## Honesty (must appear on the poster)
