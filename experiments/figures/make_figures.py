@@ -32,10 +32,12 @@ from pi_agent.addons.data_common import safe_count_table  # noqa: E402
 
 
 def coverage_figure() -> None:
+    # Same computation as cd_audit/run_audit.py (matching N-list, T, seed, call
+    # order) so the figure reproduces Table 4 exactly.
     rng = np.random.default_rng(0)
     K, T = 8, 400
     alpha = np.full(K, 0.5)
-    Ns = [20, 50, 100, 200, 500, 1000, 2000, 5000]
+    Ns = [20, 50, 100, 200, 500, 1000, 5000]
     cov = []
     for N in Ns:
         released = 0
