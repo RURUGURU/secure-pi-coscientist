@@ -36,11 +36,26 @@ def _lit(value: Any) -> Literal:
     return Literal(str(value))
 
 
+def _emit_phi_surface(g: Graph, node, value: Any) -> None:
+    """Flatten every dict key and string value onto the card node so SHACL-SPARQL
+    can scan for sensitive keys / PHI text (used by the iteration-2 shapes)."""
+    if isinstance(value, dict):
+        for k, v in value.items():
+            g.add((node, C.fieldKey, Literal(str(k))))
+            _emit_phi_surface(g, node, v)
+    elif isinstance(value, (list, tuple)):
+        for v in value:
+            _emit_phi_surface(g, node, v)
+    elif isinstance(value, str):
+        g.add((node, C.textValue, Literal(value)))
+
+
 def card_to_graph(card: dict[str, Any]) -> Graph:
     g = Graph()
     g.bind("c", C)
     card_node = BNode()
     g.add((card_node, RDF.type, C.DataAnalysisCard))
+    _emit_phi_surface(g, card_node, card)
 
     metrics = card.get("metrics")
     if isinstance(metrics, dict):

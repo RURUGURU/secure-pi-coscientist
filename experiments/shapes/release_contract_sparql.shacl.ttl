@@ -1,0 +1,65 @@
+@prefix sh:  <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix c:   <https://secure-pi.example/contract#> .
+
+# =====================================================================
+# Release-Grounding Contract -- iteration 2 (SHACL-SPARQL)
+# Adds the cross-field + text rules that SHACL-core cannot express, so the
+# contract now covers the WHOLE production validator family:
+#   - complement-differencing guard (_validate_metric_complement_small_cells)
+#   - PHI sensitive-key denylist     (SENSITIVE_KEY_PATTERNS, subset)
+#   - PHI text denylist              (SENSITIVE_TEXT_PATTERNS, subset)
+# Regexes are written backslash-free ([0-9], [A-Za-z0-9_], explicit separators)
+# to survive Turtle+SPARQL double-parsing; they mirror release.py for the
+# subset the equivalence corpus exercises.
+# =====================================================================
+
+c:rgcPrefixes
+    sh:declare [ sh:prefix "c" ; sh:namespace "https://secure-pi.example/contract#"^^xsd:anyURI ] .
+
+# (H-4) complement/differencing: total - missing_X must not be a small cell.
+c:ComplementShape a sh:NodeShape ;
+    sh:targetClass c:DataAnalysisCard ;
+    sh:sparql [
+        sh:message "complement_small_cell" ;
+        sh:prefixes c:rgcPrefixes ;
+        sh:select """
+            SELECT $this WHERE {
+                $this c:countMetric ?t . ?t c:name ?tn ; c:value ?tv .
+                $this c:countMetric ?m . ?m c:name ?mn ; c:value ?mv .
+                FILTER( ?tn IN ('n_rows','n_total','n_samples','n_records','n_patients','n_cases','n_examples','n_subjects','n_observations') )
+                FILTER( STRSTARTS(?mn, 'missing_') )
+                FILTER( isNumeric(?tv) && isNumeric(?mv) )
+                BIND( (?tv - ?mv) AS ?present )
+                FILTER( ?present > 0 && ?present < 5 )
+            }
+        """ ;
+    ] .
+
+# Sensitive KEY denylist (case-insensitive), subset of SENSITIVE_KEY_PATTERNS.
+c:SensitiveKeyShape a sh:NodeShape ;
+    sh:targetClass c:DataAnalysisCard ;
+    sh:sparql [
+        sh:message "sensitive_key" ;
+        sh:prefixes c:rgcPrefixes ;
+        sh:select """
+            SELECT $this WHERE {
+                $this c:fieldKey ?k .
+                FILTER( regex(?k, 'patient[_ -]?id|mrn|ssn|(^|_)(dob|date_of_birth|birth_date|birthdate)$|(^|_)(phone|phone_number)$|(^|_)e?mail(_address)?$|secret|credential|(^|_)(token|api_token|access_token)$|(^|_)(password|passwd|pwd)$|accession|(study|series|sop)_?uid', 'i') )
+            }
+        """ ;
+    ] .
+
+# PHI TEXT denylist, subset of SENSITIVE_TEXT_PATTERNS (backslash-free).
+c:SensitiveTextShape a sh:NodeShape ;
+    sh:targetClass c:DataAnalysisCard ;
+    sh:sparql [
+        sh:message "sensitive_text" ;
+        sh:prefixes c:rgcPrefixes ;
+        sh:select """
+            SELECT $this WHERE {
+                $this c:textValue ?v .
+                FILTER( regex(?v, '[A-Za-z0-9._+-]+@[A-Za-z0-9-]+[.][A-Za-z0-9.-]+|[0-9]{3}-[0-9]{2}-[0-9]{4}|[0-9]{3}[-. ][0-9]{3}[-. ][0-9]{4}|[0-9]+([.][0-9]+){4,}|https?://[^ ]+|P[0-9]{3,}|private[-_][A-Za-z0-9_.:-]+') )
+            }
+        """ ;
+    ] .

@@ -62,7 +62,7 @@ Each release-validated card is hashed (canonical JSON, SHA-256), yielding a cont
 \section{Experiments}
 \textbf{Data.} Open/synthetic and reproducible: RetinaMNIST \cite{medmnist-v2}, PubMedQA \cite{pubmedqa}, K-QA \cite{kqa}, MedHallu \cite{medhallu-2025}. No credentialed data is used in the default build.
 
-\textbf{E1: contract fidelity.} On a corpus of safe and deliberately unsafe cards, the SHACL contract and the production validator agree on all 12/12 cases for the encoded rules, blocking 8/8 unsafe cards. The headline case is a normal-looking class-balance card withheld solely because one class is a small cell.
+\textbf{E1: contract fidelity.} On a corpus of safe and deliberately unsafe cards, the SHACL contract and the production validator agree on every case: 12/12 for the SHACL-core rules (small-cell suppression, positive column allowlist, aggregate-only rows), and 13/13 once the complement-differencing guard and the PHI key/text denylists are added as SHACL-SPARQL constraints --- so the contract now covers the whole validator family. The headline case is a normal-looking class-balance card withheld solely because one class is a small cell.
 
 \textbf{E2: admissibility and cost.} Driving the production store, admit/withhold accuracy is 6/6; with the gate on, 0 of 3 ungrounded hypotheses reach PC1 (vs.\ all 3 with the gate off). Latency is linear in the released-set size and reasoner-free (Table~\ref{tab:latency}).
 

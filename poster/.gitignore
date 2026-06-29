@@ -11,3 +11,5 @@
 *.fls
 .texpadtmp/
 template/.texpadtmp/
+*.pdf
+main.bbl

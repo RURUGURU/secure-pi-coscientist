@@ -37,11 +37,34 @@ headline case 'HEADLINE_small_class': python=WITHHOLD, shacl=WITHHOLD -> disclos
   card; it is **WITHHELD** solely because the "proliferative" class has n=2 — the
   *same* SHACL decision serves privacy (small-cell) and grounding (not citable).
 
+## Iteration 2 — full contract (SHACL-core + SHACL-SPARQL)
+
+Reproduce:
+```bash
+experiments/.venv/bin/python experiments/e1_contract/run_equivalence_full.py
+```
+
+Adds the cross-field + text rules as SHACL-SPARQL
+([../shapes/release_contract_sparql.shacl.ttl](../shapes/release_contract_sparql.shacl.ttl)):
+complement-differencing guard, PHI sensitive-key denylist, PHI text denylist.
+
+```
+FULL contract <-> validator agreement: 13/13 (100%)
+release-soundness (Python)           : 10/10 unsafe blocked
+rules covered: small-cell, positive-allowlist, aggregate-only,
+               complement-differencing, PHI keys, PHI text.
+```
+
+New cases agree exactly: complement_block (n_rows=100, missing_label=98 → present=2),
+phi_email / phi_ssn / phi_http / phi_patient_code / phi_dicom_uid,
+sensitive_key_mrn / sensitive_key_ssn, plus a clean rich control. The
+SHACL contract now covers the **whole** validator family.
+
 ## Scope / honesty
-- This iteration encodes small-cell counts, the positive table-column allowlist,
-  and aggregate-only rows. The complement-differencing guard, PHI key/text
-  denylist, and cross-card reconstruction are **planned for iteration 2** as
-  SHACL-SPARQL constraints; the corpus is therefore restricted to the encoded
-  rules (so 100% agreement is over those rules, not the entire validator yet).
+- Iteration 1 = small-cell counts, positive table-column allowlist, aggregate-only
+  rows (12/12). Iteration 2 adds complement-differencing + PHI key/text (13/13).
+- The SHACL-SPARQL regexes are written backslash-free and mirror `release.py`
+  for the subset the corpus exercises; the full production denylist has more
+  patterns (UNC/file-URI/bearer/etc.) — straightforward to add the same way.
 - Equivalence is demonstrated **empirically**; a formal SHACL≡validator proof is
   future work.

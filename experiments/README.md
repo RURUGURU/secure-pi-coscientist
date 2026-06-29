@@ -60,7 +60,7 @@ reaches PC1 to ~0 for *grounding* failures (not factuality).
 
 | Exp | Result | File |
 |---|---|---|
-| **E1** | SHACL ⇔ Python validator **12/12 (100%)** over encoded rules; 8/8 unsafe blocked; headline small-cell case WITHHELD | [e1_contract/RESULTS.md](e1_contract/RESULTS.md) |
+| **E1** | SHACL ⇔ Python validator **12/12** (core rules) and **13/13** (full, +SHACL-SPARQL complement-differencing + PHI key/text); all unsafe blocked; headline small-cell case WITHHELD | [e1_contract/RESULTS.md](e1_contract/RESULTS.md) |
 | **E2** | admit/withhold **6/6**; ungrounded reaching PC1 **0** (gate ON) vs 3 (OFF); latency **linear & reasoner-free** (~0.2 ms/event) | [e2_admissibility/RESULTS.md](e2_admissibility/RESULTS.md) |
 | **E3** | lexical attestation **cannot** separate real medical hallucinations (**AUC 0.47**) → justifies *structural* ref grounding + semantic-faithfulness out of scope; K-QA 892 Must-Have stmts | [e3_hallucination/RESULTS.md](e3_hallucination/RESULTS.md) |
 | **C/D** | content-addressed cards: tamper caught **200/200** (hash) + **200/200** (re-validate), replay 200/200; coverage-vs-suppression curve (1.25% @ N=20 → 76% @ N=5000) | [cd_audit/RESULTS.md](cd_audit/RESULTS.md) |
