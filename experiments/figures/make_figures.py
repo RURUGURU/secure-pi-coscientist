@@ -62,7 +62,7 @@ def coverage_figure() -> None:
 
 
 def latency_figure() -> None:
-    Ns = [10, 50, 100, 200]
+    Ns = [10, 100, 1000, 5000]
     # closed-world admissibility: recompute here (microseconds)
     cw_us = []
     for n in Ns:
@@ -72,22 +72,26 @@ def latency_figure() -> None:
         for _ in range(20000):
             all(r in released for r in cited)
         cw_us.append((time.perf_counter() - t0) / 20000 * 1e6)
-    # OWL-DL HermiT: measured by run_dl_baseline.py (ms -> us)
-    dl_us = [331.5e3, 234.5e3, 250.7e3, 257.9e3]
+    # OWL-DL HermiT total per call (ms->us), measured by run_dl_baseline.py;
+    # JVM startup floor ~217 ms is included (shown as a dashed line).
+    dl_us = [214e3, 239e3, 339e3, 551e3]
+    floor_us = 217e3
 
     fig, ax = plt.subplots(figsize=(3.4, 2.5))
-    ax.plot(Ns, dl_us, "s-", color="#d62728", lw=2, ms=5, label="OWL-DL reasoner (HermiT)")
+    ax.plot(Ns, dl_us, "s-", color="#d62728", lw=2, ms=5, label="OWL-DL reasoner call (HermiT)")
+    ax.axhline(floor_us, color="#d62728", ls="--", lw=1, alpha=0.6, label="JVM startup floor")
     ax.plot(Ns, cw_us, "o-", color="#2ca02c", lw=2, ms=5, label="closed-world (ours)")
+    ax.set_xscale("log")
     ax.set_yscale("log")
-    ax.set_xlabel("released evidence nodes")
+    ax.set_xlabel("released evidence nodes (log)")
     ax.set_ylabel("per-check latency ($\\mu$s, log)")
     ax.grid(True, which="both", ls=":", alpha=0.5)
-    ax.legend(fontsize=7, loc="center right")
-    ax.set_title("Admissibility cost: ours vs. DL", fontsize=9)
+    ax.legend(fontsize=6.5, loc="center right")
+    ax.set_title("Admissibility: set membership vs a DL call", fontsize=9)
     fig.tight_layout()
     fig.savefig(OUT / "latency.png", dpi=200)
     plt.close(fig)
-    print("wrote", OUT / "latency.png", "cw_us=", [round(x, 2) for x in cw_us])
+    print("wrote", OUT / "latency.png", "cw_us=", [round(x, 3) for x in cw_us])
 
 
 if __name__ == "__main__":

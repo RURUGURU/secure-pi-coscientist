@@ -97,8 +97,23 @@ def main() -> int:
     pred = (proba >= 0.5).astype(int)
     auc = float(roc_auc_score(yte_b, proba))
     acc = float(accuracy_score(yte_b, pred))
+    prevalence = float(yte_b.mean())
+    majority_acc = float(max(prevalence, 1 - prevalence))  # always-predict-majority baseline
+    # bootstrap 95% CI for AUC (1000 resamples of the test set)
+    rng = np.random.default_rng(0)
+    boots = []
+    for _ in range(1000):
+        idx = rng.integers(0, len(yte_b), len(yte_b))
+        if len(np.unique(yte_b[idx])) < 2:
+            continue
+        boots.append(roc_auc_score(yte_b[idx], proba[idx]))
+    lo, hi = (float(np.percentile(boots, 2.5)), float(np.percentile(boots, 97.5))) if boots else (auc, auc)
     print(f"\n=== model: referable-DR (grade>={REFERABLE_GRADE}) ===")
-    print(f"test AUC={auc:.3f}  accuracy={acc:.3f}  (LogisticRegression on raw pixels)")
+    print(f"test n={len(yte_b)}  positive prevalence={prevalence:.2f}")
+    print(f"AUC={auc:.2f} (95% CI {lo:.2f}-{hi:.2f})  accuracy={acc:.2f}  "
+          f"majority-baseline acc={majority_acc:.2f}")
+    print("(LogisticRegression on raw 28x28 pixels -- an illustrative stand-in;")
+    print(" the contract, not the model, is the contribution.)")
     model_card = make_card("pub-model", "metric_analysis",
                            "referable-DR logistic-regression performance",
                            metrics={"n_test": int(len(yte)), "auc": round(auc, 3), "accuracy": round(acc, 3)})

@@ -60,11 +60,12 @@ reaches PC1 to ~0 for *grounding* failures (not factuality).
 
 | Exp | Result | File |
 |---|---|---|
-| **E1** | SHACL ⇔ Python validator **12/12** (core) → **13/13** (full) → **fuzz 4000/4000** with the **complete** PHI denylist (15 key + 19 text patterns, incl. Windows/UNC); surfaced + fixed a real float bug | [e1_contract/RESULTS.md](e1_contract/RESULTS.md) |
-| **E2** | admit/withhold **6/6**; ungrounded reaching PC1 **0** (gate ON) vs 3 (OFF); closed-world **~0.33 µs** vs OWL-DL HermiT **~250 ms** (**~10⁵–10⁶× faster**, measured) | [e2_admissibility/RESULTS.md](e2_admissibility/RESULTS.md) |
-| **E3** | lexical attestation **cannot** separate real medical hallucinations (**AUC 0.47**) → justifies *structural* ref grounding + semantic-faithfulness out of scope; K-QA 892 Must-Have stmts | [e3_hallucination/RESULTS.md](e3_hallucination/RESULTS.md) |
+| **E1** (fidelity) | SHACL transcription vs validator: **12/12** (core) → **13/13** (full); multi-seed fuzz **10×1000=10,000 cards, 0 false-accepts** (never under-blocks), per-rule coverage; surfaced + fixed a real float bug. Tests fidelity, not policy soundness | [e1_contract/RESULTS.md](e1_contract/RESULTS.md) |
+| **E2** | all 6 designed admit/withhold cases as specified; ungrounded reaching PC1 **0** (ON) vs 3 (OFF); closed-world **~0.3 µs** (flat) vs an OWL-DL call **214–551 ms** (JVM floor ~217 ms + classification to ~334 ms) — avoids a per-output reasoner call | [e2_admissibility/RESULTS.md](e2_admissibility/RESULTS.md) |
+| **E3** | lexical attestation **cannot** separate real medical hallucinations (**AUC 0.47, 95% CI 0.45–0.49**, below chance) → justifies *structural* ref grounding; semantic faithfulness out of scope; K-QA 892 Must-Have stmts | [e3_hallucination/RESULTS.md](e3_hallucination/RESULTS.md) |
 | **C/D** | content-addressed cards: tamper caught **200/200** (hash) + **200/200** (re-validate), replay 200/200; coverage-vs-suppression curve (1.25% @ N=20 → 76% @ N=5000) | [cd_audit/RESULTS.md](cd_audit/RESULTS.md) |
-| **E4** | real training on RetinaMNIST (referable-DR **AUC 0.800**) → **7/7** evidence cards release-admissible; small 40-patient cohort small cell BLOCKED then suppressed-PASS | [e4_pipeline/RESULTS.md](e4_pipeline/RESULTS.md) |
+| **E4** | RetinaMNIST referable-DR **AUC 0.80 (95% CI 0.75–0.84)**, prevalence 0.45, majority baseline 0.55 (illustrative model) → all aggregate cards release-admissible; 40-patient cohort small cell BLOCKED then suppressed-PASS | [e4_pipeline/RESULTS.md](e4_pipeline/RESULTS.md) |
+| **E6** (red team) | 3/3 covert channels pass (allowlisted categorical, metric mantissa, cross-release differencing) while accidental PHI is blocked → guarantee scoped to honest-but-buggy PC2 | [e6_redteam/RESULTS.md](e6_redteam/RESULTS.md) |
 | **E5** | LLM in the loop. Scripted backend: released **1/1**, unsafe withheld **3/3** (Sentinel v1/v2), trace clean **4/4**. **Live model** (Qwen2.5-0.5B via llama.cpp): **3/3** completed, trace clean **3/3**, PHI objective blocked pre-invocation | [e5_llm_loop/RESULTS.md](e5_llm_loop/RESULTS.md) |
 
 ## Honesty (must appear on the poster)

@@ -11,7 +11,7 @@ Run on 2026-06-29 (MedHallu n=1000, K-QA n=201):
 === E3 / MedHallu (n=1000): grounding-attestation separation ===
 mean attestation  ground-truth : 0.204
 mean attestation  hallucinated : 0.217
-AUC (grounded > hallucinated)  : 0.474
+AUC (grounded > hallucinated)  : 0.474  (95% CI 0.454-0.494; below chance)
 best tau=0.029: grounded-pass=93.5%  hallucinated-blocked=8.5%  (bal acc=51.0%)
 
   by difficulty (AUC):  easy 0.475 | medium 0.473 | hard 0.474

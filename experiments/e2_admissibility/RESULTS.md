@@ -39,7 +39,7 @@ closed-world reference resolution: sound, terminating, no DL reasoner.
   *complete, authoritative* universe, so a closed-world assumption is justified
   here (unlike open-world KGs).
 
-## DL-reasoner baseline (measured)
+## DL-reasoner baseline (fair, decomposed)
 
 Reproduce (needs Java; openjdk + owlready2 installed):
 ```bash
@@ -47,20 +47,25 @@ experiments/.venv/bin/python experiments/e2_admissibility/run_dl_baseline.py
 ```
 
 ```
-n_released  closed_world_us   OWL_DL_ms    speedup
-        10            0.354       331.5    935270x
-        50            0.344       234.5    681758x
-       100            0.330       250.7    760609x
-       200            0.327       257.9    788727x
+JVM startup floor (2-indiv ontology, best of 3): 217 ms
+
+     n  closed_world_us  DL_total_ms  DL_marginal_ms
+    10            0.267          214               0
+   100            0.277          239              21
+  1000            0.272          339             122
+  5000            0.273          551             334
 ```
 
-Closed-world reference resolution is **~0.33 microseconds** and flat; an actual
-OWL-DL reasoner (**HermiT** via owlready2) pays **~250 ms** per call (JVM +
-classification). That is a **~10^5--10^6x** difference, empirically confirming
-the design choice to avoid per-output DL reasoning -- the exact bottleneck prior
-work \cite{ontoconstrained-2026} cites for leaving its DL verifier unimplemented.
-(The store-path numbers above include disk I/O; this micro-benchmark isolates the
-admissibility decision itself.)
+We **decompose** the OWL-DL cost rather than report a single ratio: a HermiT call
+(via owlready2, real TBox with `Released`/`NonReleased` disjointness) costs a
+fixed **~217 ms JVM/process-startup floor** plus **classification that grows with
+the ontology** (marginal 0 → 334 ms at 5000 individuals; total 214–551 ms). The
+closed-world admissibility decision is a **~0.27 µs** set-membership check, flat
+in |R|. The honest claim is *decidability + no per-output DL reasoner call* (the
+cost \cite{ontoconstrained-2026} cites for leaving its verifier unimplemented) —
+**not** a headline speedup ratio. The earlier version of this script cold-started
+the JVM per call against a degenerate taxonomy and timed a 3-element literal; this
+version is fair (decomposed startup vs classification; realistic membership).
 
 ## Honesty
 - The guarantee is *reference* grounding (the cited card/event exists in the

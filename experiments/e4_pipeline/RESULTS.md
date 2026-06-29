@@ -12,7 +12,7 @@ RetinaMNIST: train=1080 val=120 test=400  (5 DR grades)
 split-leakage: 0 duplicate images across train/val/test
 
 === model: referable-DR (grade>=2) ===
-test AUC=0.800  accuracy=0.713
+AUC=0.80 (95% CI 0.75-0.84)  accuracy=0.71  prevalence=0.45  majority-baseline=0.55
 
 === Release-Grounding Contract gate (real model output) ===
   [PASS] class_balance/train   {grade_0:486, 1:128, 2:206, 3:194, 4:66}
