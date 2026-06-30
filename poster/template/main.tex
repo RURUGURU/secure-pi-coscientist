@@ -32,7 +32,7 @@ Language models are increasingly deployed as ``co-scientists'' that run a \emph{
 
 These two constraints are normally handled by separate machinery. Statistical disclosure control (SDC) and de-identification decide what may be \emph{released} \cite{sacro-2025,hipaa-deid-2024,kanon-attack-2025}; grounding and attribution methods separately try to keep claims faithful \cite{ontokg-clinqa-2026,ais-2023,sourcecheckup-2025,licensing-oracle-2025}. Provenance/plan ontologies (PROV-O, P-Plan, RO-Crate, PROV-AGENT \cite{prov-agent-2025}, EP-Plan \cite{epplan-2019}) record what a workflow did --- even online --- but \emph{descriptively}: none conditions an event's existence on a disclosure check, so they would record a disclosure-unsafe artifact. A clinical co-scientist thus composes independent mechanisms and hopes the composition is safe.
 
-We observe that on a private-data boundary the two questions are the same question. We study a deployed two-machine secure co-scientist: an untrusted \emph{worker} holds the private data and a local model and emits only aggregate cards; a \emph{coordinator} drives an append-only, typed \emph{event ledger} (goal $\rightarrow$ proposed step $\rightarrow$ human approval $\rightarrow$ result/event). Two design moves bind release and citation together:
+We observe that on a private-data boundary the two questions are the same question. We study a deployed two-machine secure co-scientist: an untrusted \emph{worker} holds the private data and a local model and emits only aggregate cards; a \emph{coordinator} drives an append-only, typed \emph{event ledger} --- entries are immutable once written, only appended (goal $\rightarrow$ proposed step $\rightarrow$ human approval $\rightarrow$ result/event). Two design moves bind release and citation together:
 
 \noindent\textbf{(1) A constitutive disclosure gate (\S\ref{sec:ontology}).} Passing the disclosure contract is not an after-the-fact check but the \emph{condition for the event to exist}: a card that fails produces no card event, only a typed \texttt{release\_validation\_failed}/\texttt{insufficient\_evidence} event. By construction the ledger cannot contain a disclosure-unsafe artifact.
 
@@ -87,9 +87,9 @@ We observe that on a private-data boundary the two questions are the same questi
         inner sep=9pt, label={[font=\bfseries\footnotesize, red!55!black]above:Untrusted worker (private)}] (wz) {};
   \node[fill=green!4, draw=green!30, dashed, rounded corners, fit=(cit)(hyp)(d)(admit)(wh2),
         inner sep=10pt, label={[font=\bfseries\footnotesize, green!45!black]above:Coordinator (public)}] (cz) {};
-  \coordinate (bx) at ($(wz.east)!0.5!(gate.west)$);
-  \draw[red!45!black, dashed, line width=0.7pt] ($(bx|-wz.north)+(0,7mm)$) -- ($(bx|-d.south)$);
-  \node[lbl, red!50!black, rotate=90, anchor=south] at ($(bx|-llm)+(-1.5mm,0)$) {single egress (A1)};
+  \coordinate (bx) at ($(wz.east)!0.32!(gate.west)$);
+  \draw[red!45!black, dashed, line width=0.7pt] ($(bx|-wz.north)$) -- ($(bx|-wz.south)+(0,-7mm)$);
+  \node[lbl, red!55!black, anchor=north] at ($(bx|-wz.south)+(0,-7.5mm)$) {single egress (A1)};
 \end{scope}
 \end{tikzpicture}}
 \caption{The secure co-scientist workflow. A candidate aggregate card becomes a ledger event \emph{only} if it passes the constitutive disclosure gate (the full release contract, enforced at the append boundary); otherwise no card event is written (the coordinator emits a typed rejection event). The append-only ledger is therefore exactly the closed set of references a model may cite, and a hypothesis is admitted iff every cited reference resolves into it. The identity holds under assumptions A1--A2 (\S\ref{sec:identity}); E1 stress-tests the encoding's safety-critical direction (the SHACL contract never under-blocks the checker), finding 0 false-accepts.}
@@ -106,10 +106,10 @@ The ledger is governed by a typed event vocabulary, and the disclosure-control c
 The contract itself comprises four rules. \emph{Small-cell suppression}: any count metric must be $0$, the literal \texttt{suppressed}, or at least a threshold $\tau$; values in $(0,\tau)$ are protected small cells. $\tau$ is a \emph{configurable policy parameter} (default $5$); agency outputs-checking practice uses larger thresholds (often $\approx 10$--$11$) \cite{sacro-2025}, and a deployment should set $\tau$ to its governing policy. Cell suppression bounds counts; it is not $k$-anonymity nor differential privacy. \emph{Positive table-column allowlist}: a count-table row must carry a count \texttt{n} and may contain only a count column, an allowlisted categorical key whose value matches a public-key pattern, or a whitelisted numeric metric --- any other column is rejected even if no PHI pattern matches. \emph{Intra-card complement-differencing guard}: within one card, a total minus a \texttt{missing\_X} count must not be a small cell (cross-card differencing is out of scope; \S\ref{sec:lim}). \emph{PHI denylist}: keys and text are screened against the full sensitive-key and sensitive-text pattern sets (identifiers, MRN/accession, dates of birth, phones, emails, DICOM UIDs, absolute/UNC paths, file URIs, bearer tokens, image filenames). We encode the contract declaratively in SHACL (core $+$ SHACL-SPARQL) and validate the encoding against the deployed checker in \S\ref{sec:e1}; an ablation (\S\ref{sec:e7}) shows every rule is load-bearing, so the rule set is not arbitrary (the four rules map to E7's groups: small-cell, allowlist, and aggregate-only form the ``structural'' group, plus complement, PHI-key, and PHI-text).
 
 \section{Release Is Cite}\label{sec:identity}
-\begin{figure}[t]
+\begin{figure*}[t]
 \centering
-\resizebox{\linewidth}{!}{%
-\begin{tikzpicture}[font=\scriptsize, >={Stealth[round]},
+\resizebox{0.74\textwidth}{!}{%
+\begin{tikzpicture}[font=\footnotesize, >={Stealth[round]},
   card/.style={draw=black!55, rounded corners, fill=blue!4, align=left, text width=42mm, inner sep=3pt},
   cardbad/.style={draw=red!55!black, rounded corners, fill=red!5, align=left, text width=42mm, inner sep=3pt},
   hyp/.style={draw=black!55, rounded corners, fill=black!3, align=left, text width=46mm, inner sep=3pt},
@@ -135,7 +135,7 @@ The contract itself comprises four rules. \emph{Small-cell suppression}: any cou
 \end{tikzpicture}}
 \caption{\textbf{Worked example} --- real artifacts from the running system (RetinaMNIST), the gate, and \texttt{\_released\_evidence\_refs}. \emph{Release:} a safe class-balance card enters $\mathcal{R}$; a small cell ($n{=}3$) is rejected and never becomes an event. \emph{Cite:} a hypothesis is admitted iff \emph{every} cited card id resolves in $\mathcal{R}$, so H2's single unreleased reference withholds the whole claim.}
 \label{fig:example}
-\end{figure}
+\end{figure*}
 Let $\mathcal{R}$ be the set of references that exist as released events in the ledger (card, event, and report ids). A hypothesis $h$ is admitted iff every cited reference resolves into $\mathcal{R}$ (Fig.~\ref{fig:example}):
 \begin{equation}
 \mathrm{admit}(h) \iff \forall\, r \in \mathrm{cites}(h):\; r \in \mathcal{R}.
