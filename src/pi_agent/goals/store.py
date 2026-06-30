@@ -3,6 +3,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, replace
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -17,9 +18,23 @@ except ImportError:  # pragma: no cover - non-POSIX fallback
     fcntl = None  # type: ignore[assignment]
 
 from pi_agent.contracts.events import validate_public_event_dict
-from pi_agent.contracts.cards import PublicEventEnvelope
+from pi_agent.contracts.cards import (
+    PublicEventEnvelope,
+    validate_public_release,
+    COUNT_SUPPRESSION_THRESHOLD,
+    _TOTAL_METRIC_NAMES,
+)
 from pi_agent.contracts.harness import make_public_harness_evidence_bundle
-from pi_agent.contracts.release import validate_public_payload
+from pi_agent.contracts.release import PublicReleaseError, validate_public_payload
+
+# [SECURITY] Ledger-level disclosure guards enabled by the append-only ledger.
+# These extend the per-card contract to channels a STATELESS single-card
+# validator cannot see, narrowing the gap to an actively-malicious worker:
+#   - mantissa quantization: a public numeric metric may not carry an
+#     attacker-controlled high-precision payload (max 6 decimals);
+#   - cross-release differencing: within one explicit analysis scope, two
+#     released totals must not differ by a protected small cell.
+_MAX_PUBLIC_METRIC_DECIMALS = 6
 from pi_agent.goals.approval import ProposalApprovalError, StepProposal
 from pi_agent.worker.commands import get_command_spec
 
@@ -88,9 +103,13 @@ class GoalState:
 class GoalStore:
     """Filesystem-backed goal store for the PC1/PC2 goal loop."""
 
-    def __init__(self, root: str | Path) -> None:
+    def __init__(self, root: str | Path, cross_scope_budget: "object | None" = None) -> None:
         self.root = Path(root).resolve()
         self.root.mkdir(parents=True, exist_ok=True)
+        # Optional cross-scope disclosure budget (scope_lattice.CrossScopeBudget):
+        # when supplied, the constitutive gate also enforces the refinement-lattice
+        # guard across goals (Proposition 2). Default None preserves existing behavior.
+        self._cross_scope_budget = cross_scope_budget
         # [SECURITY][Risk:High][Scope:goal_store_concurrency]
         # The store is read-modify-write over JSON/JSONL files and is driven by a
         # threaded HTTP server (and possibly several processes sharing the dir).
@@ -219,6 +238,17 @@ class GoalStore:
         )
 
         public_event = event.to_public_dict()
+        # [SECURITY][Risk:High][Scope:constitutive_release_gate]
+        # Disclosure-control is constitutive of event existence: the FULL release
+        # contract (small-cell suppression, positive table-column allowlist,
+        # complement-differencing guard, PHI key/text denylist) must hold for any
+        # card/report to enter the append-only ledger -- not only the envelope's
+        # PHI/text scan. A failing payload raises before the write, so no
+        # disclosure-unsafe public event can exist in the ledger.
+        validate_public_release(public_event)
+        # Ledger-level guards (cross-card / temporal) that the per-card contract
+        # cannot see; close the mantissa + cross-release covert channels (E6).
+        self._ledger_disclosure_guards(goal.goal_id, public_event)
         path = self._events_path(goal.goal_id)
         with path.open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(public_event, ensure_ascii=False, sort_keys=True) + "\n")
@@ -226,6 +256,91 @@ class GoalStore:
             os.fsync(handle.fileno())
         self._write_goal(replace(goal, last_public_seq=seq, last_public_event_id=event.event_id))
         return event
+
+    def _ledger_disclosure_guards(self, goal_id: str, public_event: dict[str, Any]) -> None:
+        """Cross-card / temporal disclosure guards the per-card contract cannot see.
+
+        Enabled by the append-only ledger: closes the metric-mantissa and
+        cross-release-differencing covert channels (E6), extending the guarantee
+        toward an actively-malicious worker. Raises PublicReleaseError on a
+        violation so the event never enters the ledger.
+        """
+        payload = public_event.get("public_payload")
+        if not isinstance(payload, dict):
+            return
+
+        # (b) mantissa quantization over the WHOLE public payload (DataAnalysisCard
+        # metrics/tables AND PublicReportCard sections/charts): no public numeric
+        # value may carry an attacker-controlled high-precision payload.
+        def _scan_precision(value: Any, where: str) -> None:
+            if isinstance(value, dict):
+                for key, child in value.items():
+                    _scan_precision(child, f"{where}.{key}")
+            elif isinstance(value, (list, tuple)):
+                for index, child in enumerate(value):
+                    _scan_precision(child, f"{where}[{index}]")
+            elif isinstance(value, float) and not isinstance(value, bool):
+                if math.isfinite(value) and round(value, _MAX_PUBLIC_METRIC_DECIMALS) != value:
+                    raise PublicReleaseError(f"public_release_blocked:over_precise_metric:{where}")
+
+        # Scope the scan to the released aggregate artifacts (card AND report),
+        # not the envelope (whose timestamps are legitimately high-precision).
+        for _k in ("public_card", "public_report"):
+            _sub = payload.get(_k)
+            if isinstance(_sub, dict):
+                _scan_precision(_sub, f"$.{_k}")
+
+        # (c) cross-release differencing: within one EXPLICIT analysis scope, a
+        # newly released total (int OR float) must not differ from a prior released
+        # total of the same name by a protected small cell. Scope-relabel/omission
+        # and cross-name evasion are bounded by the A1 single-egress + server-bound
+        # scope assumption (see paper limitations).
+        card = payload.get("public_card")
+        if not isinstance(card, dict):
+            return
+        scope = str(card.get("analysis_scope", "")).strip()
+        metrics = card.get("metrics")
+        if not scope or not isinstance(metrics, dict):
+            return
+
+        def _numeric_total(v: Any) -> float | None:
+            if isinstance(v, bool) or not isinstance(v, (int, float)):
+                return None
+            return float(v) if math.isfinite(v) else None
+
+        totals = {k: _numeric_total(v) for k, v in metrics.items() if k in _TOTAL_METRIC_NAMES}
+        totals = {k: v for k, v in totals.items() if v is not None}
+        if not totals:
+            return
+
+        # Cross-scope refinement-lattice budget (optional; Proposition 2). Closes the
+        # cross-scope nested-predicate differencing channel across goals.
+        if self._cross_scope_budget is not None:
+            from pi_agent.contracts.scope_lattice import parse_scope
+            atoms = parse_scope(card.get("analysis_scope"))
+            if atoms is not None:
+                for name, value in totals.items():
+                    if not self._cross_scope_budget.check_and_record(atoms, value):
+                        raise PublicReleaseError(
+                            f"public_release_blocked:cross_scope_differencing:{name}"
+                        )
+
+        for prior in self.read_events(goal_id):
+            prior_payload = prior.get("public_payload", {})
+            prior_card = prior_payload.get("public_card") if isinstance(prior_payload, dict) else None
+            if not isinstance(prior_card, dict):
+                continue
+            if str(prior_card.get("analysis_scope", "")).strip() != scope:
+                continue
+            prior_metrics = prior_card.get("metrics", {})
+            if not isinstance(prior_metrics, dict):
+                continue
+            for name, new_value in totals.items():
+                prior_value = _numeric_total(prior_metrics.get(name))
+                if prior_value is not None and 0 < abs(new_value - prior_value) < COUNT_SUPPRESSION_THRESHOLD:
+                    raise PublicReleaseError(
+                        f"public_release_blocked:cross_release_differencing:{scope}.{name}"
+                    )
 
     def propose_step(self, goal_id: str, *args: Any, **kwargs: Any) -> StepProposal:
         with self._mutation_lock():

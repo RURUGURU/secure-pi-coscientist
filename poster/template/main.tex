@@ -1,0 +1,340 @@
+% KAIA 2026 Full Paper -- Secure PI Co-Scientist
+% Build: tectonic main.tex   (or pdflatex+bibtex+pdflatex x2)
+% kaia.cls + ama.bst from the KAIA author guidelines; references.bib is ours.
+% Body is 2-8 pages excluding references + the one-page summary (full-paper track).
+% TODO(authors): single-blind -> put real author names + affiliations below.
+
+\documentclass[nouppercase]{kaia}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, fit, shapes.geometric, backgrounds, calc}
+
+\title{Releasable Is Citable: A Disclosure-Control Ontology for Closed-World Citation Admissibility in a Secure Co-Scientist Workflow}
+
+\author{First Author}{a}
+\author{Second Author}{a}
+\affiliation{Department, Affiliation, City, Country, \{author1, author2\}@email.com}{a}
+
+\begin{document}
+
+\maketitle
+\begin{abstract}
+A language-model co-scientist over private clinical data faces two risks usually treated separately: leaking disclosure-unsafe content, and citing evidence it never had (hallucinated grounding). We unify both in one declarative ontology over an append-only agent-workflow ledger. (i)~A \emph{constitutive} disclosure gate: passing statistical disclosure control (small-cell suppression, a column allowlist, a complement-differencing guard, a PHI denylist) is the precondition for an event to \emph{exist} in the ledger; a failed release leaves only a typed rejection event. (ii)~An identity, \emph{release is cite}: because the gate is the sole egress, the released set is complete, so it \emph{is} the closed world a model may cite --- making closed-world citation admissibility sound and reasoner-free (a soundness proposition under an explicit single-egress assumption, not a deep theorem). We encode the gate in SHACL and show by a $10{,}000$-card fuzz (0 false-accepts) that the encoding is faithful to the deployed validator; admissibility is depth-invariant by construction; a local LLM runs end-to-end; and a red-team shows the ledger closes covert channels a stateless validator cannot (a high-precision mantissa, same-scope cross-release differencing), narrowing the gap toward a malicious worker (cross-name relabel, scope omission, and a categorical-identifier channel remain). A differencing attack recovers $30/30$ small cells against the per-card contract versus $0/30$ at the ledger gate (naive Laplace DP still leaks); a decoupled disclosure$+$grounding baseline admits $6/10$ ungrounded citations the coupling blocks ($0/10$); and a cross-scope proposition bounds pairwise comparable-scope differencing across a shared log. The contribution is \emph{ontological and model-agnostic} --- our classifier is an illustrative stand-in, with no clinical-efficacy claim. System and all experiments are open-source.
+\end{abstract}
+\begin{keywords}
+Ontology, Agent workflow, Provenance, Hallucination, Statistical disclosure control
+\end{keywords}
+
+\section{Introduction}
+Language models are increasingly deployed as ``co-scientists'' that run a \emph{workflow} --- propose a step, get it approved, execute it, record the result, iterate --- to analyze data and refine hypotheses \cite{coscientist-2025,biodisco-2025}. On private clinical data this workflow must satisfy two hard constraints at once. It must not \emph{leak}: raw records, identifiers, paths, or unsafe aggregates must never cross the trust boundary \cite{hipaa-deid-2024,patient-privacy-2025}. And it must not \emph{hallucinate}: a claim presented as evidence-backed but citing evidence the system never had is a direct safety risk \cite{medhall-found-2025,medhallu-2025}.
+
+These two constraints are normally handled by separate machinery. Statistical disclosure control (SDC) and de-identification decide what may be \emph{released} \cite{sacro-2025,hipaa-deid-2024,kanon-attack-2025}; grounding and attribution methods separately try to keep claims faithful \cite{ontokg-clinqa-2026,ais-2023,sourcecheckup-2025,licensing-oracle-2025}. Provenance/plan ontologies (PROV-O, P-Plan, RO-Crate, PROV-AGENT \cite{prov-agent-2025}, EP-Plan \cite{epplan-2019}) record what a workflow did --- even online --- but \emph{descriptively}: none conditions an event's existence on a disclosure check, so they would record a disclosure-unsafe artifact. A clinical co-scientist thus composes independent mechanisms and hopes the composition is safe.
+
+We observe that on a private-data boundary the two questions are the same question. We study a deployed two-machine secure co-scientist: an untrusted \emph{worker} holds the private data and a local model and emits only aggregate cards; a \emph{coordinator} drives an append-only, typed \emph{event ledger} --- entries are immutable once written, only appended (goal $\rightarrow$ proposed step $\rightarrow$ human approval $\rightarrow$ result/event). Two design moves bind release and citation together:
+
+\noindent\textbf{(1) A constitutive disclosure gate (\S\ref{sec:ontology}).} Passing the disclosure contract is not an after-the-fact check but the \emph{condition for the event to exist}: a card that fails produces no card event, only a typed \texttt{release\_validation\_failed}/\texttt{insufficient\_evidence} event. By construction the ledger cannot contain a disclosure-unsafe artifact.
+
+\noindent\textbf{(2) Release is cite (\S\ref{sec:identity}).} Because the boundary is the only channel out of the worker, the released set is \emph{complete} --- nothing citable exists outside it --- so it \emph{is} the closed world the model may cite, and grounding reduces to a reasoner-free set-membership check, sound by construction under a single-egress assumption. The unit of release equals the unit of citation.
+
+\noindent\textbf{Contributions.} (i) an event-ledger ontology where release-admissibility is \emph{constitutive} of event existence (enforced at the append boundary), unlike descriptive provenance ontologies (\S\ref{sec:ontology}); (ii) the \emph{release is cite} identity --- under a single-egress assumption the released set is the complete closed world, making citation admissibility sound and reasoner-free (a soundness proposition, not a deep theorem; \S\ref{sec:identity}, \S\ref{sec:e9}); (iii) admissibility depth-invariant by construction (\S\ref{sec:scale}); (iv) an offline-verifiable, content-addressed evidence card (\S\ref{sec:card}); (v) \emph{ledger-level} guards (mantissa quantization; a cross-release guard lifting the intra-card complement check to cross-release scope) that close four red-teamed covert-channel variants a stateless validator cannot (\S\ref{sec:e6}); (vi) a faithful SHACL encoding ($10{,}000$-card fuzz), an end-to-end run with a trained model and a live LLM, a measured differencing-leakage / privacy--utility curve vs.\ DP, and a decoupled baseline (\S\ref{sec:exp}); and (vii) a cross-scope disclosure budget over a refinement lattice with a composition proposition (Prop.~2) bounding pairwise comparable-scope differencing (\S\ref{sec:budget}, \S\ref{sec:e10}). We claim no novelty in runtime \emph{enforcement} (reference monitors / IFC already provide it \cite{maris-2025,ifc-agents-2025,agentspec-2026}), and the ledger guards reuse classical primitives \cite{query-auditing-2000,lsb-dp-2012}; the contribution is the \emph{ontological coupling} of disclosure control and citation grounding.
+
+\section{System and Threat Model}\label{sec:setting}
+
+\begin{figure*}[t]
+\centering
+\resizebox{0.88\textwidth}{!}{%
+\begin{tikzpicture}[font=\small, >={Stealth[round]}, node distance=6mm,
+  box/.style={draw=black!55, rounded corners, align=center, inner sep=3pt, font=\footnotesize, fill=white, text width=29mm, minimum height=8.5mm},
+  gate/.style={draw=blue!60!black, very thick, rounded corners, align=left, inner sep=6pt, fill=blue!7, text width=46mm},
+  good/.style={draw=green!55!black, rounded corners, align=center, fill=green!12, font=\footnotesize, text width=35mm, minimum height=11mm},
+  bad/.style={draw=red!65!black, rounded corners, align=center, fill=red!9, font=\footnotesize, text width=32mm, minimum height=9mm},
+  dec/.style={draw=orange!70!black, diamond, aspect=2.3, align=center, inner sep=0pt, font=\scriptsize, fill=yellow!20, text width=17mm},
+  lbl/.style={font=\scriptsize, align=center}]
+% --- worker (private) ---
+\node[box] (data) {private data\\(images / EHR)};
+\node[box, below=2.4mm of data] (llm) {local LLM\\(llama.cpp)};
+\node[box, below=2.4mm of llm] (addon) {analysis modules\\$\Rightarrow$ aggregate cards};
+% --- gate straddling the trust boundary ---
+\node[gate, right=24mm of llm] (gate) {\textbf{constitutive disclosure gate}\\[1pt]\scriptsize
+  $\checkmark$ small-cell suppression ($n\!\ge\!\tau$)\\
+  $\checkmark$ positive column allowlist\\
+  $\checkmark$ complement-differencing guard\\
+  $\checkmark$ PHI key / text denylist};
+\draw[->, thick] (data.east) -- (data-|gate.west);
+\draw[->, thick] (llm.east) -- node[lbl, above, pos=0.68]{candidate\\cards} (llm-|gate.west);
+\draw[->, thick] (addon.east) -- (addon-|gate.west);
+% --- coordinator (public) ledger = citable set ---
+\node[good, right=40mm of gate] (cit) {\textbf{Coordinator ledger} $\mathcal{R}$\\append-only $=$\\\textbf{closed citable set}};
+\draw[->, line width=1pt, green!50!black] (gate.east) -- node[lbl, above]{pass $\Rightarrow$}
+   node[lbl, below, green!45!black]{\itshape release \textbf{is} cite} (cit.west);
+% --- rejection path ---
+\node[bad, below=10mm of gate] (wh1) {\textbf{rejection event}\\(no card event in $\mathcal{R}$)};
+\draw[->, red!60!black] (gate.south) -- node[lbl, right]{fail} (wh1.north);
+% --- admissibility ---
+\node[box, below=11mm of cit, text width=32mm] (hyp) {LLM hypothesis\\cites $r_1,\dots,r_n$};
+\draw[->] (cit.south) -- node[lbl, right]{evidence} (hyp.north);
+\node[dec, below=7mm of hyp] (d) {all $r_i\!\in\!\mathcal{R}$?};
+\draw[->] (hyp.south) -- (d.north);
+\node[good, left=13mm of d, text width=24mm, minimum height=8mm] (admit) {\textbf{ADMIT}\\released to user};
+\node[bad, right=13mm of d] (wh2) {\textbf{WITHHELD}\\\texttt{insufficient\_evidence}};
+\draw[->, green!50!black] (d.west) -- node[lbl, above]{yes} (admit.east);
+\draw[->, red!60!black] (d.east) -- node[lbl, above]{no} (wh2.west);
+% --- shaded trust zones (background) + boundary line ---
+\begin{scope}[on background layer]
+  \node[fill=red!4, draw=red!25, dashed, rounded corners, fit=(data)(llm)(addon),
+        inner sep=9pt, label={[font=\bfseries\footnotesize, red!55!black]above:Untrusted worker (private)}] (wz) {};
+  \node[fill=green!4, draw=green!30, dashed, rounded corners, fit=(cit)(hyp)(d)(admit)(wh2),
+        inner sep=10pt, label={[font=\bfseries\footnotesize, green!45!black]above:Coordinator (public)}] (cz) {};
+  \coordinate (bx) at ($(wz.east)!0.16!(gate.west)$);
+  \draw[red!45!black, dashed, line width=0.7pt] ($(bx|-wz.north)$) -- ($(bx|-wz.south)+(0,-7mm)$);
+  \node[lbl, red!55!black, anchor=north] at ($(bx|-wz.south)+(0,-7.5mm)$) {single egress (A1)};
+\end{scope}
+\end{tikzpicture}}
+\caption{The secure co-scientist workflow. A candidate aggregate card becomes a ledger event \emph{only} if it passes the constitutive disclosure gate (the full release contract, enforced at the append boundary); otherwise no card event is written (the coordinator emits a typed rejection event). The append-only ledger is therefore exactly the closed set of references a model may cite, and a hypothesis is admitted iff every cited reference resolves into it. The identity holds under assumptions A1--A2 (\S\ref{sec:identity}); E1 stress-tests the encoding's safety-critical direction (the SHACL contract never under-blocks the checker), finding 0 false-accepts.}
+\label{fig:arch}
+\end{figure*}
+
+\textbf{Roles and workflow.} The untrusted \emph{worker} stores the private dataset and runs a local model plus deterministic \emph{analysis modules} that compute \emph{aggregate} results; the \emph{coordinator} drives the loop and never sees private data. The loop is recorded as an append-only ledger of \emph{typed} public events (\texttt{step\_result\_card}, \texttt{llm\_public\_event}, \texttt{final\_report\_ready}, and rejection events \texttt{release\_validation\_failed}/\texttt{insufficient\_evidence}). Only validated public artifacts cross worker$\rightarrow$coordinator (a \texttt{DataAnalysisCard}, \texttt{PublicReportCard}, or \texttt{PublicEventEnvelope}); raw rows, identifiers, paths, weights, and raw model text never cross. The coordinator grounds the model only in released references through a fixed envelope.
+
+\textbf{Adversary.} We target an \emph{honest-but-buggy} worker (and a hallucination-prone model): code that may \emph{accidentally} place PHI in a public card or cite evidence never released; the defender's goal is that neither reaches the coordinator. We do \emph{not} primarily defend an actively malicious worker laundering information through legal-looking aggregates --- \S\ref{sec:e6}--\S\ref{sec:budget} narrow exactly those channels. The disclosure gate is the trusted computing base; rather than assume it correct, we test it against an independent declarative encoding (\S\ref{sec:e1}).
+
+\section{The Event-Ledger Ontology}\label{sec:ontology}
+The ledger is governed by a typed event vocabulary, and the disclosure-control contract is woven into \emph{event existence}: the append operation runs the \emph{full} release contract (all four rules below) on every card/report payload and raises before the write on any violation, so a disclosure-unsafe public artifact cannot exist in the ledger. Release-admissibility is thus \emph{constitutive} of event existence, not descriptive. The load-bearing invariant is that no unsafe card event is \emph{written}; emitting a typed rejection event (\texttt{worker\_protocol\_error}, \texttt{release\_validation\_failed}, or \texttt{insufficient\_evidence}, depending on the stage) is a best-effort coordinator behavior. This is the precise point of departure from provenance/plan ontologies: PROV-O, PROV-AGENT \cite{prov-agent-2025}, and EP-Plan \cite{epplan-2019} record workflow steps descriptively (PROV-AGENT even online) and would record an unsafe artifact; EP-Plan attaches policy as accountability metadata, not an existence gate. (We use ``constitutive'' in the speech-act sense as framing, not as a borrowed result.)
+
+The contract comprises four rules. \emph{Small-cell suppression}: any count must be $0$, the literal \texttt{suppressed}, or $\ge\tau$; values in $(0,\tau)$ are protected. $\tau$ is a \emph{policy parameter} (default $5$; agency practice often $\approx 10$--$11$ \cite{sacro-2025}); it is not $k$-anonymity nor DP. \emph{Positive table-column allowlist}: a count-table row carries a count \texttt{n} and may contain only a count column, an allowlisted categorical key (matching a public-key pattern), or a whitelisted numeric metric --- any other column is rejected. \emph{Intra-card complement-differencing guard}: within one card, a total minus a \texttt{missing\_X} count must not be a small cell (cross-card is out of scope; \S\ref{sec:lim}). \emph{PHI denylist}: keys and text are screened against full sensitive-key/text pattern sets (identifiers, MRN/accession, dates of birth, phones, emails, DICOM UIDs, absolute/UNC paths, file URIs, bearer tokens, image filenames). We encode the contract in SHACL (core $+$ SHACL-SPARQL), validate it against the deployed checker (\S\ref{sec:e1}), and ablate it rule-by-rule (\S\ref{sec:e7}), showing each is load-bearing.
+
+\section{Release Is Cite}\label{sec:identity}
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[font=\footnotesize, >={Stealth[round]},
+  inp/.style={align=left, text width=27mm, inner sep=2pt},
+  ver/.style={align=center, text width=15mm, inner sep=1pt},
+  obox/.style={rounded corners, align=center, text width=21mm, inner sep=2.5pt, line width=0.7pt},
+  okb/.style={obox, draw=green!55!black, fill=green!11},
+  nob/.style={obox, draw=red!60!black, fill=red!9},
+  sec/.style={font=\bfseries, text=black!70},
+  thin/.style={->, black!35, line width=0.5pt}]
+% --- RELEASE ---
+\node[sec, anchor=west] (hR) at (0,0) {RELEASE \mdseries\textcolor{black!45}{\footnotesize(card $\to$ ledger)}};
+\node[inp, anchor=north west] (i1) at ($(hR.south west)+(0,-1mm)$) {safe \textbf{class-balance} card\\{\scriptsize $400$ rows $\cdot$ imbalance $8.7$}};
+\node[ver, right=4mm of i1, text=green!50!black] (v1) {{\large$\checkmark$}\\{\scriptsize passes}};
+\node[okb, right=4mm of v1] (o1) {enters $\mathcal{R}$\\\textbf{citable}};
+\node[inp, anchor=north west] (i2) at ($(i1.south west)+(0,-3.5mm)$) {card with a cell \texttt{n{=}3}\\{\scriptsize protected small cell}};
+\node[ver, right=4mm of i2, text=red!60!black] (v2) {{\large$\times$}\\{\scriptsize\texttt{small\_count}}};
+\node[nob, right=4mm of v2] (o2) {\textbf{rejected}\\not in $\mathcal{R}$};
+% --- CITE ---
+\node[sec, anchor=north west] (hC) at ($(i2.south west)+(0,-4.5mm)$) {CITE \mdseries\textcolor{black!45}{\footnotesize(hypothesis $\to$ admit\,/\,withhold)}};
+\node[inp, anchor=north west] (i3) at ($(hC.south west)+(0,-1mm)$) {\textbf{H1} cites\\{\scriptsize[\,\texttt{class-balance}\,]}};
+\node[ver, right=4mm of i3, text=green!50!black] (v3) {{\large$\checkmark$}\\{\scriptsize all in $\mathcal{R}$}};
+\node[okb, right=4mm of v3] (o3) {\textbf{ADMIT}};
+\node[inp, anchor=north west] (i4) at ($(i3.south west)+(0,-3.5mm)$) {\textbf{H2} cites\\{\scriptsize[\,\texttt{class-balance},\\\emph{subgroup-metrics}\,]}};
+\node[ver, right=4mm of i4, text=red!60!black] (v4) {{\large$\times$}\\{\scriptsize 2nd unreleased}};
+\node[nob, right=4mm of v4] (o4) {\textbf{WITHHELD}\\{\scriptsize insufficient evidence}};
+\foreach \i/\v/\o in {i1/v1/o1,i2/v2/o2,i3/v3/o3,i4/v4/o4}{
+  \draw[thin] (\i.east) -- (\v.west); \draw[thin] (\v.east) -- (\o.west);}
+\end{tikzpicture}
+\caption{\textbf{Worked example} on real card types and numbers from the running system (RetinaMNIST), exercised through the gate and the closed-world admissibility check. \emph{Release}: a safe class-balance card enters $\mathcal{R}$; a card carrying a small cell ($n{=}3$) is rejected and never becomes an event. \emph{Cite}: a hypothesis is admitted iff \emph{every} cited card id resolves in $\mathcal{R}$, so H2's single unreleased reference withholds the whole claim.}
+\label{fig:example}
+\end{figure}
+Let $\mathcal{R}$ be the set of references that exist as released events in the ledger (card and event ids), resolved within the citing goal's event log. A hypothesis $h$ is admitted iff every cited reference resolves into $\mathcal{R}$ (Fig.~\ref{fig:example}):
+\begin{equation}
+\mathrm{admit}(h) \iff \forall\, r \in \mathrm{cites}(h):\; r \in \mathcal{R}.
+\end{equation}
+We state the soundness condition as a proposition under two explicit, checkable assumptions. \textbf{(A1)} the gate is the \emph{sole} egress channel for public evidence (a single egress chokepoint --- a deployment obligation that \S\ref{sec:e6} shows fails for an actively malicious worker); \textbf{(A2)} the admissibility check resolves every cited reference against the ledger, raising \texttt{insufficient\_evidence} on any unresolved one.
+
+\smallskip
+\noindent\textbf{Proposition 1 (Release-is-cite soundness).} \emph{Under A1 and A2, $\mathrm{admit}(h)$ holds iff every $r\in\mathrm{cites}(h)$ is the id of a released event that passed the disclosure gate. Equivalently, no disclosure-unsafe or unreleased reference is ever admitted.}
+
+\noindent\textbf{Proof (by construction).} By the constitutive gate (\S\ref{sec:ontology}) an event enters the ledger $L$ only if it passes the full release contract, so every $r\in\mathcal{R}$ (the card and event ids in $L$) is disclosure-passed. By A1 no public evidence exists outside $L$, hence outside $\mathcal{R}$. By A2 the check admits $h$ iff every cited $r$ resolves in $L$, i.e.\ $r\in\mathcal{R}$. Chaining: $\mathrm{admit}(h)\iff \forall r\in\mathrm{cites}(h),\,r\in\mathcal{R}\iff$ every cited $r$ is a released, disclosure-passed node. A disclosure-unsafe card is never in $\mathcal{R}$ (gate), and an unreleased $r$ is rejected (A2); neither is admitted. $\square$
+
+\smallskip
+This is a soundness statement, not a deep theorem: given A1--A2 it is immediate, and the contribution is \emph{identifying the disclosure boundary as the closed world}. The two assumptions play distinct roles: the constitutive gate together with A2 give \emph{soundness} (no disclosure-unsafe or unreleased reference is ever admitted), while A1 gives \emph{completeness} of the closed world (nothing citable exists outside $\mathcal{R}$, so absence from $\mathcal{R}$ is decisively ungroundedness, not open-world ignorance) --- A1 is the load-bearing closed-world assumption, A2 the resolution discipline. E9 (\S\ref{sec:e9}) measures the gap a decoupled design leaves when the coupling is dropped. Unlike open-world KG grounding, where absence of a triple is not falsehood, \emph{absence from $\mathcal{R}$ is ungroundedness}: the released set and the citable set are one object.
+
+This is reference grounding, not claim faithfulness: this identity says nothing about whether the cited card's prose or statistics are correct (\S\ref{sec:e3}). The nearest preventive gate, the Licensing Oracle \cite{licensing-oracle-2025}, also validates against a structured knowledge base via SHACL and abstains on unvalidated claims --- behaviorally close to ours --- but its citable set is a fixed/general knowledge base with \emph{no disclosure-control boundary}, so it is not defined by what may be released; GSAR \cite{gsar-2026} and ClaimVer \cite{claimver-2024} ground against open-world KGs, where absence is ambiguous. Here the closed world \emph{is} the disclosure-controlled release, so absence is decisively ungroundedness.
+
+\section{A Workflow-Scale, Reasoner-Free Property}\label{sec:scale}
+Two consequences matter for a real workflow. \textbf{Depth-invariance.} Admissibility is re-decided as set membership at every hop, so it is depth-invariant \emph{by construction} (memoryless in hop count); an admit/withhold sanity check stays $100\%$ accurate at depths $D\in\{2,5,10,20,40\}$ (two cases per depth, corroborating the memoryless argument; \S\ref{sec:e2}), in contrast to reported attribution degradation over long deep-research chains \cite{cited-not-verified-2026}. \textbf{Cost.} The decision is $O(|\mathrm{cites}(h)|\times|\mathcal{R}|)$ set membership and needs no description-logic reasoner --- the per-output cost that \cite{ontoconstrained-2026} cites for leaving its OWL-DL verifier unimplemented. We report two regimes: the deployed store-path check re-reads the append-only ledger and is $O(|\mathcal{R}|)$ ($\approx 0.2$\,ms per released event; a few ms up to $\sim$0.1\,s per check at hundreds of events, Table~\ref{tab:latency}; cacheable to $O(1)$), while the isolated membership operation is $\approx 0.3\,\mu$s and flat. Either way it avoids a per-output DL reasoner call (a general-purpose OWL-DL call is hundreds of ms); a lightweight policy reasoner would be cheaper than that but still needs a description-logic fragment authored and maintained, which membership does not.
+
+\section{Offline-Verifiable Evidence Cards}\label{sec:card}
+Each released card is hashed over its canonical JSON (SHA-256), yielding a content id. A third party given only the public bundle recomputes each hash and re-runs the disclosure check, confirming ``release-safe \emph{and} citable'' offline (\S\ref{sec:exp}, C/D). Because the constitutive gate sees the whole ledger, it also enforces \emph{ledger-level} disclosure guards a stateless per-card validator cannot --- mantissa quantization (no high-precision numeric payload) and cross-release differencing (within one \texttt{analysis\_scope}, two released totals may not differ by a small cell) --- which close covert-channel variants (b) and (c) of \S\ref{sec:e6}. These store-gate guards sit outside the SHACL-audited per-card contract (cross-release is structurally impossible for a stateless per-card shape). The released events form an append-only ledger that already links source $\rightarrow$ aggregation $\rightarrow$ card $\rightarrow$ hypothesis; exporting it to a standard provenance vocabulary (PROV-O/RO-Crate) is a natural extension we leave to future work rather than claim as implemented.
+
+\section{A Cross-Scope Disclosure Budget}\label{sec:budget}
+The same-scope guard (\S\ref{sec:e6}) leaves two gaps: a worker can difference two totals over \emph{nested predicates} under different scope labels (even across goals), and widening the guard to ``any prior total'' would suppress genuinely independent re-analyses ($42.9\%$ collateral, \S\ref{sec:e8}). We address both with a budget over a refinement \emph{lattice} of server-bound predicate scopes (\texttt{filter:atom\&atom}). Comparability is decided \emph{semantically}, not lexically: scope $S$ refines $S'$ ($\mathrm{records}(S)\subseteq\mathrm{records}(S')$) iff every conjunct of $S'$ is implied by a conjunct of $S$ over the same attribute --- so \texttt{age>=60} refines \texttt{age>=50} (threshold dominance) and adding a conjunct refines (extra constraint). Atom-set superset is the special case for equality atoms but is unsound for ordered atoms, so we test thresholds and equalities analytically. The budget admits a released total only if it differs by $\ge\tau$ from every prior \emph{comparable} total over a single shared serialized log.
+
+\noindent\textbf{Proposition 2 (pairwise comparable-scope differencing bound).} \emph{Under the lattice budget with threshold $\tau$ over a single shared serialized log, no differencing of a \underline{single pair} of released totals over comparable scopes (equality/threshold predicates) reveals a record subset of size in $[1,\tau)$; this composes across any number of goals that share the log.}
+
+\noindent\textbf{Proof (immediate by construction).} If $S$ refines $S'$ then $c'-c=\lvert\mathrm{records}(S')\setminus\mathrm{records}(S)\rvert$ is a genuine subset count, and admission requires $\lvert c-c'\rvert\ge\tau$ for every comparable pair, so that subset has size $\ge\tau$. Because admission re-reads the shared log and checks \emph{all} prior comparable entries, adding goals cannot create a comparable pair within $\tau$; the invariant is preserved under composition. $\square$
+
+\noindent\textbf{Scope and honest limits.} The bound is exactly what the mechanism gives by construction (the Proposition-1 honesty bar) and \emph{only} covers a single comparable pair. Two limits, both measured in E10: \emph{(i)} a lexical atom-subset test would miss \texttt{age>=50} vs.\ \texttt{age>=60}, which the semantic refinement closes; \emph{(ii)} multi-release inclusion--exclusion over incomparable scopes is \underline{not} bounded (E10 reconstructs a cell of $3$ from four admitted scopes), as bounding arbitrary linear combinations is the differential-privacy problem --- a formal DP budget is future work. Composition also requires a single shared serialized log (one writer or external locking).
+
+\section{Evaluation}\label{sec:exp}
+\begin{figure*}[t]
+\centering
+\resizebox{0.93\textwidth}{!}{%
+\begin{tikzpicture}[font=\footnotesize,
+  panel/.style={rounded corners, align=left, text width=41mm, inner sep=5pt, minimum height=28mm, line width=0.9pt},
+]
+\def\tg#1{\colorbox{teal!72!black}{\textcolor{white}{\scriptsize\bfseries #1}}}
+\node[panel, draw=teal!60!black, fill=teal!6] (p1)
+  {{\color{teal!45!black}\bfseries\scriptsize GATE FIDELITY}\\[3pt]{\large\bfseries 0}\,false-accepts\\[3pt]
+   {\scriptsize\tg{E1} SHACL $\equiv$ validator (10k-card fuzz)}\\[2pt]
+   {\scriptsize\tg{E7} every rule load-bearing}};
+\node[panel, right=5mm of p1, draw=blue!60!black, fill=blue!6] (p2)
+  {{\color{blue!55!black}\bfseries\scriptsize GROUNDING ADMISSIBILITY}\\[3pt]{\large\bfseries 0}\,ungrounded reach coord.\\[3pt]
+   {\scriptsize\tg{E2} $0.3\,\mu$s $\cdot$ depth-invariant 2--40}\\[2pt]
+   {\scriptsize\tg{E9} decoupled 6/10 vs \textbf{0/10}}};
+\node[panel, right=5mm of p2, draw=red!60!black, fill=red!5] (p3)
+  {{\color{red!60!black}\bfseries\scriptsize DISCLOSURE GUARDS}\\[3pt]differencing {\large\bfseries 30/30$\to$0}\\[3pt]
+   {\scriptsize\tg{E6} 4/7 covert variants closed}\\[2pt]
+   {\scriptsize\tg{E10} cross-scope budget (Prop.\,2)}};
+\node[panel, right=5mm of p3, draw=green!55!black, fill=green!7] (p4)
+  {{\color{green!42!black}\bfseries\scriptsize END-TO-END \& AUDIT}\\[3pt]AUC {\large\bfseries 0.80} $\cdot$ {\large\bfseries 200/200}\\[3pt]
+   {\scriptsize\tg{E4} RetinaMNIST referable-DR}\\[2pt]
+   {\scriptsize\tg{C/D} tamper-evident}\\[2pt]
+   {\scriptsize\tg{E5} live LLM in the loop}};
+\end{tikzpicture}}
+\caption{\textbf{Results dashboard.} The evidence grouped by what it validates, with the headline number bold. \emph{Gate fidelity:} the SHACL encoding never under-blocks the production validator over a $10{,}000$-card fuzz, and each rule is load-bearing (E1, E7). \emph{Grounding admissibility:} no ungrounded hypothesis reaches the coordinator, the check is $\approx0.3\,\mu$s and depth-invariant, and it beats a decoupled baseline (E2, E9). \emph{Disclosure guards:} a measured differencing attack drops from $30/30$ to $0$, with covert and cross-scope channels closed (E6, E8, E10). \emph{End-to-end \& audit:} an illustrative model trains and releases safe cards that are content-addressed and tamper-evident, with a live LLM in the loop (E4, C/D, E5).}
+\label{fig:flow}
+\end{figure*}
+\textbf{Setup.} The validator and store are pure-Python (standard library only); the SHACL contract is checked with rdflib/pyshacl; the local model is served over an OpenAI-compatible llama.cpp endpoint. System, shapes, harness, and a content-addressed dataset manifest (sha256 $+$ license per artifact) are open-source, so every number is reproducible without credentialed data. Data are open/synthetic: RetinaMNIST \cite{medmnist-v2}, K-QA \cite{kqa}, MedHallu \cite{medhallu-2025} (on PubMedQA \cite{pubmedqa}). Timings are single-machine (Apple Silicon, Python 3.9); fuzz seeds 1000--1009, bootstrap/coverage seed 0.
+
+\subsection{E1: is the declarative encoding faithful to the gate?}\label{sec:e1}
+E1 tests \emph{encoding fidelity} (does the SHACL contract decide the same way as the production checker?), so a regulator can audit a released bundle independently of the production code. On a curated corpus the two agree on every case: 12/12 for the SHACL-core rules, 13/13 once the complement guard and PHI denylists are added as SHACL-SPARQL. We then property-test over $10{,}000$ random in-scope cards ($10$ seeds $\times 1000$). The safety-critical direction is that SHACL must never \emph{under-block}; because the SHACL PHI patterns are a deliberate over-approximation (e.g.\ \texttt{\textbackslash d}$\to$\texttt{[0-9]}, word boundaries dropped) they may over-block, which is safe. We observe \textbf{0 false-accepts}; on this distribution also 0 over-blocks (so two-sided agreement is $100\%$, mean and min across seeds). The cards exercise every reject branch (Fig.~\ref{fig:modeleval}, right). The fuzzer earned its keep: an early run surfaced a single float-handling bug (two divergent cards) --- the checker applies complement-differencing only to \emph{integer} counts while the shape used a float-inclusive test --- now fixed.
+
+\subsection{E2: is admissibility sound and cheap?}\label{sec:e2}
+Driving the production store, all six designed admit/withhold cases behave as specified; across $4000$ random citation mixes (released $+$ fabricated ids) the decision matches the ground truth (admit iff all cited refs resolve) on all $4000$; with the gate on, 0 of 3 ungrounded hypotheses reach the coordinator (vs.\ all 3 with the gate off). Store-path latency grows linearly with $|\mathcal{R}|$ (Table~\ref{tab:latency}; it re-reads the ledger and is cacheable to $O(1)$). Isolating the decision, a membership check is $\approx 0.3\,\mu$s and flat, whereas an off-the-shelf OWL-DL reasoner call (HermiT via owlready2) costs a JVM/startup floor of $\approx 214$\,ms plus classification growing into the hundreds of ms at thousands of individuals (Fig.~\ref{fig:latency}; machine-dependent). We claim no single ratio --- only that admissibility avoids \emph{any} per-output DL reasoner call.
+
+\begin{table}[h]
+\begin{center}
+\begin{tabular}{|r|c|c|}
+\hline
+released events & admit ($\mu$s) & withhold ($\mu$s) \\
+\hline\hline
+10  & 2138  & 2069 \\
+100 & 19764 & 19944 \\
+500 & 99100 & 99170 \\
+\hline
+\end{tabular}
+\end{center}
+\caption{E2: per-check latency grows linearly with the ledger; no DL reasoner. (Store path; includes ledger read.)}
+\label{tab:latency}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.92\linewidth]{figures/latency}
+\caption{Admissibility cost (log--log): closed-world membership ($\approx0.3\,\mu$s, flat) vs.\ an OWL-DL reasoner call (HermiT; dashed $=\approx214$\,ms startup floor, total growing with ontology size). Representative best-of-3 run; machine-dependent. The point is avoiding a per-output reasoner call (E2).}
+\label{fig:latency}
+\end{figure}
+
+\subsection{E3: does a shallow grounding test suffice?}\label{sec:e3}
+Treating MedHallu \texttt{Knowledge} as released evidence, a transparent lexical attestation score does \emph{not} separate ground-truth from hallucinated answers: AUC $=0.47$ (95\% CI $0.45$--$0.49$, $n{=}1000$) --- below chance, because hallucinated answers reuse the evidence's own vocabulary. This is a \emph{positive} result for the design: the defensible guarantee is \emph{structural reference grounding} (\S\ref{sec:identity}), and free-text faithfulness must be delegated to a separate layer (NLI or a clinician).
+
+\subsection{C/D: third-party audit and the price of suppression}
+Content addressing catches 200/200 single-cell tampers by hash and 200/200 small-cell tampers by re-validation, with 200/200 offline replay. Because suppression is all-or-nothing per table (to block differencing), grounding coverage is steeply data-dependent (Table~\ref{tab:cov}, Fig.~\ref{fig:coverage}): one rare class suppresses the whole table, so coverage rises from $1.25\%$ at $N{=}20$ to $76\%$ at $N{=}5000$ --- the price the disclosure boundary charges for grounding, falling with evidence volume.
+
+\begin{table}[h]
+\begin{center}
+\begin{tabular}{|r|c|}
+\hline
+samples $N$ & tables released in full \\
+\hline\hline
+20   & 1.25\% \\
+200  & 21.5\% \\
+1000 & 46.5\% \\
+5000 & 76.2\% \\
+\hline
+\end{tabular}
+\end{center}
+\caption{D: coverage vs.\ suppression for a skewed 8-class table.}
+\label{tab:cov}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.92\linewidth]{figures/coverage}
+\caption{Grounding coverage vs.\ dataset size under all-or-nothing small-cell suppression (D).}
+\label{fig:coverage}
+\end{figure}
+
+\subsection{E4: end-to-end on a trained model}\label{sec:e4}
+The worker trains a referable-DR classifier (grade $\geq 2$) on RetinaMNIST ($n_{\text{test}}{=}400$): test AUC $0.80$ (bootstrap 95\% CI $0.75$--$0.84$; Fig.~\ref{fig:modeleval}, left). The model is an illustrative stand-in (logistic regression on raw pixels); the contract, not the AUC, is the contribution. All five aggregate card types it emits (seven instances: class balance per split, split-leakage $=0$, model metrics, subgroup accuracy, error analysis) are release-admissible. A 40-patient cohort produces a real small cell ($n{=}3$): the raw table is blocked and the suppressed card passes.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.84\textwidth]{figures/modeleval}
+\caption{Left (E4): referable-DR ROC with a bootstrap 95\% CI band (AUC $0.80$; illustrative model). Right (E1): a representative reason distribution over the $10{,}000$-card multi-seed fuzz, which had $0$ false-accepts (SHACL never under-blocks the checker).}
+\label{fig:modeleval}
+\end{figure*}
+
+\subsection{E5: a model in the loop}\label{sec:e5}
+(i) \emph{Output-side withholding}: a scripted backend emits adversarial hypotheses through the real orchestration (ideator, critic, evolve, boundary checked at every hop); the clean hypothesis is released while hypotheses carrying PHI or a private path are withheld (all four designed cases). (ii) A \emph{live} local model (Qwen2.5-0.5B via llama.cpp) exercises the released path and pre-invocation blocking: its hypotheses complete only as release-safe text ($3/3$, clean trace), and a PHI-bearing objective is blocked before the model is invoked. We do not claim the live model was steered into emitting PHI (prompt-injection is future work); the orchestration and boundary are the deployed ones.
+
+\subsection{E6: red-teaming the privacy scope}\label{sec:e6}
+Attacking as a malicious worker, three covert channels pass a \emph{stateless} per-card contract: (a) an identifier in an allowlisted categorical value (the public-key field admits 64 chars, no keyword trigger); (b) bits in a high-precision metric mantissa (e.g.\ \texttt{auc}=$0.8765432109$); (c) cross-release differencing --- two cards with \texttt{n\_rows}=$100$ and $97$ each pass but imply a cell of $3$. The append-only ledger lets the constitutive gate enforce \emph{ledger-level} guards a single-card validator cannot, and we sweep orthogonal variants rather than a single witness: a mantissa-quantization rule (max $6$ decimals) blocks (b) in \emph{both} a \texttt{DataAnalysisCard} metric/table and a \texttt{PublicReportCard} section, and a cross-release-differencing guard blocks (c) for same-name \emph{integer and float} totals within one explicit \texttt{analysis\_scope} --- four blocked variants, with accidental leaks (an \texttt{MRN:} keyword, a small cell, a free-text column) still blocked. We report the residuals honestly: cross-\emph{name} relabel (\texttt{n\_rows} then \texttt{n\_total}) and scope omission/relabel evade the guard --- bounded by the A1 single-egress and a server-bound-scope assumption --- and the categorical-identifier channel (a) is content-indistinguishable and needs a per-column value allowlist. The guard also has a coverage cost: a legitimate same-scope re-analysis whose total moves by $1$--$4$ is rejected (exact re-runs and moves $\ge\tau$ pass; both recorded in unit tests). These store-gate guards are exercised by E6 and unit tests but are \emph{not} part of the SHACL contract a third party re-validates (E1) --- cross-release is inherently impossible for a stateless per-card shape. The cross-release guard is only possible because the ledger retains prior releases.
+
+\subsection{E8: a measured differencing-leakage / privacy--utility curve}\label{sec:e8}
+To replace the three hand-built E6 witnesses with a \emph{measured} leakage rate, we run a realistic multi-release workload ($12$ cohorts $\times\,7$ progressively-filtered releases $=84$ attempted releases; $30$ differencing-exploitable small cells $<\tau{=}5$) and let an attacker difference released same-scope totals (Fig.~\ref{fig:leakage}). Configs A (per-card contract only) and B (the constitutive store gate) drive the \emph{real} code; a faithful guard re-implementation (asserted equal to the store at $\tau{=}5$) draws the $\tau$-sweep. The per-card contract leaks $30/30$ small cells --- each a difference of two individually-safe totals, invisible to a stateless check --- while the ledger gate leaks $0/30$ at a $30\%$ release-suppression rate; across $\tau$ leakage stays $0$ as coverage degrades gracefully ($89\%\!\to\!55\%$). On this nested-filtering workload every suppressed release would itself leak a small cell, so \emph{genuine} collateral (suppressing a safe, independent release) is $0$ here; on a second workload of $12\times7$ \emph{independent} re-analyses the same-scope guard suppresses $42.9\%$ by coincidence --- the real privacy--utility cost of a guard that cannot distinguish a nested filter from an independent re-count, which the scope-lattice composition of \S\ref{sec:budget} removes by comparing only \emph{comparable} scopes. A \emph{naive per-count} Laplace-DP comparator is a poor fit here: at $\epsilon{=}1$ the $\pm0.8$ noise still lets the attacker recover $21/30$ exactly, and $\epsilon{=}0.5$ drops that to $14/30$ only by injecting $\pm1.9$ error into \emph{every} released count (the uncomposed DP regime; a budgeted mechanism is \S\ref{sec:budget}). Our gate keeps released counts exact and instead suppresses the unsafe ones.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/leakage}
+\caption{E8. Left: small cells recovered by cross-release differencing vs.\ policy threshold $\tau$ --- the per-card contract (SHACL-only) leaks all of them; the ledger gate leaks none. Right: the privacy--utility frontier at $\tau{=}5$; only the ledger gate reaches $0$ leakage, and it keeps counts exact, whereas Laplace DP still leaks while perturbing every count.}
+\label{fig:leakage}
+\end{figure}
+
+\subsection{E9: a baseline comparator --- what the coupling buys}\label{sec:e9}
+To isolate the value of the \emph{coupling} (Proposition~1), we compare against a \emph{decoupled} baseline --- a disclosure gate plus a separate grounding check that resolves a citation against the worker's locally \emph{produced} cards rather than the released ledger --- on a workload of $14$ safe $+\,6$ disclosure-rejected cards, driving the real store for the released set. A report then cites the released ids plus the $6$ rejected-card ids (the worker saw them privately) plus $4$ fabricated ids ($10$ ungrounded total). The decoupled baseline admits $6/10$ ungrounded citations --- \emph{every} citation to a card disclosure rejected --- because its grounding check trusts the worker's view. Because release \emph{is} cite, our constitutive gate admits $0/10$: a rejected card is absent from $\mathcal{R}$, so its citation raises \texttt{insufficient\_evidence}. Both reject the $4$ fabricated ids; the coupling is exactly what additionally blocks the $6$ rejected-but-real cards --- the gap a decoupled disclosure$+$grounding stack leaves open.
+
+\subsection{E10: the cross-scope budget composes across goals}\label{sec:e10}
+Driving the real store with a shared lattice budget over two goals ($5$ cross-goal nested-predicate small cells $+\,5$ independent incomparable re-analyses), the per-scope guard leaks all $5/5$ cross-goal cells, a naive global guard catches them but over-suppresses all $5/5$ independent re-analyses, and the lattice budget is the only one with \emph{both} $0/5$ leakage and $0/5$ collateral (Prop.~2 holds, across goals via the shared log). Two probes confirm the honest scope of \S\ref{sec:budget}: the semantic refinement \emph{blocks} the \texttt{age>=50}/\texttt{age>=60} range channel, while a four-release inclusion--exclusion reconstructs a cell of $3$ that the pairwise budget does \emph{not} bound. Opt-in (default off); needs server-bound predicate scopes.
+
+\subsection{E7: per-rule ablation}\label{sec:e7}
+Because the contract is modular, we ablate it rule-by-rule (Fig.~\ref{fig:ablation}). On a corpus where each card is unsafe due to exactly one rule, the full contract leaks $0$; dropping the structural group leaks the $3$ cards only it catches, and dropping the complement, PHI-key, or PHI-text shape leaks exactly the $1$ card each catches (a clean diagonal). Every rule contributes a distinct guarantee --- the rule set is not arbitrary, supporting the constitutive ontology of \S\ref{sec:ontology}.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\linewidth]{figures/ablation}
+\caption{E7 per-rule ablation: red = the card leaks when that rule group is dropped (clean diagonal); the full contract (``none'') leaks nothing.}
+\label{fig:ablation}
+\end{figure}
+
+\section{Related Work}\label{sec:related}
+\textbf{Provenance/plan ontologies} (PROV-O, P-Plan, RO-Crate, PROV-AGENT \cite{prov-agent-2025}, EP-Plan \cite{epplan-2019}; PROV/BFO \cite{prov-bfo-2025}; agent-trace surveys \cite{agent-traces-2026}) record a workflow descriptively; none conditions event existence on a disclosure check. \textbf{Runtime enforcement / IFC} (Maris \cite{maris-2025}, IFC for agents \cite{ifc-agents-2025}, AgentSpec \cite{agentspec-2026}, pre-execution gating \cite{right-to-act-2026}) gate whether an \emph{action} may execute; we claim no enforcement novelty. Our delta is ontological: event existence is conditioned on a \emph{data-content disclosure} predicate whose pass-condition simultaneously \emph{defines} the closed citation set. \textbf{Grounding / preventive gates} (Licensing Oracle \cite{licensing-oracle-2025}, GSAR \cite{gsar-2026}, ClaimVer \cite{claimver-2024}, xpSHACL \cite{xpshacl-2025}, Proof-Carrying Numbers \cite{pcn-2025}, Ontology-Constrained Neural Reasoning \cite{ontoconstrained-2026}) validate against fixed/general or open-world KBs with no disclosure boundary. \textbf{Attribution} \cite{ais-2023,sourcecheckup-2025,attrib-survey-2026,cited-not-verified-2026} measures faithfulness post hoc; \textbf{privacy/SDC} \cite{sacro-2025,hipaa-deid-2024,kanon-attack-2025,patient-privacy-2025} bounds release but not citation. Our ledger guards are \emph{not} new primitives --- cross-release differencing is classical query auditing \cite{query-auditing-2000} and mantissa quantization is LSB rounding \cite{lsb-dp-2012}; we \emph{lift} them to the agent ledger and couple them with citation admissibility. The honest novelty is a \emph{recombination}: to our knowledge no prior work makes the disclosure-controlled released set \emph{be} the closed citation set.
+
+\section{Discussion and Limitations}\label{sec:lim}
+Making release-admissibility constitutive shrinks the TCB to one independently-testable gate (E1) and keeps the guarantee decidable and reasoner-free (E2). The guarantee is \emph{reference grounding} (every admitted citation dereferences to a public typed node), \emph{not} factual accuracy, prose faithfulness, or defense against a gate bug. It holds against an honest-but-buggy worker and, via ledger-level guards (which run at the store gate, outside the SHACL-audited contract), against the mantissa and same-scope cross-release channels of a malicious worker routing through the gate (E6, under A1 single-egress $+$ server-bound scope); cross-name relabel, scope omission, and the categorical-identifier channel remain (the last needs a per-column allowlist), while pairwise comparable cross-scope/cross-goal differencing is bounded by the lattice budget (Prop.~2) and multi-release inclusion--exclusion (with a formal DP budget) is future work. The same-scope guard also suppresses legitimate same-scope re-analyses within $\tau$ ($42.9\%$ on E8; the lattice avoids this for incomparable scopes). The SHACL encoding is shown faithful \emph{empirically} (0 false-accepts), not formally proved. Crucially, the contribution is \emph{ontological and model-agnostic}: disclosure-safety and reference grounding are properties of the ontology and its constitutive gate, holding for \emph{any} worker model and neither requiring nor establishing clinical efficacy. Our classifier is an illustrative RetinaMNIST stand-in, \emph{not} a clinically-trained or approved model; the ontology is what we prove, while validating around a clinical model --- and a clinical study against a real competing system at scale --- is orthogonal and unproven here.
+
+\section{Conclusion}
+On a private-data boundary, ``what may be released'' and ``what may be cited'' are one question. Making disclosure-admissibility constitutive of an event's existence in an append-only ledger makes the released set a complete closed world, so one ontology delivers privacy-safe release \emph{and} reference-grounded citation --- \emph{no card, no claim}.
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\newpage
+\onecolumn
+	\begin{center}
+		\section*{Summary of this paper}
+		\setcounter{subsection}{0}
+	\end{center}
+\noindent\fbox{
+    \parbox{\textwidth}{
+    	\begin{quote}
+		\subsection{Problem Setup}
+		A clinical LLM co-scientist runs a stateful workflow over private data and must satisfy two constraints usually handled separately: never leak disclosure-unsafe content, and never cite evidence it never had. Provenance/plan ontologies record a workflow descriptively (even when online); grounding and disclosure control are built as independent gates.
+		\vspace{0.5\baselineskip}
+		\subsection{Novelty}
+		We unify them in one ontology over an append-only event ledger. (1) A \emph{constitutive} disclosure gate: passing statistical disclosure control is the condition for an event to \emph{exist} in the ledger; a failed release leaves only a rejection event. (2) \emph{Release is cite}: because the privacy boundary is the sole channel, the released set is complete and therefore equals the closed world a model may cite --- making closed-world citation admissibility sound and reasoner-free under a single-egress assumption (an architectural identification, not a theorem; the assumption is a checkable deployment obligation that E6 shows fails for a malicious worker). We claim no novelty in runtime enforcement (reference monitors/IFC already provide it); the contribution is the ontological coupling.
+		\vspace{0.5\baselineskip}
+		\subsection{Algorithms}
+		(1) A typed event-ledger ontology whose disclosure contract (small-cell suppression, positive column allowlist, intra-card complement guard, full PHI denylist) is constitutive of event existence, encoded declaratively in SHACL (core $+$ SHACL-SPARQL). (2) Closed-world admissibility: admit iff every cited reference resolves into the released set; linear, reasoner-free. (3) Content-addressed cards for offline re-verification, plus ledger-level guards (mantissa quantization, cross-release differencing) the append-only ledger makes possible. (4) A cross-scope disclosure budget over a refinement lattice of server-bound scopes (semantic threshold refinement) with a composition proposition (Prop.~2) bounding pairwise comparable-scope differencing across a shared log.
+		\vspace{0.5\baselineskip}
+		\subsection{Experiments}
+		The SHACL encoding matches the production gate (12/12, 13/13) and never under-blocks on a $10{,}000$-card multi-seed fuzz (0 false-accepts; a real float bug was surfaced and fixed). Admissibility behaves as specified on all designed cases and on 4000 random citation mixes, with 0 ungrounded claims reaching the coordinator, at $\approx0.3\,\mu$s vs.\ a $\approx214$\,ms DL-reasoner call. A lexical grounding proxy fails on MedHallu (AUC 0.47, CI below chance), justifying a structural guarantee; content addressing detects 200/200 tampers; an illustrative RetinaMNIST model (AUC 0.80) releases its aggregate cards with a small cohort suppressed; a live local model exercises the released path with a clean trace; per-rule ablation shows each rule is load-bearing; and a red-team sweep shows the append-only ledger closes four covert-channel variants (card/report mantissa, integer/float cross-release) a stateless validator cannot, extending the guarantee toward a malicious worker under a single-egress $+$ server-bound-scope assumption (cross-name relabel and a categorical-identifier channel remain). A measured differencing attack recovers $30/30$ small cells against the per-card contract and $0/30$ against the ledger gate (vs.\ a Laplace-DP comparator that still leaks while perturbing every count), and a decoupled disclosure$+$grounding baseline admits $6/10$ ungrounded citations the coupling blocks ($0/10$). A refinement-lattice disclosure budget is the only guard with both $0$ cross-goal leakage and $0$ collateral on independent re-analyses, validating the pairwise Prop.~2 bound (its semantic refinement closes a range channel; multi-release inclusion--exclusion is left to a DP budget).
+		\end{quote}
+    }
+}
+\thispagestyle{empty}
+\end{document}

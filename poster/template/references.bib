@@ -1,0 +1,207 @@
+% References for the Secure PI Co-Scientist poster.
+% Every entry was retrieved during the 2026 research passes; URLs are the exact
+% sources used. arXiv entries are preprints (note: not peer-reviewed) unless a
+% venue is given. See ../docs/poster_novelty_2026.md for how each is used.
+
+% ---- Classical disclosure-control / auditing primitives our guards lift ----
+@inproceedings{query-auditing-2000,
+  title     = {Auditing Boolean Attributes},
+  author    = {Kleinberg, Jon and Papadimitriou, Christos and Raghavan, Prabhakar},
+  booktitle = {Proc. ACM PODS}, year = {2000},
+  note      = {Cross-release differencing = query auditing over a release history}}
+@inproceedings{lsb-dp-2012,
+  title     = {On Significance of the Least Significant Bits for Differential Privacy},
+  author    = {Mironov, Ilya},
+  booktitle = {Proc. ACM CCS}, year = {2012},
+  note      = {LSB/mantissa quantization as a disclosure defense}}
+
+% ---- Hallucination / grounding (general) ----
+@misc{licensing-oracle-2025,
+  title  = {Stemming Hallucination in Language Models Using a Licensing Oracle},
+  year   = {2025}, howpublished = {arXiv:2511.06073},
+  note   = {Nearest prior art; cite explicitly},
+  url    = {https://arxiv.org/abs/2511.06073}}
+
+@misc{ontoconstrained-2026,
+  title  = {Ontology-Constrained Neural Reasoning in Enterprise Agentic Systems:
+            A Neurosymbolic Architecture for Domain-Grounded AI Agents},
+  year   = {2026}, howpublished = {arXiv:2604.00555 (preprint)},
+  url    = {https://arxiv.org/html/2604.00555v2}}
+
+@misc{pcn-2025,
+  title  = {Proof-Carrying Numbers}, year = {2025},
+  howpublished = {arXiv:2509.06902},
+  url    = {https://arxiv.org/pdf/2509.06902}}
+
+@misc{xpshacl-2025,
+  title  = {xpSHACL: Explainable SHACL Validation using RAG and LLMs},
+  year   = {2025}, howpublished = {arXiv:2507.08432},
+  url    = {https://arxiv.org/pdf/2507.08432}}
+
+@misc{gsar-2026,
+  title  = {GSAR: Typed Grounding for Hallucination Detection and Recovery in
+            Multi-Agent LLMs}, year = {2026},
+  howpublished = {arXiv:2604.23366 (preprint)},
+  url    = {https://arxiv.org/html/2604.23366}}
+
+@misc{claimver-2024,
+  title  = {ClaimVer: Explainable Claim-Level Verification via Knowledge Graphs},
+  year   = {2024}, howpublished = {arXiv:2403.09724},
+  url    = {https://arxiv.org/html/2403.09724v1}}
+
+@misc{attrib-survey-2026,
+  title  = {Attribution Techniques for Mitigating Hallucinated Information in
+            RAG Systems: A Survey}, year = {2026},
+  howpublished = {arXiv:2601.19927}, url = {https://arxiv.org/pdf/2601.19927}}
+
+@misc{kg-survey-2024,
+  title  = {Can Knowledge Graphs Reduce Hallucinations in LLMs? A Survey},
+  year   = {2024}, howpublished = {arXiv:2311.07914},
+  url    = {https://arxiv.org/abs/2311.07914}}
+
+% ---- Medical hallucination / attribution ----
+@misc{medhall-found-2025,
+  title  = {Medical Hallucinations in Foundation Models and Their Impact on
+            Healthcare}, year = {2025}, howpublished = {arXiv:2503.05777},
+  url    = {https://arxiv.org/pdf/2503.05777}}
+
+@misc{medhallu-2025,
+  title  = {MedHallu: A Comprehensive Benchmark for Detecting Medical
+            Hallucinations}, year = {2025}, howpublished = {arXiv:2502.14302},
+  url    = {https://arxiv.org/abs/2502.14302}}
+
+@article{ais-2023,
+  title  = {Measuring Attribution in Natural Language Generation Models},
+  year   = {2023}, journal = {Computational Linguistics},
+  url    = {https://aclanthology.org/2023.cl-4.2/}}
+
+@article{sourcecheckup-2025,
+  title  = {Assessing how well large language models cite relevant medical
+            references (SourceCheckup)}, year = {2025},
+  journal = {PMC}, url = {https://pmc.ncbi.nlm.nih.gov/articles/PMC12003634/}}
+
+@article{ontokg-clinqa-2026,
+  title  = {Ontology-grounded knowledge graphs for mitigating hallucinations in
+            clinical question answering}, year = {2026},
+  journal = {Journal of Biomedical Informatics},
+  url    = {https://www.sciencedirect.com/science/article/abs/pii/S1532046426000171}}
+
+% ---- Privacy / SDC / de-identification ----
+@misc{kanon-attack-2025,
+  title  = {Exposing Privacy Risks in Anonymizing Clinical Data: Combinatorial
+            Refinement Attacks on k-Anonymity}, year = {2025},
+  howpublished = {arXiv:2509.03350}, url = {https://arxiv.org/pdf/2509.03350}}
+
+@misc{sacro-2025,
+  title  = {SACRO/ACRO: a multi-language toolkit for semi-automated checking of
+            research outputs}, year = {2025}, howpublished = {arXiv:2212.02935},
+  url    = {https://arxiv.org/abs/2212.02935}}
+
+@misc{hipaa-deid-2024,
+  title  = {Guidance Regarding Methods for De-identification of PHI
+            (Safe Harbor \& Expert Determination)}, year = {2024},
+  howpublished = {U.S. HHS},
+  url    = {https://www.hhs.gov/hipaa/for-professionals/special-topics/de-identification/index.html}}
+
+@article{patient-privacy-2025,
+  title  = {Considerations for Patient Privacy of Large Language Models in Health
+            Care: Scoping Review}, year = {2025}, journal = {PMC},
+  url    = {https://pmc.ncbi.nlm.nih.gov/articles/PMC12680930/}}
+
+% ---- Provenance / audit / content-addressing ----
+@inproceedings{trusty-uris-2014,
+  title  = {Trusty URIs: Verifiable, Immutable, and Permanent Digital Artifacts
+            for Linked Data}, year = {2014}, booktitle = {ESWC},
+  url    = {https://link.springer.com/content/pdf/10.1007/978-3-319-07443-6_27.pdf}}
+
+@article{micropub-2014,
+  title  = {Micropublications: a semantic model for claims, evidence, arguments},
+  year   = {2014}, journal = {Journal of Biomedical Semantics},
+  url    = {https://pmc.ncbi.nlm.nih.gov/articles/PMC4530550/}}
+
+@misc{aar-2026,
+  title  = {From Fluent to Verifiable: Claim-Level Auditability for Deep Research
+            Agents}, year = {2026}, howpublished = {arXiv:2602.13855 (preprint)},
+  url    = {https://arxiv.org/html/2602.13855}}
+
+@article{prov-bfo-2025,
+  title  = {A semantic approach to mapping the Provenance Ontology to Basic
+            Formal Ontology}, year = {2025}, journal = {Scientific Data},
+  url    = {https://www.nature.com/articles/s41597-025-04580-1}}
+
+@misc{agent-traces-2026,
+  title  = {From Agent Traces to Trust: A Survey of Evidence Tracing and
+            Execution Provenance in LLM Agents}, year = {2026},
+  howpublished = {arXiv:2606.04990}, url = {https://arxiv.org/abs/2606.04990}}
+
+@misc{fhir-evidence-2024,
+  title  = {HL7 FHIR Evidence Resource}, year = {2024},
+  url    = {https://build.fhir.org/evidence.html}}
+
+@misc{fhir-provenance-2024,
+  title  = {HL7 FHIR Provenance Resource}, year = {2024},
+  url    = {https://www.hl7.org/fhir/provenance.html}}
+
+% ---- Multi-agent privacy / interoperability / co-scientist ----
+@misc{maris-2025,
+  title  = {Maris: Formally Verifiable Privacy Policy Enforcement for
+            Multi-Agent Systems}, year = {2025}, howpublished = {arXiv:2505.04799},
+  url    = {https://arxiv.org/pdf/2505.04799}}
+
+@misc{interop-survey-2025,
+  title  = {A Survey of Agent Interoperability Protocols: MCP, ACP, A2A, ANP},
+  year   = {2025}, howpublished = {arXiv:2505.02279},
+  url    = {https://arxiv.org/html/2505.02279v1}}
+
+@misc{coscientist-2025,
+  title  = {Towards an AI Co-Scientist}, year = {2025},
+  howpublished = {arXiv:2502.18864}, url = {https://arxiv.org/abs/2502.18864}}
+
+@misc{biodisco-2025,
+  title  = {BioDisco: Multi-agent Hypothesis Generation}, year = {2025},
+  howpublished = {arXiv:2508.01285}, url = {https://arxiv.org/pdf/2508.01285}}
+
+% ---- Agent-workflow provenance, enforcement, attribution (verified to exist) ----
+@misc{prov-agent-2025,
+  title  = {PROV-AGENT: Unified Provenance for Tracking AI Agent Interactions
+            in Agentic Workflows}, year = {2025},
+  howpublished = {arXiv:2508.02866}, url = {https://arxiv.org/abs/2508.02866}}
+
+@misc{epplan-2019,
+  title  = {EP-Plan: An Ontology for Accountable Plan Execution}, year = {2019},
+  howpublished = {TrustLens}, url = {https://trustlens.github.io/EP-PLAN}}
+
+@misc{ifc-agents-2025,
+  title  = {Securing AI Agents with Information-Flow Control}, year = {2025},
+  howpublished = {arXiv:2505.23643}, url = {https://arxiv.org/abs/2505.23643}}
+
+@misc{agentspec-2026,
+  title  = {AgentSpec: Customizable Runtime Enforcement for Safe and Reliable
+            LLM Agents}, year = {2026}, howpublished = {arXiv:2503.18666 (ICSE)},
+  url    = {https://arxiv.org/abs/2503.18666}}
+
+@misc{right-to-act-2026,
+  title  = {Right-to-Act: A Pre-Execution Non-Compensatory Decision Protocol
+            for AI Systems}, year = {2026}, howpublished = {arXiv:2604.24153 (preprint)},
+  url    = {https://arxiv.org/abs/2604.24153}}
+
+@misc{cited-not-verified-2026,
+  title  = {Cited but Not Verified: Parsing and Evaluating Source Attribution
+            in LLM Deep Research Agents}, year = {2026},
+  howpublished = {arXiv:2605.06635 (preprint)}, url = {https://arxiv.org/abs/2605.06635}}
+
+% ---- Standards / ontologies / datasets ----
+@misc{shacl-w3c,  title = {Shapes Constraint Language (SHACL)}, howpublished = {W3C}, url = {https://www.w3.org/TR/shacl/}}
+@misc{prov-o-w3c, title = {PROV-O: The PROV Ontology}, howpublished = {W3C}, url = {https://www.w3.org/TR/prov-o/}}
+@misc{fhir-r5,    title = {HL7 FHIR R5}, howpublished = {HL7}, url = {https://hl7.org/fhir/R5/}}
+@misc{ro-crate,   title = {RO-Crate}, url = {https://www.researchobject.org/ro-crate/}}
+@misc{medmnist-v2, title = {MedMNIST v2}, url = {https://medmnist.com/}}
+@misc{synthea,    title = {Synthea: Synthetic Patient Generator}, url = {https://synthetichealth.github.io/synthea/}}
+@misc{desynpuf-omop, title = {CMS DE-SynPUF in OMOP CDM}, url = {https://registry.opendata.aws/cmsdesynpuf-omop/}}
+@misc{kqa,        title = {K-QA: A Real-World Medical Q\&A Benchmark}, url = {https://github.com/Itaymanes/K-QA}}
+@misc{pubmedqa,   title = {PubMedQA}, url = {https://github.com/pubmedqa/pubmedqa}}
+@misc{bioasq,     title = {BioASQ-QA}, journal = {Scientific Data}, year = {2023}, url = {https://www.nature.com/articles/s41597-023-02068-4}}
+@misc{loinc,      title = {LOINC}, url = {https://loinc.org/downloads/}}
+@misc{athena,     title = {OHDSI Athena / OMOP Vocabularies}, url = {https://athena.ohdsi.org/}}
+@misc{mondo,      title = {Mondo Disease Ontology / HPO}, url = {https://mondo.monarchinitiative.org/}}
+@misc{snomed,     title = {SNOMED CT International (Affiliate License)}, url = {https://www.snomed.org/get-snomed}}
