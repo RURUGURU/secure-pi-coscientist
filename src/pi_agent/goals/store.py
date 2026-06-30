@@ -108,7 +108,7 @@ class GoalStore:
         self.root.mkdir(parents=True, exist_ok=True)
         # Optional cross-scope disclosure budget (scope_lattice.CrossScopeBudget):
         # when supplied, the constitutive gate also enforces the refinement-lattice
-        # guard across goals (Theorem 1). Default None preserves existing behavior.
+        # guard across goals (Proposition 2). Default None preserves existing behavior.
         self._cross_scope_budget = cross_scope_budget
         # [SECURITY][Risk:High][Scope:goal_store_concurrency]
         # The store is read-modify-write over JSON/JSONL files and is driven by a
@@ -313,7 +313,7 @@ class GoalStore:
         if not totals:
             return
 
-        # Cross-scope refinement-lattice budget (optional; Theorem 1). Closes the
+        # Cross-scope refinement-lattice budget (optional; Proposition 2). Closes the
         # cross-scope nested-predicate differencing channel across goals.
         if self._cross_scope_budget is not None:
             from pi_agent.contracts.scope_lattice import parse_scope

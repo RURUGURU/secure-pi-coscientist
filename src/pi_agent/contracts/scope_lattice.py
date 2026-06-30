@@ -6,7 +6,7 @@ worker can still difference two totals over *nested predicates* under different
 scope labels (e.g. ``age>=50`` and ``age>=50 & dr>=2``), recovering the count of
 the records the second predicate removes. This module closes that channel and, by
 applying the guard over a single global log, bounds differencing leakage across any
-number of goals (Theorem 1 in the paper).
+number of goals (Proposition 2 in the paper).
 
 A scope is an authoritative, server-bound predicate ``filter:<atom>&<atom>&...``
 (conjunctive). Adding conjuncts shrinks the record set, so ``records(S) <= records(S')``

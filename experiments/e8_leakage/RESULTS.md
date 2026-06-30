@@ -46,7 +46,7 @@ Privacy-utility sweep (`leakage_sweep.json`), attacker = per-card vs ledger gate
   12×7 *independent* legitimate counts (no intended small cell), the same-scope
   guard suppresses **36/84 = 42.9%** by coincidence — the real privacy-utility cost
   of a guard that cannot tell a nested filter from an independent re-count. This
-  motivates the scope-lattice composition (E10/§Theorem 1), which only compares
+  motivates the scope-lattice composition (E10 / Proposition 2), which only compares
   *comparable* scopes and so avoids suppressing genuinely independent ones.
 - **Naive per-count Laplace DP is a weak fit here**: at ε=1 the ±0.8 noise rarely
   changes a diff, so the attacker still recovers **21/30** exactly; ε=0.5 drops
