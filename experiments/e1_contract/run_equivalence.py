@@ -1,7 +1,7 @@
 """E1 -- The Release-Grounding Contract is sound: SHACL <=> Python validator.
 
 Runs a corpus of safe + deliberately-unsafe public cards through BOTH gates:
-  - the real PC2->PC1 validator  (cards.validate_public_release)
+  - the real worker->coordinator validator  (cards.validate_public_release)
   - the SHACL release contract   (shapes/release_contract.shacl.ttl)
 and reports agreement. The headline case is a perfectly grounded-looking
 class-balance card that is WITHHELD purely because one class is a small cell --

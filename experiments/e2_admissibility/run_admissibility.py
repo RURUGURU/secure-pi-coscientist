@@ -1,7 +1,7 @@
 """E2 -- Closed-world grounding admissibility (on the REAL GoalStore).
 
 A hypothesis is admissible iff every cited evidence ref resolves into the set of
-public events PC2 has released. This is exactly what
+public events the worker has released. This is exactly what
 GoalStore._released_evidence_refs does: it raises insufficient_evidence if any
 requested ref is unresolved. Because the privacy boundary makes the released set
 the COMPLETE, authoritative universe, this closed-world reference resolution is
@@ -9,7 +9,7 @@ sound and terminating -- O(events x refs) set membership, no OWL-DL reasoner.
 
 This script drives the production store directly and measures:
   (1) admit/withhold accuracy on grounded vs ungrounded hypotheses,
-  (2) ungrounded-claim-reaches-PC1 with the gate OFF vs ON,
+  (2) ungrounded-claim-reaches-the coordinator with the gate OFF vs ON,
   (3) per-check latency as the released set grows (the O(events x refs) curve).
 
 Run:
@@ -78,7 +78,7 @@ def accuracy_and_safety(store: GoalStore, goal_id: str, released: list[str]) -> 
         ["pub-not-released-xyz"],                # never released
     ]
     correct = 0
-    reached_off = 0   # ungrounded "claims" that reach PC1 with the gate OFF
+    reached_off = 0   # ungrounded "claims" that reach the coordinator with the gate OFF
     reached_on = 0    # ... with the gate ON
     total = len(grounded) + len(ungrounded)
     for h in grounded:
@@ -103,8 +103,8 @@ def main() -> int:
         correct, total, off, on = accuracy_and_safety(store, goal_id, released)
         print("=== E2: closed-world admissibility ===")
         print(f"admit/withhold accuracy        : {correct}/{total} ({100*correct//total}%)")
-        print(f"ungrounded reaching PC1 (gate OFF): {off}")
-        print(f"ungrounded reaching PC1 (gate ON) : {on}  (target 0)")
+        print(f"ungrounded reaching the coordinator (gate OFF): {off}")
+        print(f"ungrounded reaching the coordinator (gate ON) : {on}  (target 0)")
 
         # (1b) randomized admissibility fuzz: random mixes of released + fabricated
         # ref ids; ground truth = admit iff every cited ref is in the released set.

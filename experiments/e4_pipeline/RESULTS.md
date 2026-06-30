@@ -32,7 +32,7 @@ AUC=0.80 (95% CI 0.75-0.84)  accuracy=0.71  prevalence=0.45  majority-baseline=0
 ```
 
 ## Takeaways for the poster
-- **Real learning leg.** PC2 trains a referable-DR classifier (grade≥2) on
+- **Real learning leg.** The worker trains a referable-DR classifier (grade≥2) on
   RetinaMNIST: **test AUC 0.800**, accuracy 0.713 (logistic regression on raw
   pixels — modest by design; the point is a *real* measured model, not SOTA).
 - **End-to-end contract.** All **7/7** aggregate evidence cards the model produces

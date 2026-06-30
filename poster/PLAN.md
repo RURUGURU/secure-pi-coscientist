@@ -3,11 +3,11 @@
 Branch: `poster-ontology-experiments`. Foundation:
 [`../docs/poster_novelty_2026.md`](../docs/poster_novelty_2026.md).
 
-**Thesis.** In a PC1/PC2 secure co-scientist, the *same* SHACL/OWL contract that
+**Thesis.** In a coordinator/worker secure co-scientist, the *same* SHACL/OWL contract that
 makes an aggregate evidence card **release-admissible** (disclosure control + PHI)
 also makes it the **only** thing an LLM hypothesis may **cite**. One contract,
 two guarantees: privacy-safe release ⇔ hallucination-free (reference-grounded)
-citation. Demonstrated on a running PC1/PC2 + llama.cpp system with open/synthetic
+citation. Demonstrated on a running coordinator/worker + llama.cpp system with open/synthetic
 data.
 
 ---
@@ -27,7 +27,7 @@ Legend: ✅ done · 🔜 next · ⏳ blocked/waiting · ◻ planned
 - ✅ **`template/main.tex`** — full paper written into the KAIA template and built
   to PDF with tectonic (~8 pp; body ~5.5 pp within the 2–8 pp limit).
 - ✅ `template/references.bib` — verified BibTeX (cited refs confirmed to exist).
-- ✅ Figures: Fig. 1 inline TikZ (PC2 → SHACL gate → PC1 closed citable set →
+- ✅ Figures: Fig. 1 inline TikZ (the worker → SHACL gate → the coordinator closed citable set →
   ADMIT/WITHHELD); Fig. 2 (latency) + Fig. 3 (coverage) PNGs from
   `experiments/figures/make_figures.py`.
 - ✅ `main_ko.md` — Korean companion translation (reference; submission is English).

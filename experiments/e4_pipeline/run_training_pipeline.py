@@ -1,11 +1,11 @@
 """E4 -- End-to-end: train a real model on RetinaMNIST, emit evidence cards,
 gate them through the production Release-Grounding Contract.
 
-This is the "learning" leg: PC2 trains a classifier on private images, measures
+This is the "learning" leg: The worker trains a classifier on private images, measures
 it, and emits ONLY aggregate public cards (class balance, split-leakage, AUC,
 per-grade subgroup accuracy). Every card is built with the repo's own
 suppression helper (safe_count_table) and then must pass the real
-cards.validate_public_release() before it could cross PC2->PC1.
+cards.validate_public_release() before it could cross worker->coordinator.
 
 Run:
     experiments/.venv/bin/python experiments/e4_pipeline/run_training_pipeline.py

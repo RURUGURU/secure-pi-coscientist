@@ -28,7 +28,7 @@ small-cell tamper caught by re-validation : 200/200
 ## C — content-addressed evidence (option C)
 - **Offline replay 200/200:** a third party given only the public bundle
   recomputes each card's content hash AND re-runs the release validator → confirms
-  "release-safe **AND** content-intact" with no access to PC2.
+  "release-safe **AND** content-intact" with no access to the worker.
 - **Tamper 200/200 (hash):** any single-cell change flips the sha256 content id.
 - **Tamper 200/200 (re-validation):** a tamper that injects a small cell is *also*
   caught by re-running `validate_public_release` — defence in depth.
