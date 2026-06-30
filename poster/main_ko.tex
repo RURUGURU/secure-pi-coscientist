@@ -30,18 +30,18 @@ LLM은 점점 \textbf{워크플로우}(스텝 제안 $\rightarrow$ 승인 $\righ
 
 기존엔 이 둘을 따로 발전한 기계로 처리한다. 통계적 공개통제(SDC)·비식별화는 무엇을 \emph{공개}할지 정하고, grounding/attribution은 따로 주장 충실성을 다룬다. 프로비넌스/플랜 온톨로지(PROV-O, P-Plan, RO-Crate, 최신 PROV-AGENT, EP-Plan)는 워크플로우를 \emph{서술적으로} 기록(PROV-AGENT는 online이라도) — 이벤트 존재를 공개통제 검사에 조건짓지 않으므로 공개 부적합 산출물도 기록한다. 즉 임상 co-scientist는 독립 기계들을 직렬 연결하고 합성이 안전하길 바랄 뿐이다.
 
-우리는 \textbf{사설 데이터 경계에서는 이 두 질문이 같은 질문}임을 관찰한다. 비신뢰 작업자(PC2)가 사설 데이터·로컬 모델을 갖고 집계 카드만 방출하고, 조정자(PC1)가 타입화된 \textbf{append-only 이벤트 원장}(목표 $\rightarrow$ 제안 스텝 $\rightarrow$ 사람 승인 $\rightarrow$ 결과/이벤트)을 구동한다. 두 설계가 release와 citation을 묶는다:
+우리는 \textbf{사설 데이터 경계에서는 이 두 질문이 같은 질문}임을 관찰한다. 비신뢰 작업자가 사설 데이터·로컬 모델을 갖고 집계 카드만 방출하고, 조정자가 타입화된 \textbf{append-only 이벤트 원장}(목표 $\rightarrow$ 제안 스텝 $\rightarrow$ 사람 승인 $\rightarrow$ 결과/이벤트)을 구동한다. 두 설계가 release와 citation을 묶는다:
 
 \textbf{(1) 구성적 공개통제 게이트 (§3).} 공개통제 계약 통과는 이벤트에 사후로 적용되는 검사가 아니라 \textbf{이벤트가 원장에 존재하기 위한 조건}이다. 실패한 카드는 카드 이벤트를 만들지 못하고 \texttt{release\_validation\_failed}/\texttt{insufficient\_evidence} 같은 타입화된 거부 이벤트만 남긴다. 따라서 원장은 구성적으로 공개 부적합 공개 산출물을 가질 수 없다.
 
-\textbf{(2) Release is cite (§4).} 경계가 PC2 밖으로 나가는 유일한 통로이므로 공개 참조 집합이 \emph{완전} 하다 — 그 밖에는 인용 가능한 것이 존재하지 않는다. 따라서 공개 집합이 곧 모델이 인용할 수 있는 닫힌 세계이며, grounding은 결정가능·추론기-불요 집합검사로 환원되고, 그 건전성은 단일-egress 가정 하에서 \emph{구성적으로} 성립한다(정리 증명이 아니라 아키텍처적 식별). \textbf{공개의 단위 = 인용의 단위.}
+\textbf{(2) Release is cite (§4).} 경계가 작업자 밖으로 나가는 유일한 통로이므로 공개 참조 집합이 \emph{완전} 하다 — 그 밖에는 인용 가능한 것이 존재하지 않는다. 따라서 공개 집합이 곧 모델이 인용할 수 있는 닫힌 세계이며, grounding은 결정가능·추론기-불요 집합검사로 환원되고, 그 건전성은 단일-egress 가정 하에서 \emph{구성적으로} 성립한다(정리 증명이 아니라 아키텍처적 식별). \textbf{공개의 단위 = 인용의 단위.}
 
 \textbf{기여.} (i) release-admissibility가 이벤트 존재의 구성조건인 이벤트-원장 온톨로지(사후 프로비넌스 온톨로지와 구분), (ii) 닫힌-세계 인용 허용성을 건전·추론기-불요로 만드는 release-is-cite 항등(단일-egress 가정 하 건전 — 아키텍처적 식별, 정리 아님), (iii) \emph{구성적으로} 깊이 불변(D 2–40 정확도 100\%)인 허용성과 마이크로초 비용, (iv) 오프라인 검증가능한 내용주소 증거 카드, (v) \textbf{레저-레벨 공개통제 가드}(mantissa 양자화 + intra-card complement을 cross-release로 들어올린 가드 — append-only 원장만이 가능)로 stateless 검증기 너머 레드팀 은닉채널 4변형 차단, (vi) SHACL 충실 인코딩(10,000장 fuzz)·학습모델/라이브 LLM 엔드투엔드·정직한 레드팀·\textbf{측정된 차분 누수/프라이버시-유틸리티 곡선(vs DP)}·결합의 가치를 분리하는 \textbf{분리형 베이스라인}. 우리는 런타임/사전 \textbf{강제(enforcement)} 의 신규성은 주장하지 않는다(reference monitor·정보흐름제어가 이미 제공). 기여는 공개통제와 인용 grounding의 \textbf{온톨로지적 결합}이다. (vii) 서버바인딩 scope의 정제 격자(의미론적 임계 정제) 위 cross-scope 공개통제 예산 + \textbf{합성 명제(명제 2)} — \emph{pairwise} 비교가능 scope 차분을 공유 로그에 걸쳐 한계지음(누수 0·독립 재분석 비과억제); 다중-릴리스 IE는 정직하게 범위 밖(§6b).
 
 \section*{2. 시스템과 위협 모델}
-\textbf{역할·워크플로우.} PC2(비신뢰 작업자)는 사설 데이터셋과 로컬 모델, 집계 결과를 내는 결정론적 애드온을 돌린다. PC1(조정자)은 과학 루프를 구동하되 사설 데이터를 보지 않는다. 루프는 타입화된 공개 이벤트(\texttt{step\_result\_card}, \texttt{llm\_public\_event}, \texttt{final\_report\_ready}, 거부 이벤트 \texttt{release\_validation\_failed}/\texttt{insufficient\_evidence})의 append-only 원장으로 기록된다. PC2$\rightarrow$PC1을 넘는 것은 검증된 공개 산출물뿐(\texttt{DataAnalysisCard}/\texttt{PublicReportCard}/\texttt{PublicEventEnvelope}); 원시 행·식별자·경로·가중치·원시 모델 텍스트는 절대 넘지 않는다. PC1은 고정 envelope(\texttt{pi\_agent\_public\_harness.v1})로 공개 참조만 모델에 grounding한다.
+\textbf{역할·워크플로우.} 비신뢰 작업자는 사설 데이터셋과 로컬 모델, 집계 결과를 내는 결정론적 애드온을 돌린다. 조정자는 과학 루프를 구동하되 사설 데이터를 보지 않는다. 루프는 타입화된 공개 이벤트(\texttt{step\_result\_card}, \texttt{llm\_public\_event}, \texttt{final\_report\_ready}, 거부 이벤트 \texttt{release\_validation\_failed}/\texttt{insufficient\_evidence})의 append-only 원장으로 기록된다. 작업자$\rightarrow$조정자를 넘는 것은 검증된 공개 산출물뿐(\texttt{DataAnalysisCard}/\texttt{PublicReportCard}/\texttt{PublicEventEnvelope}); 원시 행·식별자·경로·가중치·원시 모델 텍스트는 절대 넘지 않는다. 조정자는 고정 envelope(\texttt{pi\_agent\_public\_harness.v1})로 공개 참조만 모델에 grounding한다.
 
-\textbf{적대자.} \textbf{정직-하지만-결함가능} PC2(+환각가능 모델)를 대상. 우발적으로 PHI를 공개 카드에 넣거나, 공개된 적 없는 증거를 인용하는 가설을 주장하는 코드. 목표는 우발적 사설내용·근거없는 인용이 PC1에 도달하지 않는 것. allowlist 값/mantissa로 정보를 세탁하는 \textbf{악의적} PC2는 방어 주장하지 않으며 §6에서 레드팀. 게이트가 TCB이며, 옳다고 가정하기보다 독립 인코딩으로 검증(§E1).
+\textbf{적대자.} \textbf{정직-하지만-결함가능} 작업자(+환각가능 모델)를 대상. 우발적으로 PHI를 공개 카드에 넣거나, 공개된 적 없는 증거를 인용하는 가설을 주장하는 코드. 목표는 우발적 사설내용·근거없는 인용이 조정자에 도달하지 않는 것. allowlist 값/mantissa로 정보를 세탁하는 \textbf{악의적} 작업자는 방어 주장하지 않으며 §6에서 레드팀. 게이트가 TCB이며, 옳다고 가정하기보다 독립 인코딩으로 검증(§E1).
 
 \section*{3. 이벤트-원장 온톨로지 (구성적 게이트)}
 원장은 타입화된 이벤트 어휘로 통제되며, 공개통제 계약은 \textbf{이벤트 존재}에 엮인다: append가 모든 카드/리포트 payload에 \textbf{전체 release 계약(아래 4규칙)} 을 강제하여 위반 시 쓰기 전에 예외를 던진다 — 공개 부적합 산출물은 원장에 존재할 수 없다. 즉 release-admissibility는 \textbf{이벤트 존재에 구성적}이다. load-bearing 불변식은 \emph{부적합 카드 이벤트가 기록되지 않음}이며, 타입화된 거부 이벤트(worker\_protocol\_error/release\_validation\_failed/insufficient\_evidence, 단계별)는 best-effort 조정자 동작이다. 이것이 프로비넌스/플랜 온톨로지와의 정확한 분기점이다: PROV-O·PROV-AGENT·EP-Plan은 스텝을 사후 기록(불안전 산출물도 기록)하고, EP-Plan은 정책을 \emph{책무 메타데이터} 로 부착할 뿐 존재 게이트가 아니다. ("구성적"은 화행론적 프레이밍 인용일 뿐 차용 결과가 아님.)
@@ -82,7 +82,7 @@ same-scope 가드는 (i) \emph{중첩 술어}를 다른 scope 라벨(심지어 �
 
 \begin{itemize}
 \item \textbf{E1 (인코딩 충실도)}: SHACL↔검증기 12/12(core)·13/13(full); 10,000장 다중시드 fuzz에서 \textbf{false-accept 0}(절대 under-block 안 함; PHI 패턴은 의도적 과대근사라 over-block은 안전). fuzz가 float 버그 1건(2 카드) 발견·수정.
-\item \textbf{E2 (허용성 건전·저렴)}: 설계 6/6 + 무작위 4000/4000 정답 일치; 근거없는 가설 PC1 도달 0(ON) vs 3(OFF); \textasciitilde{}0.3$\mu$s vs OWL-DL 호출 \textasciitilde{}214ms(머신 의존).
+\item \textbf{E2 (허용성 건전·저렴)}: 설계 6/6 + 무작위 4000/4000 정답 일치; 근거없는 가설 조정자 도달 0(ON) vs 3(OFF); \textasciitilde{}0.3$\mu$s vs OWL-DL 호출 \textasciitilde{}214ms(머신 의존).
 \item \textbf{E3 (얕은 grounding 한계)}: 어휘 attestation이 MedHallu에서 분리 실패(AUC 0.47, 95\% CI 0.45–0.49, chance 미만) $\rightarrow$ 구조적 보장 정당화. K-QA가 entailment-coverage 지표(892 Must-Have).
 \item \textbf{C/D (감사·억제 대가)}: 변조 200/200(해시)+200/200(재검증), replay 200/200; coverage 1.25\%@N20 $\rightarrow$ 76\%@N5000.
 \item \textbf{E4 (엔드투엔드)}: RetinaMNIST referable-DR AUC 0.80(95\% CI 0.75–0.84), 유병률 0.45, majority 0.55(예시 모델); 카드 전부 admissible; 40명 코호트 소셀 억제 시연.

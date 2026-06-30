@@ -1,7 +1,7 @@
 # Experiments — Release-Grounding Contract ("Releasable = Citable")
 
 These experiments produce the poster's evidence. They are grounded in the **real**
-PC1/PC2 release validator (`src/pi_agent/contracts/`) and the open datasets in
+coordinator/worker release validator (`src/pi_agent/contracts/`) and the open datasets in
 [`../data`](../data). The novelty claim and its honesty caveats live in
 [`../docs/poster_novelty_2026.md`](../docs/poster_novelty_2026.md).
 
@@ -33,7 +33,7 @@ contract — a card is `release-admissible` **iff** it is `citable`.
 - **Headline figure:** the single card that passes a generic grounding check but
   is `WITHHELD` because it violates the disclosure-control SHACL shape.
 - **Metrics:** release-soundness (% unsafe blocked, target 100%), validator↔SHACL
-  agreement, leakage-blocked-rate, ungrounded-claim-reaches-PC1 (target 0).
+  agreement, leakage-blocked-rate, ungrounded-claim-reaches-coordinator (target 0).
 
 ### E2 — Closed-world grounding admissibility (`e2_admissibility/`)
 **Claim:** because the privacy boundary makes the released set the *complete*
@@ -78,7 +78,7 @@ Drop one rule group at a time; each catches a distinct set (clean diagonal).
 | Exp | Result | File |
 |---|---|---|
 | **E1** (fidelity) | SHACL transcription vs validator: **12/12** (core) → **13/13** (full); multi-seed fuzz **10×1000=10,000 cards, 0 false-accepts** (never under-blocks), per-rule coverage; surfaced + fixed a real float bug. Tests fidelity, not policy soundness | [e1_contract/RESULTS.md](e1_contract/RESULTS.md) |
-| **E2** | all 6 designed cases + **4000/4000 random mixes** match ground truth; **depth-invariant** (100% accuracy at depths 2–40); ungrounded reaching PC1 **0** (ON) vs 3 (OFF); closed-world **~0.3 µs** (flat) vs an OWL-DL call: **~214 ms JVM floor + classification into the hundreds of ms** (machine-dependent) — avoids a per-output reasoner call | [e2_admissibility/RESULTS.md](e2_admissibility/RESULTS.md) |
+| **E2** | all 6 designed cases + **4000/4000 random mixes** match ground truth; **depth-invariant** (100% accuracy at depths 2–40); ungrounded reaching coordinator **0** (ON) vs 3 (OFF); closed-world **~0.3 µs** (flat) vs an OWL-DL call: **~214 ms JVM floor + classification into the hundreds of ms** (machine-dependent) — avoids a per-output reasoner call | [e2_admissibility/RESULTS.md](e2_admissibility/RESULTS.md) |
 | **E3** | lexical attestation **cannot** separate real medical hallucinations (**AUC 0.47, 95% CI 0.45–0.49**, below chance) → justifies *structural* ref grounding; semantic faithfulness out of scope; K-QA 892 Must-Have stmts | [e3_hallucination/RESULTS.md](e3_hallucination/RESULTS.md) |
 | **C/D** | content-addressed cards: tamper caught **200/200** (hash) + **200/200** (re-validate), replay 200/200; coverage-vs-suppression curve (1.25% @ N=20 → 76% @ N=5000) | [cd_audit/RESULTS.md](cd_audit/RESULTS.md) |
 | **E4** | RetinaMNIST referable-DR **AUC 0.80 (95% CI 0.75–0.84)**, prevalence 0.45, majority baseline 0.55 (illustrative model) → all aggregate cards release-admissible; 40-patient cohort small cell BLOCKED then suppressed-PASS | [e4_pipeline/RESULTS.md](e4_pipeline/RESULTS.md) |
