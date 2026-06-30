@@ -106,36 +106,38 @@ The ledger is governed by a typed event vocabulary, and the disclosure-control c
 The contract itself comprises four rules. \emph{Small-cell suppression}: any count metric must be $0$, the literal \texttt{suppressed}, or at least a threshold $\tau$; values in $(0,\tau)$ are protected small cells. $\tau$ is a \emph{configurable policy parameter} (default $5$); agency outputs-checking practice uses larger thresholds (often $\approx 10$--$11$) \cite{sacro-2025}, and a deployment should set $\tau$ to its governing policy. Cell suppression bounds counts; it is not $k$-anonymity nor differential privacy. \emph{Positive table-column allowlist}: a count-table row must carry a count \texttt{n} and may contain only a count column, an allowlisted categorical key whose value matches a public-key pattern, or a whitelisted numeric metric --- any other column is rejected even if no PHI pattern matches. \emph{Intra-card complement-differencing guard}: within one card, a total minus a \texttt{missing\_X} count must not be a small cell (cross-card differencing is out of scope; \S\ref{sec:lim}). \emph{PHI denylist}: keys and text are screened against the full sensitive-key and sensitive-text pattern sets (identifiers, MRN/accession, dates of birth, phones, emails, DICOM UIDs, absolute/UNC paths, file URIs, bearer tokens, image filenames). We encode the contract declaratively in SHACL (core $+$ SHACL-SPARQL) and validate the encoding against the deployed checker in \S\ref{sec:e1}; an ablation (\S\ref{sec:e7}) shows every rule is load-bearing, so the rule set is not arbitrary (the four rules map to E7's groups: small-cell, allowlist, and aggregate-only form the ``structural'' group, plus complement, PHI-key, and PHI-text).
 
 \section{Release Is Cite}\label{sec:identity}
-\begin{figure*}[t]
+\begin{figure}[t]
 \centering
-\resizebox{0.74\textwidth}{!}{%
 \begin{tikzpicture}[font=\footnotesize, >={Stealth[round]},
-  card/.style={draw=black!55, rounded corners, fill=blue!4, align=left, text width=42mm, inner sep=3pt},
-  cardbad/.style={draw=red!55!black, rounded corners, fill=red!5, align=left, text width=42mm, inner sep=3pt},
-  hyp/.style={draw=black!55, rounded corners, fill=black!3, align=left, text width=46mm, inner sep=3pt},
-  ok/.style={draw=green!55!black, line width=0.8pt, rounded corners, fill=green!13, align=center, text width=22mm, inner sep=3pt, font=\footnotesize},
-  bad/.style={draw=red!60!black, line width=0.8pt, rounded corners, fill=red!10, align=center, text width=26mm, inner sep=3pt, font=\footnotesize},
-  el/.style={font=\scriptsize, align=center, inner sep=1pt}]
-% ----- RELEASE lane -----
-\node[align=left, font=\bfseries\footnotesize, text=black!60] (rl) {RELEASE};
-\node[card, below=1.5mm of rl.west, anchor=north west] (c1) {\textbf{card} \texttt{class-balance-test}\\\texttt{n\_rows{=}400} $\cdot$ \texttt{imbalance{=}8.7}\\\texttt{grades 0:174 1:46 2:92 3:68 4:20}};
-\node[cardbad, below=3mm of c1.south west, anchor=north west] (c2) {\textbf{card} cohort $\cdot$ \texttt{grade\_4 n{=}3}\quad(small cell)};
-\node[ok, right=22mm of c1] (r1) {$\in\mathcal{R}$\\\textbf{citable}};
-\node[bad, right=22mm of c2, text width=28mm] (r2) {\textbf{rejected}: \texttt{small\_count}\\not in $\mathcal{R}$};
-\draw[->, green!50!black, line width=0.9pt] (c1.east) -- node[el, above]{gate $\checkmark$} (r1.west);
-\draw[->, red!55!black, line width=0.9pt] (c2.east) -- node[el, above]{gate $\times$} (r2.west);
-% ----- CITE lane -----
-\node[align=left, font=\bfseries\footnotesize, text=black!60, below=5mm of c2.south west, anchor=north west] (cl) {CITE};
-\node[hyp, below=1.5mm of cl.west, anchor=north west] (h1) {\textbf{H1} ``imbalance 8.7 across DR grades''\\\,[\,\texttt{class-balance-test}\,]};
-\node[hyp, below=3mm of h1.south west, anchor=north west] (h2) {\textbf{H2} ``\dots\ differs by imaging site''\\\,[\,\texttt{class-balance-test}, \emph{subgroup-by-site}\,]};
-\node[ok, right=20mm of h1] (a1) {\textbf{ADMIT}};
-\node[bad, right=20mm of h2, text width=30mm] (a2) {\textbf{WITHHELD}\\\texttt{insufficient\_evidence}};
-\draw[->, green!50!black, line width=0.9pt] (h1.east) -- node[el, above]{all $\in\mathcal{R}$ $\checkmark$} (a1.west);
-\draw[->, red!55!black, line width=0.9pt] (h2.east) -- node[el, above]{2nd $\notin\mathcal{R}$} (a2.west);
-\end{tikzpicture}}
-\caption{\textbf{Worked example} --- real artifacts from the running system (RetinaMNIST), the gate, and \texttt{\_released\_evidence\_refs}. \emph{Release:} a safe class-balance card enters $\mathcal{R}$; a small cell ($n{=}3$) is rejected and never becomes an event. \emph{Cite:} a hypothesis is admitted iff \emph{every} cited card id resolves in $\mathcal{R}$, so H2's single unreleased reference withholds the whole claim.}
+  inp/.style={align=left, text width=32mm, inner sep=2pt},
+  ver/.style={align=center, text width=20mm, inner sep=1pt},
+  obox/.style={rounded corners, align=center, text width=23mm, inner sep=3pt, line width=0.7pt},
+  okb/.style={obox, draw=green!55!black, fill=green!11},
+  nob/.style={obox, draw=red!60!black, fill=red!9},
+  sec/.style={font=\bfseries, text=black!70},
+  thin/.style={->, black!35, line width=0.5pt}]
+% --- RELEASE ---
+\node[sec, anchor=west] (hR) at (0,0) {RELEASE \mdseries\textcolor{black!45}{\footnotesize(card $\to$ ledger)}};
+\node[inp, anchor=north west] (i1) at ($(hR.south west)+(0,-1mm)$) {safe \textbf{class-balance} card\\{\scriptsize $400$ rows $\cdot$ imbalance $8.7$}};
+\node[ver, right=5mm of i1, text=green!50!black] (v1) {{\large$\checkmark$}\\{\scriptsize passes}};
+\node[okb, right=5mm of v1] (o1) {enters $\mathcal{R}$\\\textbf{citable}};
+\node[inp, anchor=north west] (i2) at ($(i1.south west)+(0,-3.5mm)$) {card with a cell \texttt{n{=}3}\\{\scriptsize protected small cell}};
+\node[ver, right=5mm of i2, text=red!60!black] (v2) {{\large$\times$}\\{\scriptsize\texttt{small\_count}}};
+\node[nob, right=5mm of v2] (o2) {\textbf{rejected}\\not in $\mathcal{R}$};
+% --- CITE ---
+\node[sec, anchor=north west] (hC) at ($(i2.south west)+(0,-4.5mm)$) {CITE \mdseries\textcolor{black!45}{\footnotesize(hypothesis $\to$ admit\,/\,withhold)}};
+\node[inp, anchor=north west] (i3) at ($(hC.south west)+(0,-1mm)$) {\textbf{H1} cites\\{\scriptsize[\,\texttt{class-balance-test}\,]}};
+\node[ver, right=5mm of i3, text=green!50!black] (v3) {{\large$\checkmark$}\\{\scriptsize all in $\mathcal{R}$}};
+\node[okb, right=5mm of v3] (o3) {\textbf{ADMIT}};
+\node[inp, anchor=north west] (i4) at ($(i3.south west)+(0,-3.5mm)$) {\textbf{H2} cites\\{\scriptsize[\,\texttt{class-balance-test},\\\emph{subgroup-by-site}\,]}};
+\node[ver, right=5mm of i4, text=red!60!black] (v4) {{\large$\times$}\\{\scriptsize 2nd unreleased}};
+\node[nob, right=5mm of v4] (o4) {\textbf{WITHHELD}\\{\scriptsize insufficient\_evidence}};
+\foreach \i/\v/\o in {i1/v1/o1,i2/v2/o2,i3/v3/o3,i4/v4/o4}{
+  \draw[thin] (\i.east) -- (\v.west); \draw[thin] (\v.east) -- (\o.west);}
+\end{tikzpicture}
+\caption{\textbf{Worked example} --- real artifacts from the running system (RetinaMNIST), the gate, and \texttt{\_released\_evidence\_refs}. \emph{Release}: a safe class-balance card enters $\mathcal{R}$; a card carrying a small cell ($n{=}3$) is rejected and never becomes an event. \emph{Cite}: a hypothesis is admitted iff \emph{every} cited card id resolves in $\mathcal{R}$, so H2's single unreleased reference withholds the whole claim.}
 \label{fig:example}
-\end{figure*}
+\end{figure}
 Let $\mathcal{R}$ be the set of references that exist as released events in the ledger (card, event, and report ids). A hypothesis $h$ is admitted iff every cited reference resolves into $\mathcal{R}$ (Fig.~\ref{fig:example}):
 \begin{equation}
 \mathrm{admit}(h) \iff \forall\, r \in \mathrm{cites}(h):\; r \in \mathcal{R}.
