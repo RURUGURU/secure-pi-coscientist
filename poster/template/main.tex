@@ -9,7 +9,7 @@
 \usepackage{amssymb}
 \usepackage{graphicx}
 \usepackage{tikz}
-\usetikzlibrary{arrows.meta, positioning, fit, shapes.geometric}
+\usetikzlibrary{arrows.meta, positioning, fit, shapes.geometric, backgrounds, calc}
 
 \title{Releasable Is Citable: A Disclosure-Control Ontology for Closed-World Citation Admissibility in a Secure Co-Scientist Workflow}
 
@@ -45,36 +45,52 @@ We observe that on a private-data boundary the two questions are the same questi
 \begin{figure*}[t]
 \centering
 \resizebox{\textwidth}{!}{%
-\begin{tikzpicture}[font=\small, >={Stealth[round]},
-  sm/.style={draw, rounded corners, align=center, inner sep=3pt, font=\footnotesize, fill=white, text width=27mm},
-  gate/.style={draw, very thick, rounded corners, align=left, inner sep=6pt, fill=black!5, text width=49mm},
-  good/.style={draw, rounded corners, align=center, fill=green!14, font=\footnotesize, text width=30mm},
-  bad/.style={draw, rounded corners, align=center, fill=red!12, font=\footnotesize, text width=30mm},
-  dec/.style={draw, diamond, aspect=2.2, align=center, inner sep=0pt, font=\scriptsize, fill=yellow!18, text width=20mm},
+\begin{tikzpicture}[font=\small, >={Stealth[round]}, node distance=6mm,
+  box/.style={draw=black!55, rounded corners, align=center, inner sep=3pt, font=\footnotesize, fill=white, text width=26mm, minimum height=8.5mm},
+  gate/.style={draw=blue!60!black, very thick, rounded corners, align=left, inner sep=6pt, fill=blue!7, text width=46mm},
+  good/.style={draw=green!55!black, rounded corners, align=center, fill=green!12, font=\footnotesize, text width=35mm, minimum height=11mm},
+  bad/.style={draw=red!65!black, rounded corners, align=center, fill=red!9, font=\footnotesize, text width=32mm, minimum height=9mm},
+  dec/.style={draw=orange!70!black, diamond, aspect=2.3, align=center, inner sep=0pt, font=\scriptsize, fill=yellow!20, text width=17mm},
   lbl/.style={font=\scriptsize, align=center}]
-\node[sm] (data) {private data\\(images / EHR)};
-\node[sm, below=3mm of data] (llm) {local LLM\\(llama.cpp)};
-\node[sm, below=3mm of llm] (addon) {analysis addons\\$\Rightarrow$ aggregate cards};
-\node[draw, dashed, rounded corners, fit=(data)(llm)(addon), inner sep=9pt, label={[font=\bfseries]above:Untrusted worker}] (pc2) {};
-\node[gate, right=15mm of llm] (gate) {\textbf{constitutive disclosure gate}\\[3pt]
+% --- worker (private) ---
+\node[box] (data) {private data\\(images / EHR)};
+\node[box, below=2.4mm of data] (llm) {local LLM\\(llama.cpp)};
+\node[box, below=2.4mm of llm] (addon) {analysis addons\\$\Rightarrow$ aggregate cards};
+% --- gate straddling the trust boundary ---
+\node[gate, right=24mm of llm] (gate) {\textbf{constitutive disclosure gate}\\[1pt]\scriptsize
   $\checkmark$ small-cell suppression ($n\!\ge\!\tau$)\\
   $\checkmark$ positive column allowlist\\
   $\checkmark$ complement-differencing guard\\
   $\checkmark$ PHI key / text denylist};
-\draw[->, thick] (pc2.east) -- node[lbl, above]{candidate\\cards} (gate.west);
-\node[bad, below=11mm of gate] (wh1) {\textbf{rejection event}\\(no card enters the ledger)};
-\draw[->, red!60!black] (gate.south) -- node[lbl, right]{reject} (wh1.north);
-\node[good, right=42mm of gate] (cit) {\textbf{Coordinator} append-only ledger\\$=$ closed citable set};
-\node[draw, dashed, rounded corners, fit=(cit), inner sep=10pt, label={[font=\bfseries]above:Coordinator}] (pc1) {};
-\draw[->, thick, green!45!black] (gate.east) -- node[lbl, above]{\itshape exists $\Rightarrow$\\\itshape releasable $=$ citable} (cit.west);
-\node[sm, below=13mm of cit, text width=32mm] (hyp) {LLM hypothesis\\cites $r_1,\dots,r_n$};
-\draw[->] (cit.south) -- node[lbl, right]{evidence bundle} (hyp.north);
-\node[dec, below=8mm of hyp] (d) {every $r_i \in$ citable set?};
+\draw[->, thick] (data.east) -- (data-|gate.west);
+\draw[->, thick] (llm.east) -- node[lbl, above]{candidate\\cards} (llm-|gate.west);
+\draw[->, thick] (addon.east) -- (addon-|gate.west);
+% --- coordinator (public) ledger = citable set ---
+\node[good, right=40mm of gate] (cit) {\textbf{Coordinator ledger} $\mathcal{R}$\\append-only $=$\\\textbf{closed citable set}};
+\draw[->, line width=1pt, green!50!black] (gate.east) -- node[lbl, above]{pass $\Rightarrow$}
+   node[lbl, below, green!45!black]{\itshape release \textbf{is} cite} (cit.west);
+% --- rejection path ---
+\node[bad, below=10mm of gate] (wh1) {\textbf{rejection event}\\(no card event in $\mathcal{R}$)};
+\draw[->, red!60!black] (gate.south) -- node[lbl, right]{fail} (wh1.north);
+% --- admissibility ---
+\node[box, below=11mm of cit, text width=32mm] (hyp) {LLM hypothesis\\cites $r_1,\dots,r_n$};
+\draw[->] (cit.south) -- node[lbl, right]{evidence} (hyp.north);
+\node[dec, below=7mm of hyp] (d) {all $r_i\!\in\!\mathcal{R}$?};
 \draw[->] (hyp.south) -- (d.north);
-\node[good, left=14mm of d] (admit) {\textbf{ADMIT}\\released to user};
-\node[bad, right=14mm of d] (wh2) {\textbf{WITHHELD}\\\texttt{insufficient\_evidence}};
-\draw[->, green!45!black] (d.west) -- node[lbl, above]{yes} (admit.east);
+\node[good, left=13mm of d, text width=24mm, minimum height=8mm] (admit) {\textbf{ADMIT}\\released to user};
+\node[bad, right=13mm of d] (wh2) {\textbf{WITHHELD}\\\texttt{insufficient\_evidence}};
+\draw[->, green!50!black] (d.west) -- node[lbl, above]{yes} (admit.east);
 \draw[->, red!60!black] (d.east) -- node[lbl, above]{no} (wh2.west);
+% --- shaded trust zones (background) + boundary line ---
+\begin{scope}[on background layer]
+  \node[fill=red!4, draw=red!25, dashed, rounded corners, fit=(data)(llm)(addon),
+        inner sep=9pt, label={[font=\bfseries\footnotesize, red!55!black]above:Untrusted worker (private)}] (wz) {};
+  \node[fill=green!4, draw=green!30, dashed, rounded corners, fit=(cit)(hyp)(d)(admit)(wh2),
+        inner sep=10pt, label={[font=\bfseries\footnotesize, green!45!black]above:Coordinator (public)}] (cz) {};
+  \coordinate (bx) at ($(wz.east)!0.5!(gate.west)$);
+  \draw[red!45!black, dashed, line width=0.7pt] ($(bx|-wz.north)+(0,7mm)$) -- ($(bx|-d.south)$);
+  \node[lbl, red!50!black, rotate=90, anchor=south] at ($(bx|-llm)+(-1.5mm,0)$) {single egress (A1)};
+\end{scope}
 \end{tikzpicture}}
 \caption{The secure co-scientist workflow. A candidate aggregate card becomes a ledger event \emph{only} if it passes the constitutive disclosure gate (the full release contract, enforced at the append boundary); otherwise no card event is written (the coordinator emits a typed rejection event). The append-only ledger is therefore exactly the closed set of references a model may cite, and a hypothesis is admitted iff every cited reference resolves into it. The identity holds under assumptions A1--A2 (\S\ref{sec:identity}); E1 stress-tests the encoding's safety-critical direction (the SHACL contract never under-blocks the checker), finding 0 false-accepts.}
 \label{fig:arch}
@@ -122,6 +138,31 @@ The same-scope guard (\S\ref{sec:e6}) leaves two gaps: a worker can difference t
 \noindent\textbf{Scope and honest limits.} The bound is exactly what the mechanism gives by construction (the Proposition-1 honesty bar) and \emph{only} covers a single comparable pair. Two limits, both measured in E10: \emph{(i)} a lexical atom-subset test would miss \texttt{age>=50} vs.\ \texttt{age>=60}, which the semantic refinement closes; \emph{(ii)} multi-release inclusion--exclusion over incomparable scopes is \underline{not} bounded (E10 reconstructs a cell of $3$ from four admitted scopes), as bounding arbitrary linear combinations is the differential-privacy problem --- a formal DP budget is future work. Composition also requires a single shared serialized log (one writer or external locking).
 
 \section{Evaluation}\label{sec:exp}
+\begin{figure*}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[font=\footnotesize, >={Stealth[round]},
+  st/.style={draw=blue!55!black, semithick, rounded corners, align=center, fill=blue!7, text width=25mm, minimum height=12mm, inner sep=3pt, font=\small},
+  res/.style={draw=green!50!black, rounded corners, fill=green!9, align=left, font=\scriptsize, text width=33mm, inner sep=4pt},
+  flow/.style={->, line width=1.3pt, black!60}]
+\node[st] (s1) {\textbf{Private data}\\$+$ local model};
+\node[st, right=13mm of s1] (s2) {\textbf{Aggregate}\\\textbf{cards}};
+\node[st, right=13mm of s2] (s3) {\textbf{Constitutive}\\\textbf{disclosure gate}};
+\node[st, right=13mm of s3] (s4) {\textbf{Ledger} $\mathcal{R}$\\{\scriptsize release $=$ cite}};
+\node[st, right=13mm of s4] (s5) {\textbf{Cite} $\Rightarrow$\\\textbf{admit\,/\,withhold}};
+\foreach \a/\b in {s1/s2,s2/s3,s3/s4,s4/s5}{\draw[flow] (\a)--(\b);}
+\node[draw=red!60!black, rounded corners, fill=red!8, font=\scriptsize, align=center, text width=26mm, above=6mm of s3] (rej) {\textbf{fail} $\to$ rejection event\\(never enters $\mathcal{R}$)};
+\draw[->, red!55!black] (s3)--(rej);
+% headline result chip under each stage
+\node[res, below=7mm of s2] (r2) {\textbf{E4} referable-DR AUC 0.80\\\textbf{C/D} 200/200 tamper-evident};
+\node[res, below=7mm of s3] (r3) {\textbf{E1} SHACL $\equiv$ gate; 10k-fuzz\\\textbf{0} false-accept\\\textbf{E7} every rule load-bearing};
+\node[res, below=7mm of s4] (r4) {\textbf{E6} 4/7 covert closed\\\textbf{E8} differencing 30/30 $\to$ \textbf{0}\\\textbf{E10} cross-scope (Prop.\,2)};
+\node[res, below=7mm of s5] (r5) {\textbf{E2} \textbf{0} ungrounded; 0.3\,$\mu$s;\\depth-invariant 2--40\\\textbf{E9} decoupled 6/10 vs \textbf{0}/10};
+\foreach \s/\r in {s2/r2,s3/r3,s4/r4,s5/r5}{\draw[green!45!black, dotted] (\s)--(\r);}
+\end{tikzpicture}}
+\caption{\textbf{Results at a glance.} The end-to-end pipeline (top) and the headline evidence at each stage (green). Cards are produced and content-addressed (E4, C/D); the constitutive gate's contract is shown faithful to its SHACL encoding and each rule load-bearing (E1, E7), with failures leaving only a rejection event; at the ledger the disclosure guards close covert/differencing channels (E6, E8, E10); and at citation time admissibility is sound, cheap, depth-invariant, and beats a decoupled baseline (E2, E9).}
+\label{fig:flow}
+\end{figure*}
 \textbf{Setup.} The validator and store are pure-Python (standard library only); the SHACL contract is checked with rdflib/pyshacl; the local model is served over an OpenAI-compatible llama.cpp endpoint. System, shapes, harness, and a content-addressed dataset manifest (sha256 $+$ license per artifact) are open-source, so every number is reproducible without credentialed data. Data are open/synthetic: RetinaMNIST \cite{medmnist-v2}, K-QA \cite{kqa}, MedHallu \cite{medhallu-2025} (on PubMedQA \cite{pubmedqa}). Timings are single-machine (Apple Silicon, Python 3.9, rdflib~7.6/pyshacl, scikit-learn~1.6, OpenJDK~26 for HermiT); fuzz seeds 1000--1009; bootstrap/coverage seed 0.
 
 \subsection{E1: is the declarative encoding faithful to the gate?}\label{sec:e1}
