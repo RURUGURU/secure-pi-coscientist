@@ -107,22 +107,33 @@ The contract itself comprises four rules. \emph{Small-cell suppression}: any cou
 
 \section{Release Is Cite}\label{sec:identity}
 \begin{figure}[t]
-\centering\setlength{\fboxsep}{5pt}
-\fbox{\begin{minipage}{0.93\linewidth}\footnotesize
-\textbf{Released card} (real; passes the gate, enters $\mathcal{R}$):\\[1pt]
-{\scriptsize\ttfamily \{card\_id:\,class-balance-test,\ scope:\,retinamnist/test,\\
-metrics:\{n\_rows:400, n\_labels:5, imbalance:8.7\},\\
-label\_distribution: grade\_0:174,\,1:46,\,2:92,\,3:68,\,4:20\}}\\[3pt]
-\textbf{Rejected} (worker forgot to suppress a small cell):\\[1pt]
-{\scriptsize\ttfamily cohort card with grade\_4:\,n{=}3 $\Rightarrow$ small\_count}\, ---\\
-\hspace*{1em}no card event enters $\mathcal{R}$, only a typed rejection event.\\[3pt]
-\textbf{Hypotheses cite card ids:}\\[1pt]
-H1 ``imbalance ratio $8.7$ across DR grades'' [\,class-balance-test\,]\\
-\hspace*{1em}$\Rightarrow$ \textbf{\textcolor{green!45!black}{ADMIT}} (ref $\in\mathcal{R}$).\\
-H2 ``\dots and differs by imaging site'' [\,class-balance-test, \emph{subgroup-by-site}\,]\\
-\hspace*{1em}$\Rightarrow$ \textbf{\textcolor{red!60!black}{WITHHELD}}: \texttt{insufficient\_evidence} (2nd ref never released).
-\end{minipage}}
-\caption{\textbf{Worked example} (real artifacts from the running system on RetinaMNIST). A safe class-balance card is released into $\mathcal{R}$; a small cell ($n{=}3$) is rejected and never becomes an event; a hypothesis is admitted iff \emph{every} cited card id resolves in $\mathcal{R}$, so citing one unreleased id withholds the whole claim.}
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[font=\scriptsize, >={Stealth[round]},
+  card/.style={draw=black!55, rounded corners, fill=blue!4, align=left, text width=42mm, inner sep=3pt},
+  cardbad/.style={draw=red!55!black, rounded corners, fill=red!5, align=left, text width=42mm, inner sep=3pt},
+  hyp/.style={draw=black!55, rounded corners, fill=black!3, align=left, text width=46mm, inner sep=3pt},
+  ok/.style={draw=green!55!black, line width=0.8pt, rounded corners, fill=green!13, align=center, text width=22mm, inner sep=3pt, font=\footnotesize},
+  bad/.style={draw=red!60!black, line width=0.8pt, rounded corners, fill=red!10, align=center, text width=26mm, inner sep=3pt, font=\footnotesize},
+  el/.style={font=\scriptsize, align=center, inner sep=1pt}]
+% ----- RELEASE lane -----
+\node[align=left, font=\bfseries\footnotesize, text=black!60] (rl) {RELEASE};
+\node[card, below=1.5mm of rl.west, anchor=north west] (c1) {\textbf{card} \texttt{class-balance-test}\\\texttt{n\_rows{=}400} $\cdot$ \texttt{imbalance{=}8.7}\\\texttt{grades 0:174 1:46 2:92 3:68 4:20}};
+\node[cardbad, below=3mm of c1.south west, anchor=north west] (c2) {\textbf{card} cohort $\cdot$ \texttt{grade\_4 n{=}3}\quad(small cell)};
+\node[ok, right=22mm of c1] (r1) {$\in\mathcal{R}$\\\textbf{citable}};
+\node[bad, right=22mm of c2, text width=28mm] (r2) {\textbf{rejected}: \texttt{small\_count}\\not in $\mathcal{R}$};
+\draw[->, green!50!black, line width=0.9pt] (c1.east) -- node[el, above]{gate $\checkmark$} (r1.west);
+\draw[->, red!55!black, line width=0.9pt] (c2.east) -- node[el, above]{gate $\times$} (r2.west);
+% ----- CITE lane -----
+\node[align=left, font=\bfseries\footnotesize, text=black!60, below=5mm of c2.south west, anchor=north west] (cl) {CITE};
+\node[hyp, below=1.5mm of cl.west, anchor=north west] (h1) {\textbf{H1} ``imbalance 8.7 across DR grades''\\\,[\,\texttt{class-balance-test}\,]};
+\node[hyp, below=3mm of h1.south west, anchor=north west] (h2) {\textbf{H2} ``\dots\ differs by imaging site''\\\,[\,\texttt{class-balance-test}, \emph{subgroup-by-site}\,]};
+\node[ok, right=20mm of h1] (a1) {\textbf{ADMIT}};
+\node[bad, right=20mm of h2, text width=30mm] (a2) {\textbf{WITHHELD}\\\texttt{insufficient\_evidence}};
+\draw[->, green!50!black, line width=0.9pt] (h1.east) -- node[el, above]{all $\in\mathcal{R}$ $\checkmark$} (a1.west);
+\draw[->, red!55!black, line width=0.9pt] (h2.east) -- node[el, above]{2nd $\notin\mathcal{R}$} (a2.west);
+\end{tikzpicture}}
+\caption{\textbf{Worked example} --- real artifacts from the running system (RetinaMNIST), the gate, and \texttt{\_released\_evidence\_refs}. \emph{Release:} a safe class-balance card enters $\mathcal{R}$; a small cell ($n{=}3$) is rejected and never becomes an event. \emph{Cite:} a hypothesis is admitted iff \emph{every} cited card id resolves in $\mathcal{R}$, so H2's single unreleased reference withholds the whole claim.}
 \label{fig:example}
 \end{figure}
 Let $\mathcal{R}$ be the set of references that exist as released events in the ledger (card, event, and report ids). A hypothesis $h$ is admitted iff every cited reference resolves into $\mathcal{R}$ (Fig.~\ref{fig:example}):
@@ -160,39 +171,29 @@ The same-scope guard (\S\ref{sec:e6}) leaves two gaps: a worker can difference t
 \begin{figure*}[t]
 \centering
 \resizebox{\textwidth}{!}{%
-\begin{tikzpicture}[font=\footnotesize, >={Stealth[round]},
-  worker/.style={draw=red!55!black, semithick, rounded corners, align=center, fill=red!9, text width=23mm, minimum height=13mm, inner sep=2.5pt, font=\small},
-  neut/.style={draw=black!55, semithick, rounded corners, align=center, fill=blue!4, text width=23mm, minimum height=13mm, inner sep=2.5pt, font=\small},
-  gatest/.style={draw=blue!60!black, line width=1pt, rounded corners, align=center, fill=blue!11, text width=29mm, minimum height=13mm, inner sep=2.5pt, font=\small},
-  pub/.style={draw=green!55!black, semithick, rounded corners, align=center, fill=green!12, text width=23mm, minimum height=13mm, inner sep=2.5pt, font=\small},
-  ev/.style={draw=green!45!black, semithick, rounded corners, fill=white, align=left, font=\scriptsize, text width=35mm, inner sep=4pt},
-  flow/.style={-{Stealth[round]}, line width=1.5pt, black!70}]
-\def\tg#1{\colorbox{teal!75!black}{\textcolor{white}{\scriptsize\bfseries #1}}}
-% ---- PROCESS row ----
-\node[worker] (s1) {\textbf{Private data}\\$+$ local model\\{\scriptsize\itshape worker}};
-\node[neut, right=15mm of s1] (s2) {\textbf{Aggregate}\\\textbf{cards}};
-\node[gatest, right=15mm of s2] (s3) {\textbf{Constitutive gate}\\{\scriptsize $\checkmark$\,pass\,$\to\mathcal{R}$\quad$\times$\,fail\,$\to$\,rej.}};
-\node[pub, right=15mm of s3] (s4) {\textbf{Ledger} $\mathcal{R}$\\{\scriptsize release $\equiv$ cite}};
-\node[pub, right=15mm of s4] (s5) {\textbf{Cite} $\Rightarrow$\\\textbf{admit\,/\,withhold}};
-\foreach \a/\b in {s1/s2,s2/s3,s3/s4,s4/s5}{\draw[flow] (\a)--(\b);}
-% adversary feeding the gate
-\node[draw=red!60!black, rounded corners, fill=red!9, font=\scriptsize, align=center, text width=36mm, above=8mm of s3] (adv) {\textbf{\textcolor{red!65!black}{adversary}} --- accidental PHI $\cdot$ hallucinated cite $\cdot$ covert channel};
-\draw[-{Stealth[round]}, red!60!black, dashed, line width=0.9pt] (adv)--(s3);
-% ---- EVIDENCE row ----
-\node[ev, below=12mm of s2] (e2) {\tg{E4} referable-DR AUC \textbf{0.80}\\\tg{C/D} \textbf{200/200} tamper-evident};
-\node[ev, below=12mm of s3] (e3) {\tg{E1} SHACL$\,\equiv\,$gate; 10k fuzz \textbf{0} false-accept\\\tg{E7} every rule load-bearing};
-\node[ev, below=12mm of s4] (e4) {\tg{E6} \textbf{4/7} covert closed\\\tg{E8} differencing 30/30\,$\to$\,\textbf{0}\\\tg{E10} cross-scope (Prop.\,2)};
-\node[ev, below=12mm of s5] (e5) {\tg{E2} \textbf{0} ungrounded $\cdot$ \textbf{0.3\,$\mu$s} $\cdot$ depth 2--40\\\tg{E9} decoupled 6/10 vs \textbf{0/10}};
-\foreach \s/\e in {s2/e2,s3/e3,s4/e4,s5/e5}{\draw[green!50!black, densely dotted, line width=0.7pt] (\s)--(\e);}
-% ---- shaded bands (background) ----
-\begin{scope}[on background layer]
-  \node[fill=black!3, rounded corners, fit=(adv)(s1)(s5), inner xsep=12pt, inner ysep=5pt] (pb) {};
-  \node[fill=green!4, rounded corners, fit=(e2)(e5), inner xsep=12pt, inner ysep=5pt] (eb) {};
-  \node[font=\bfseries\scriptsize, text=black!50, rotate=90] at ([xshift=-3mm]pb.west) {PROCESS};
-  \node[font=\bfseries\scriptsize, text=green!42!black, rotate=90] at ([xshift=-3mm]eb.west) {EVIDENCE};
-\end{scope}
+\begin{tikzpicture}[font=\footnotesize,
+  panel/.style={rounded corners, align=left, text width=41mm, inner sep=5pt, minimum height=28mm, line width=0.9pt},
+]
+\def\tg#1{\colorbox{teal!72!black}{\textcolor{white}{\scriptsize\bfseries #1}}}
+\node[panel, draw=teal!60!black, fill=teal!6] (p1)
+  {{\color{teal!45!black}\bfseries\scriptsize GATE FIDELITY}\\[3pt]{\large\bfseries 0}\,false-accepts\\[3pt]
+   {\scriptsize\tg{E1} SHACL $\equiv$ validator (10k-card fuzz)}\\[2pt]
+   {\scriptsize\tg{E7} every rule load-bearing}};
+\node[panel, right=5mm of p1, draw=blue!60!black, fill=blue!6] (p2)
+  {{\color{blue!55!black}\bfseries\scriptsize GROUNDING ADMISSIBILITY}\\[3pt]{\large\bfseries 0}\,ungrounded reach coord.\\[3pt]
+   {\scriptsize\tg{E2} $0.3\,\mu$s $\cdot$ depth-invariant 2--40}\\[2pt]
+   {\scriptsize\tg{E9} decoupled 6/10 vs \textbf{0/10}}};
+\node[panel, right=5mm of p2, draw=red!60!black, fill=red!5] (p3)
+  {{\color{red!60!black}\bfseries\scriptsize DISCLOSURE GUARDS}\\[3pt]differencing {\large\bfseries 30/30$\to$0}\\[3pt]
+   {\scriptsize\tg{E6} 4/7 covert variants closed}\\[2pt]
+   {\scriptsize\tg{E10} cross-scope budget (Prop.\,2)}};
+\node[panel, right=5mm of p3, draw=green!55!black, fill=green!7] (p4)
+  {{\color{green!42!black}\bfseries\scriptsize END-TO-END \& AUDIT}\\[3pt]AUC {\large\bfseries 0.80} $\cdot$ {\large\bfseries 200/200}\\[3pt]
+   {\scriptsize\tg{E4} RetinaMNIST referable-DR}\\[2pt]
+   {\scriptsize\tg{C/D} tamper-evident}\\[2pt]
+   {\scriptsize\tg{E5} live LLM in the loop}};
 \end{tikzpicture}}
-\caption{\textbf{Results at a glance.} The end-to-end pipeline (top) and the headline evidence at each stage (green). Cards are produced and content-addressed (E4, C/D); the constitutive gate's contract is shown faithful to its SHACL encoding and each rule load-bearing (E1, E7), with failures leaving only a rejection event; at the ledger the disclosure guards close covert/differencing channels (E6, E8, E10); and at citation time admissibility is sound, cheap, depth-invariant, and beats a decoupled baseline (E2, E9).}
+\caption{\textbf{Results dashboard.} The evidence grouped by what it validates, with the headline number bold. \emph{Gate fidelity:} the SHACL encoding never under-blocks the production validator over a $10{,}000$-card fuzz, and each rule is load-bearing (E1, E7). \emph{Grounding admissibility:} no ungrounded hypothesis reaches the coordinator, the check is $\approx0.3\,\mu$s and depth-invariant, and it beats a decoupled baseline (E2, E9). \emph{Disclosure guards:} a measured differencing attack drops from $30/30$ to $0$, with covert and cross-scope channels closed (E6, E8, E10). \emph{End-to-end \& audit:} an illustrative model trains and releases safe cards that are content-addressed and tamper-evident, with a live LLM in the loop (E4, C/D, E5).}
 \label{fig:flow}
 \end{figure*}
 \textbf{Setup.} The validator and store are pure-Python (standard library only); the SHACL contract is checked with rdflib/pyshacl; the local model is served over an OpenAI-compatible llama.cpp endpoint. System, shapes, harness, and a content-addressed dataset manifest (sha256 $+$ license per artifact) are open-source, so every number is reproducible without credentialed data. Data are open/synthetic: RetinaMNIST \cite{medmnist-v2}, K-QA \cite{kqa}, MedHallu \cite{medhallu-2025} (on PubMedQA \cite{pubmedqa}). Timings are single-machine (Apple Silicon, Python 3.9, rdflib~7.6/pyshacl, scikit-learn~1.6, OpenJDK~26 for HermiT); fuzz seeds 1000--1009; bootstrap/coverage seed 0.
