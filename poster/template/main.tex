@@ -46,7 +46,7 @@ We observe that on a private-data boundary the two questions are the same questi
 \centering
 \resizebox{\textwidth}{!}{%
 \begin{tikzpicture}[font=\small, >={Stealth[round]}, node distance=6mm,
-  box/.style={draw=black!55, rounded corners, align=center, inner sep=3pt, font=\footnotesize, fill=white, text width=26mm, minimum height=8.5mm},
+  box/.style={draw=black!55, rounded corners, align=center, inner sep=3pt, font=\footnotesize, fill=white, text width=29mm, minimum height=8.5mm},
   gate/.style={draw=blue!60!black, very thick, rounded corners, align=left, inner sep=6pt, fill=blue!7, text width=46mm},
   good/.style={draw=green!55!black, rounded corners, align=center, fill=green!12, font=\footnotesize, text width=35mm, minimum height=11mm},
   bad/.style={draw=red!65!black, rounded corners, align=center, fill=red!9, font=\footnotesize, text width=32mm, minimum height=9mm},
@@ -109,9 +109,9 @@ The contract itself comprises four rules. \emph{Small-cell suppression}: any cou
 \begin{figure}[t]
 \centering
 \begin{tikzpicture}[font=\footnotesize, >={Stealth[round]},
-  inp/.style={align=left, text width=32mm, inner sep=2pt},
-  ver/.style={align=center, text width=20mm, inner sep=1pt},
-  obox/.style={rounded corners, align=center, text width=23mm, inner sep=3pt, line width=0.7pt},
+  inp/.style={align=left, text width=27mm, inner sep=2pt},
+  ver/.style={align=center, text width=15mm, inner sep=1pt},
+  obox/.style={rounded corners, align=center, text width=21mm, inner sep=2.5pt, line width=0.7pt},
   okb/.style={obox, draw=green!55!black, fill=green!11},
   nob/.style={obox, draw=red!60!black, fill=red!9},
   sec/.style={font=\bfseries, text=black!70},
@@ -119,23 +119,23 @@ The contract itself comprises four rules. \emph{Small-cell suppression}: any cou
 % --- RELEASE ---
 \node[sec, anchor=west] (hR) at (0,0) {RELEASE \mdseries\textcolor{black!45}{\footnotesize(card $\to$ ledger)}};
 \node[inp, anchor=north west] (i1) at ($(hR.south west)+(0,-1mm)$) {safe \textbf{class-balance} card\\{\scriptsize $400$ rows $\cdot$ imbalance $8.7$}};
-\node[ver, right=5mm of i1, text=green!50!black] (v1) {{\large$\checkmark$}\\{\scriptsize passes}};
-\node[okb, right=5mm of v1] (o1) {enters $\mathcal{R}$\\\textbf{citable}};
+\node[ver, right=4mm of i1, text=green!50!black] (v1) {{\large$\checkmark$}\\{\scriptsize passes}};
+\node[okb, right=4mm of v1] (o1) {enters $\mathcal{R}$\\\textbf{citable}};
 \node[inp, anchor=north west] (i2) at ($(i1.south west)+(0,-3.5mm)$) {card with a cell \texttt{n{=}3}\\{\scriptsize protected small cell}};
-\node[ver, right=5mm of i2, text=red!60!black] (v2) {{\large$\times$}\\{\scriptsize\texttt{small\_count}}};
-\node[nob, right=5mm of v2] (o2) {\textbf{rejected}\\not in $\mathcal{R}$};
+\node[ver, right=4mm of i2, text=red!60!black] (v2) {{\large$\times$}\\{\scriptsize\texttt{small\_count}}};
+\node[nob, right=4mm of v2] (o2) {\textbf{rejected}\\not in $\mathcal{R}$};
 % --- CITE ---
 \node[sec, anchor=north west] (hC) at ($(i2.south west)+(0,-4.5mm)$) {CITE \mdseries\textcolor{black!45}{\footnotesize(hypothesis $\to$ admit\,/\,withhold)}};
 \node[inp, anchor=north west] (i3) at ($(hC.south west)+(0,-1mm)$) {\textbf{H1} cites\\{\scriptsize[\,\texttt{class-balance-test}\,]}};
-\node[ver, right=5mm of i3, text=green!50!black] (v3) {{\large$\checkmark$}\\{\scriptsize all in $\mathcal{R}$}};
-\node[okb, right=5mm of v3] (o3) {\textbf{ADMIT}};
+\node[ver, right=4mm of i3, text=green!50!black] (v3) {{\large$\checkmark$}\\{\scriptsize all in $\mathcal{R}$}};
+\node[okb, right=4mm of v3] (o3) {\textbf{ADMIT}};
 \node[inp, anchor=north west] (i4) at ($(i3.south west)+(0,-3.5mm)$) {\textbf{H2} cites\\{\scriptsize[\,\texttt{class-balance-test},\\\emph{subgroup-by-site}\,]}};
-\node[ver, right=5mm of i4, text=red!60!black] (v4) {{\large$\times$}\\{\scriptsize 2nd unreleased}};
-\node[nob, right=5mm of v4] (o4) {\textbf{WITHHELD}\\{\scriptsize insufficient\_evidence}};
+\node[ver, right=4mm of i4, text=red!60!black] (v4) {{\large$\times$}\\{\scriptsize 2nd unreleased}};
+\node[nob, right=4mm of v4] (o4) {\textbf{WITHHELD}\\{\scriptsize insufficient evidence}};
 \foreach \i/\v/\o in {i1/v1/o1,i2/v2/o2,i3/v3/o3,i4/v4/o4}{
   \draw[thin] (\i.east) -- (\v.west); \draw[thin] (\v.east) -- (\o.west);}
 \end{tikzpicture}
-\caption{\textbf{Worked example} --- real artifacts from the running system (RetinaMNIST), the gate, and \texttt{\_released\_evidence\_refs}. \emph{Release}: a safe class-balance card enters $\mathcal{R}$; a card carrying a small cell ($n{=}3$) is rejected and never becomes an event. \emph{Cite}: a hypothesis is admitted iff \emph{every} cited card id resolves in $\mathcal{R}$, so H2's single unreleased reference withholds the whole claim.}
+\caption{\textbf{Worked example} --- real artifacts from the running system (RetinaMNIST), the gate, and the closed-world admissibility check. \emph{Release}: a safe class-balance card enters $\mathcal{R}$; a card carrying a small cell ($n{=}3$) is rejected and never becomes an event. \emph{Cite}: a hypothesis is admitted iff \emph{every} cited card id resolves in $\mathcal{R}$, so H2's single unreleased reference withholds the whole claim.}
 \label{fig:example}
 \end{figure}
 Let $\mathcal{R}$ be the set of references that exist as released events in the ledger (card, event, and report ids). A hypothesis $h$ is admitted iff every cited reference resolves into $\mathcal{R}$ (Fig.~\ref{fig:example}):
