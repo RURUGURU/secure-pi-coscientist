@@ -142,23 +142,36 @@ The same-scope guard (\S\ref{sec:e6}) leaves two gaps: a worker can difference t
 \centering
 \resizebox{\textwidth}{!}{%
 \begin{tikzpicture}[font=\footnotesize, >={Stealth[round]},
-  st/.style={draw=blue!55!black, semithick, rounded corners, align=center, fill=blue!7, text width=25mm, minimum height=12mm, inner sep=3pt, font=\small},
-  res/.style={draw=green!50!black, rounded corners, fill=green!9, align=left, font=\scriptsize, text width=33mm, inner sep=4pt},
-  flow/.style={->, line width=1.3pt, black!60}]
-\node[st] (s1) {\textbf{Private data}\\$+$ local model};
-\node[st, right=13mm of s1] (s2) {\textbf{Aggregate}\\\textbf{cards}};
-\node[st, right=13mm of s2] (s3) {\textbf{Constitutive}\\\textbf{disclosure gate}};
-\node[st, right=13mm of s3] (s4) {\textbf{Ledger} $\mathcal{R}$\\{\scriptsize release $=$ cite}};
-\node[st, right=13mm of s4] (s5) {\textbf{Cite} $\Rightarrow$\\\textbf{admit\,/\,withhold}};
+  worker/.style={draw=red!55!black, semithick, rounded corners, align=center, fill=red!9, text width=23mm, minimum height=13mm, inner sep=2.5pt, font=\small},
+  neut/.style={draw=black!55, semithick, rounded corners, align=center, fill=blue!4, text width=23mm, minimum height=13mm, inner sep=2.5pt, font=\small},
+  gatest/.style={draw=blue!60!black, line width=1pt, rounded corners, align=center, fill=blue!11, text width=29mm, minimum height=13mm, inner sep=2.5pt, font=\small},
+  pub/.style={draw=green!55!black, semithick, rounded corners, align=center, fill=green!12, text width=23mm, minimum height=13mm, inner sep=2.5pt, font=\small},
+  ev/.style={draw=green!45!black, semithick, rounded corners, fill=white, align=left, font=\scriptsize, text width=35mm, inner sep=4pt},
+  flow/.style={-{Stealth[round]}, line width=1.5pt, black!70}]
+\def\tg#1{\colorbox{teal!75!black}{\textcolor{white}{\scriptsize\bfseries #1}}}
+% ---- PROCESS row ----
+\node[worker] (s1) {\textbf{Private data}\\$+$ local model\\{\scriptsize\itshape worker}};
+\node[neut, right=15mm of s1] (s2) {\textbf{Aggregate}\\\textbf{cards}};
+\node[gatest, right=15mm of s2] (s3) {\textbf{Constitutive gate}\\{\scriptsize $\checkmark$\,pass\,$\to\mathcal{R}$\quad$\times$\,fail\,$\to$\,rej.}};
+\node[pub, right=15mm of s3] (s4) {\textbf{Ledger} $\mathcal{R}$\\{\scriptsize release $\equiv$ cite}};
+\node[pub, right=15mm of s4] (s5) {\textbf{Cite} $\Rightarrow$\\\textbf{admit\,/\,withhold}};
 \foreach \a/\b in {s1/s2,s2/s3,s3/s4,s4/s5}{\draw[flow] (\a)--(\b);}
-\node[draw=red!60!black, rounded corners, fill=red!8, font=\scriptsize, align=center, text width=26mm, above=6mm of s3] (rej) {\textbf{fail} $\to$ rejection event\\(never enters $\mathcal{R}$)};
-\draw[->, red!55!black] (s3)--(rej);
-% headline result chip under each stage
-\node[res, below=7mm of s2] (r2) {\textbf{E4} referable-DR AUC 0.80\\\textbf{C/D} 200/200 tamper-evident};
-\node[res, below=7mm of s3] (r3) {\textbf{E1} SHACL $\equiv$ gate; 10k-fuzz\\\textbf{0} false-accept\\\textbf{E7} every rule load-bearing};
-\node[res, below=7mm of s4] (r4) {\textbf{E6} 4/7 covert closed\\\textbf{E8} differencing 30/30 $\to$ \textbf{0}\\\textbf{E10} cross-scope (Prop.\,2)};
-\node[res, below=7mm of s5] (r5) {\textbf{E2} \textbf{0} ungrounded; 0.3\,$\mu$s;\\depth-invariant 2--40\\\textbf{E9} decoupled 6/10 vs \textbf{0}/10};
-\foreach \s/\r in {s2/r2,s3/r3,s4/r4,s5/r5}{\draw[green!45!black, dotted] (\s)--(\r);}
+% adversary feeding the gate
+\node[draw=red!60!black, rounded corners, fill=red!9, font=\scriptsize, align=center, text width=36mm, above=8mm of s3] (adv) {\textbf{\textcolor{red!65!black}{adversary}} --- accidental PHI $\cdot$ hallucinated cite $\cdot$ covert channel};
+\draw[-{Stealth[round]}, red!60!black, dashed, line width=0.9pt] (adv)--(s3);
+% ---- EVIDENCE row ----
+\node[ev, below=12mm of s2] (e2) {\tg{E4} referable-DR AUC \textbf{0.80}\\\tg{C/D} \textbf{200/200} tamper-evident};
+\node[ev, below=12mm of s3] (e3) {\tg{E1} SHACL$\,\equiv\,$gate; 10k fuzz \textbf{0} false-accept\\\tg{E7} every rule load-bearing};
+\node[ev, below=12mm of s4] (e4) {\tg{E6} \textbf{4/7} covert closed\\\tg{E8} differencing 30/30\,$\to$\,\textbf{0}\\\tg{E10} cross-scope (Prop.\,2)};
+\node[ev, below=12mm of s5] (e5) {\tg{E2} \textbf{0} ungrounded $\cdot$ \textbf{0.3\,$\mu$s} $\cdot$ depth 2--40\\\tg{E9} decoupled 6/10 vs \textbf{0/10}};
+\foreach \s/\e in {s2/e2,s3/e3,s4/e4,s5/e5}{\draw[green!50!black, densely dotted, line width=0.7pt] (\s)--(\e);}
+% ---- shaded bands (background) ----
+\begin{scope}[on background layer]
+  \node[fill=black!3, rounded corners, fit=(adv)(s1)(s5), inner xsep=12pt, inner ysep=5pt] (pb) {};
+  \node[fill=green!4, rounded corners, fit=(e2)(e5), inner xsep=12pt, inner ysep=5pt] (eb) {};
+  \node[font=\bfseries\scriptsize, text=black!50, rotate=90] at ([xshift=-3mm]pb.west) {PROCESS};
+  \node[font=\bfseries\scriptsize, text=green!42!black, rotate=90] at ([xshift=-3mm]eb.west) {EVIDENCE};
+\end{scope}
 \end{tikzpicture}}
 \caption{\textbf{Results at a glance.} The end-to-end pipeline (top) and the headline evidence at each stage (green). Cards are produced and content-addressed (E4, C/D); the constitutive gate's contract is shown faithful to its SHACL encoding and each rule load-bearing (E1, E7), with failures leaving only a rejection event; at the ledger the disclosure guards close covert/differencing channels (E6, E8, E10); and at citation time admissibility is sound, cheap, depth-invariant, and beats a decoupled baseline (E2, E9).}
 \label{fig:flow}
