@@ -63,7 +63,7 @@ We observe that on a private-data boundary the two questions are the same questi
   $\checkmark$ complement-differencing guard\\
   $\checkmark$ PHI key / text denylist};
 \draw[->, thick] (data.east) -- (data-|gate.west);
-\draw[->, thick] (llm.east) -- node[lbl, above]{candidate\\cards} (llm-|gate.west);
+\draw[->, thick] (llm.east) -- node[lbl, above, pos=0.68]{candidate\\cards} (llm-|gate.west);
 \draw[->, thick] (addon.east) -- (addon-|gate.west);
 % --- coordinator (public) ledger = citable set ---
 \node[good, right=40mm of gate] (cit) {\textbf{Coordinator ledger} $\mathcal{R}$\\append-only $=$\\\textbf{closed citable set}};
@@ -87,7 +87,7 @@ We observe that on a private-data boundary the two questions are the same questi
         inner sep=9pt, label={[font=\bfseries\footnotesize, red!55!black]above:Untrusted worker (private)}] (wz) {};
   \node[fill=green!4, draw=green!30, dashed, rounded corners, fit=(cit)(hyp)(d)(admit)(wh2),
         inner sep=10pt, label={[font=\bfseries\footnotesize, green!45!black]above:Coordinator (public)}] (cz) {};
-  \coordinate (bx) at ($(wz.east)!0.32!(gate.west)$);
+  \coordinate (bx) at ($(wz.east)!0.16!(gate.west)$);
   \draw[red!45!black, dashed, line width=0.7pt] ($(bx|-wz.north)$) -- ($(bx|-wz.south)+(0,-7mm)$);
   \node[lbl, red!55!black, anchor=north] at ($(bx|-wz.south)+(0,-7.5mm)$) {single egress (A1)};
 \end{scope}
