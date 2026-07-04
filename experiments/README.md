@@ -1,9 +1,8 @@
-# Experiments — Release-Grounding Contract ("Releasable = Citable")
+# Experiments — Releasable Is Citable
 
-These experiments produce the poster's evidence. They are grounded in the **real**
-coordinator/worker release validator (`src/pi_agent/contracts/`) and the open datasets in
-[`../data`](../data). The novelty claim and its honesty caveats live in
-[`../docs/poster_novelty_2026.md`](../docs/poster_novelty_2026.md).
+These experiments produce the paper's evidence. They are grounded in the **real**
+coordinator/worker release validator (`src/pi_agent/contracts/`) and the open or
+synthetic datasets used by the paper.
 
 ## Setup
 
@@ -16,7 +15,7 @@ python3 data/download_all.py     # if you have not already
 The main `pi_agent` package stays **stdlib-only**; all third-party deps
 (rdflib, pyshacl, pyarrow) are confined to `experiments/.venv`.
 
-## The experiments (E1–E7 + C/D)
+## The experiments in the paper (E1, E2, E3, E5, E6, E7, E8, E9, E10, E11, C/D)
 
 > Authoritative status + numbers are in the **Results** table below and each
 > experiment's `RESULTS.md`. Sketches:
@@ -30,8 +29,6 @@ contract — a card is `release-admissible` **iff** it is `citable`.
 - `e1_contract/run_equivalence.py` — feed a corpus of safe + deliberately-unsafe
   cards through **both** the Python validator (`cards.validate_public_release`)
   and the SHACL shapes; report agreement (target: identical accept/reject).
-- **Headline figure:** the single card that passes a generic grounding check but
-  is `WITHHELD` because it violates the disclosure-control SHACL shape.
 - **Metrics:** release-soundness (% unsafe blocked, target 100%), validator↔SHACL
   agreement, leakage-blocked-rate, ungrounded-claim-reaches-coordinator (target 0).
 
@@ -51,9 +48,12 @@ real medical hallucinations from ground truth on MedHallu (AUC 0.47, 95% CI
 putting free-text semantic faithfulness out of scope. K-QA supplies the
 entailment-coverage metric (892 Must-Have statements).
 
-### E4 — End-to-end on a trained model (`e4_pipeline/`)
-Train a referable-DR classifier on RetinaMNIST (illustrative), emit aggregate
-cards, gate them; a small clinical cohort triggers real suppression.
+### E11 — End-to-end secure dialogue over a sensitive cohort (`e11_secure_dialogue/`)
+A co-scientist converses over a fully synthetic clinical cohort with **fake PHI**,
+and the ontology gate governs the boundary: conversational PHI leaks are blocked,
+a small-site numeric card is suppressed, and ungrounded citations are withheld —
+driving only production code, offline, no credentialing. Drop-in for ASQ-PHI /
+n2c2 to measure PHI recall on real text.
 
 ### E5 — Model in the loop (`e5_llm_loop/`)
 Scripted backend (output-side withholding) + a live llama.cpp model (released
@@ -81,7 +81,7 @@ Drop one rule group at a time; each catches a distinct set (clean diagonal).
 | **E2** | all 6 designed cases + **4000/4000 random mixes** match ground truth; **depth-invariant** (100% accuracy at depths 2–40); ungrounded reaching coordinator **0** (ON) vs 3 (OFF); closed-world **~0.3 µs** (flat) vs an OWL-DL call: **~214 ms JVM floor + classification into the hundreds of ms** (machine-dependent) — avoids a per-output reasoner call | [e2_admissibility/RESULTS.md](e2_admissibility/RESULTS.md) |
 | **E3** | lexical attestation **cannot** separate real medical hallucinations (**AUC 0.47, 95% CI 0.45–0.49**, below chance) → justifies *structural* ref grounding; semantic faithfulness out of scope; K-QA 892 Must-Have stmts | [e3_hallucination/RESULTS.md](e3_hallucination/RESULTS.md) |
 | **C/D** | content-addressed cards: tamper caught **200/200** (hash) + **200/200** (re-validate), replay 200/200; coverage-vs-suppression curve (1.25% @ N=20 → 76% @ N=5000) | [cd_audit/RESULTS.md](cd_audit/RESULTS.md) |
-| **E4** | RetinaMNIST referable-DR **AUC 0.80 (95% CI 0.75–0.84)**, prevalence 0.45, majority baseline 0.55 (illustrative model) → all aggregate cards release-admissible; 40-patient cohort small cell BLOCKED then suppressed-PASS | [e4_pipeline/RESULTS.md](e4_pipeline/RESULTS.md) |
+| **E11** | End-to-end secure dialogue over a synthetic fake-PHI cohort: conversational PHI leaks blocked **12/12** (incl. nested-field, dict-key, zero-width, homoglyph evasions), small-site card suppressed, ungrounded citations admitted **0/2** — production code only, stdlib, offline | [e11_secure_dialogue/RESULTS.md](e11_secure_dialogue/RESULTS.md) |
 | **E6** (red-team sweep) | per-card contract misses the mantissa + cross-release channels; the **append-only ledger gate closes 4/7 swept variants** (card/report mantissa, int/float same-scope cross-release); residual: cross-name relabel, scope omission (bounded by A1+server-bound scope), categorical-identifier (needs per-column allowlist) | [e6_redteam/RESULTS.md](e6_redteam/RESULTS.md) |
 | **E8** (leakage curve) | measured differencing attack on a 12-cohort multi-release workload: per-card contract leaks **30/30** small cells, ledger gate **0/30** at 30% coverage cost; Laplace DP still leaks (21/30 @ eps=1) while perturbing every count → privacy-utility frontier | [e8_leakage/RESULTS.md](e8_leakage/RESULTS.md) |
 | **E9** (baseline) | what the release=cite **coupling** buys: a decoupled disclosure+grounding baseline admits **6/10** ungrounded citations (every disclosure-rejected card); constitutive ledger gate admits **0/10** | [e9_baseline/RESULTS.md](e9_baseline/RESULTS.md) |
@@ -98,4 +98,4 @@ SHACL≡Python equivalence is shown **empirically** (formal proof = future work)
 
 ## Reproducibility
 - **Unit suite (469 tests):** `PYTHONPATH=src python3 -m unittest discover -s tests` (stdlib only; verified on Python 3.9.6 and newer).
-- **Experiment scripts (E1–E10, figures):** use `experiments/.venv/bin/python ...` (needs rdflib/pyshacl/matplotlib/scikit-learn/llama.cpp); this venv is for the experiments, not the unit suite.
+- **Experiment scripts (E1–E11, C/D):** use `experiments/.venv/bin/python ...` where listed in each `RESULTS.md` (needs rdflib/pyshacl/pyarrow/pandas/numpy/owlready2/owlrl; E5 live path also needs external llama.cpp). This venv is for the experiments, not the unit suite.

@@ -9,8 +9,14 @@ description = "Local co-scientist style PI Agent demo"
 requires-python = ">=3.10"
 dependencies = []
 
+[project.optional-dependencies]
+packaging = ["pyinstaller>=6.0"]
+
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+"pi_agent.web" = ["static/index.html", "static/assets/*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

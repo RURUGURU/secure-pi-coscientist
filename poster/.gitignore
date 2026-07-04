@@ -11,7 +11,7 @@
 *.fls
 .texpadtmp/
 template/.texpadtmp/
-# Ignore the built paper PDF, but KEEP vector figure PDFs (figures/*.pdf).
-main.pdf
+# Ignore template-local built PDFs; keep root main.pdf/main_ko.pdf as deliverables.
 template/main.pdf
+template/main_ko.pdf
 main.bbl

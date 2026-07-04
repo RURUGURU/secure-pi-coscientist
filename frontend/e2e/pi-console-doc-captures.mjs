@@ -33,7 +33,12 @@ async function preparePage(browser, pageViewport) {
   if (token) {
     await page.getByPlaceholder("API token").fill(token);
   }
-  await page.getByText("API ready", { exact: false }).first().waitFor({ state: "visible", timeout: 15_000 });
+  await page
+    .locator(".header-status-card")
+    .filter({ hasText: "API" })
+    .filter({ hasText: "Ready" })
+    .first()
+    .waitFor({ state: "visible", timeout: 15_000 });
   return page;
 }
 
@@ -107,6 +112,9 @@ async function run() {
     const mobilePage = await preparePage(browser, mobileViewport);
     await captureViewport(mobilePage, "secure-pi-console-mobile-short.png");
     await mobilePage.close();
+
+    await page.getByRole("button", { name: /Developer/i }).click();
+    await page.getByTestId("developer-mode-panel").waitFor({ state: "visible", timeout: 5_000 });
 
     await page.getByRole("button", { name: /Check Worker/i }).click();
     await page.getByText("Worker Health", { exact: false }).first().waitFor({ state: "visible", timeout: 15_000 });

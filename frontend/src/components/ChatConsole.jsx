@@ -83,13 +83,14 @@ export function ChatConsole({
   onStartGoalSession,
   onSendToPi,
   onAutoContinue,
+  developerMode,
 }) {
   return (
     <section className="panel chat-panel">
       <div className="panel-title-row">
         <div>
           <h2>Research Console</h2>
-          <p>연구 질문을 보내면 PI가 다음 실행 step을 제안하고 승인 대기 상태로 둡니다.</p>
+          <p>질문을 goal로 시작하고, 승인과 report만 확인합니다.</p>
         </div>
         <StatusPill tone={goal?.status === "completed" ? "success" : goal?.status === "blocked" ? "danger" : "neutral"}>
           {goal?.phase || "no goal"}
@@ -113,33 +114,35 @@ export function ChatConsole({
       />
 
       <div className="composer">
-        <div className="demo-mode-panel">
-          <div>
-            <strong>Example Flow</strong>
-            <span>{report ? "report ready" : goal?.goal_id ? "session active" : "ready"}</span>
+        {developerMode ? (
+          <div className="demo-mode-panel">
+            <div>
+              <strong>Developer Tests</strong>
+              <span>{report ? "report ready" : goal?.goal_id ? "session active" : "ready"}</span>
+            </div>
+            <button type="button" className="primary" onClick={onRunGuidedDemo} disabled={busy}>
+              <RefreshCw size={16} />
+              Run Example Flow
+            </button>
+            <button type="button" onClick={onResetDemoSession} disabled={busy}>
+              <RefreshCw size={16} />
+              Reset
+            </button>
+            <button type="button" onClick={onDownloadEvidenceSummary} disabled={!events.length}>
+              <Download size={16} />
+              Download Evidence Summary
+            </button>
           </div>
-          <button type="button" onClick={onStartNewDemoSession} disabled={busy}>
-            <Sparkles size={16} />
-            New Session
-          </button>
-          <button type="button" className="primary" onClick={onRunGuidedDemo} disabled={busy}>
-            <RefreshCw size={16} />
-            Run Example Flow
-          </button>
-          <button type="button" onClick={onResetDemoSession} disabled={busy}>
-            <RefreshCw size={16} />
-            Reset
-          </button>
-          <button type="button" onClick={onDownloadEvidenceSummary} disabled={!events.length}>
-            <Download size={16} />
-            Download Evidence Summary
-          </button>
-        </div>
+        ) : null}
         <label>
           <span>연구 질문</span>
           <textarea value={message} onChange={(event) => setMessage(event.target.value)} rows={4} />
         </label>
         <div className="composer-actions">
+          <button type="button" onClick={onStartNewDemoSession} disabled={busy}>
+            <Sparkles size={17} />
+            New Session
+          </button>
           <button type="button" className="primary" onClick={onStartGoalSession} disabled={busy}>
             <Sparkles size={17} />
             Start Goal
@@ -148,16 +151,12 @@ export function ChatConsole({
             <Send size={17} />
             Ask PI
           </button>
-          <button type="button" onClick={onAutoContinue} disabled={busy}>
-            <RefreshCw size={17} />
-            Continue
-          </button>
-        </div>
-        <div className="operator-action-guide">
-          <span>1. 질문을 goal로 시작</span>
-          <span>2. 승인 항목 확인</span>
-          <span>3. 승인된 step 실행</span>
-          <span>4. Final Report 확인</span>
+          {developerMode ? (
+            <button type="button" onClick={onAutoContinue} disabled={busy}>
+              <RefreshCw size={17} />
+              Continue
+            </button>
+          ) : null}
         </div>
       </div>
     </section>

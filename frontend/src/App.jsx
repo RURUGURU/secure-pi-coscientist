@@ -5,7 +5,6 @@ import {
   Download,
   FileText,
   LockKeyhole,
-  MoreVertical,
   Printer,
   Server,
   Sparkles,
@@ -53,6 +52,62 @@ import {
 
 const DEMO_AUTO_STEP_LIMIT = guidedSteps.length * 3 + 4;
 
+function ReleaseLane({ health, goal, events, proposal, report }) {
+  const hasEvents = events.length > 0;
+  const workerReady = Boolean(health?.worker_configured);
+  const gateWaiting = goal?.phase === "waiting_approval" || Boolean(proposal);
+  const steps = [
+    {
+      icon: Server,
+      label: "Private worker",
+      value: workerReady ? "configured" : "setup required",
+      meta: health?.worker_endpoint_kind || "endpoint hidden",
+      tone: workerReady ? "success" : "warning",
+    },
+    {
+      icon: LockKeyhole,
+      label: "Ontology gate",
+      value: gateWaiting ? "review pending" : hasEvents ? "policy applied" : "standing by",
+      meta: "SDC + PHI contract",
+      tone: gateWaiting ? "warning" : hasEvents ? "success" : "neutral",
+    },
+    {
+      icon: Activity,
+      label: "Released ledger",
+      value: `${events.length} public events`,
+      meta: "closed citation set",
+      tone: hasEvents ? "success" : "neutral",
+    },
+    {
+      icon: FileText,
+      label: "Public report",
+      value: report ? "ready" : "not generated",
+      meta: report ? "export enabled" : "released cards only",
+      tone: report ? "success" : "neutral",
+    },
+  ];
+
+  return (
+    <section className="release-lane" aria-label="release workflow status">
+      <div className="release-lane-copy">
+        <span>Release boundary</span>
+        <strong>Public prose is allowed only after the ledger admits the evidence.</strong>
+      </div>
+      <div className="release-lane-steps">
+        {steps.map(({ icon: Icon, label, value, meta, tone }, index) => (
+          <div className={`release-step ${tone}`} key={label}>
+            <Icon size={17} />
+            <span>{label}</span>
+            <strong>{value}</strong>
+            <small>{meta}</small>
+            {index < steps.length - 1 ? <i aria-hidden="true" /> : null}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export function App() {
   const [token, setToken] = useState(getStoredToken());
   const [health, setHealth] = useState(null);
@@ -67,6 +122,7 @@ export function App() {
   const [workerCheck, setWorkerCheck] = useState(null);
   const [workerCheckBusy, setWorkerCheckBusy] = useState(false);
   const [activeOperation, setActiveOperation] = useState("");
+  const [developerMode, setDeveloperMode] = useState(false);
 
   const proposal = useMemo(() => latestProposal(events), [events]);
   const report = useMemo(() => newestReport(events), [events]);
@@ -494,8 +550,9 @@ export function App() {
         <header className="topbar">
           <div className="brand">
             <div>
+              <span className="brand-kicker">Ontology-gated research console</span>
               <h1>Secure PI Co-Scientist</h1>
-              <p>연구 질문을 goal로 만들고, PC2 local LLM/data analysis를 승인 기반으로 실행합니다.</p>
+              <p>Private worker 산출물은 ontology gate를 통과한 뒤에만 released ledger와 public report로 이동합니다.</p>
             </div>
           </div>
           <TopConnectionBar
@@ -506,8 +563,12 @@ export function App() {
             goal={goal}
             events={events}
             workerCheck={workerCheck}
+            developerMode={developerMode}
+            setDeveloperMode={setDeveloperMode}
           />
         </header>
+
+        <ReleaseLane health={health} goal={goal} events={events} proposal={proposal} report={report} />
 
         {error && (
           <div className="error-banner">
@@ -535,34 +596,8 @@ export function App() {
             onStartGoalSession={startSyntheticDemo}
             onSendToPi={sendConsoleMessage}
             onAutoContinue={continueGuidedFlow}
+            developerMode={developerMode}
           />
-
-          <section className="panel stream-panel" data-testid="agent-event-stream-panel">
-            <div className="panel-title-row">
-              <div>
-                <h2>Agent Event Stream</h2>
-                <p>PI, Secure Worker, Sentinel, Local LLM, Reporter의 public event만 표시합니다.</p>
-              </div>
-              <div className="stream-controls">
-                <StatusPill tone="neutral">PI 3</StatusPill>
-                <StatusPill tone="success">Worker</StatusPill>
-                <StatusPill tone="neutral">{eventCount} events</StatusPill>
-                <button type="button" className="icon-button" aria-label="more">
-                  <MoreVertical size={17} />
-                </button>
-              </div>
-            </div>
-            <div className="agent-stream">
-              {events.length === 0 ? (
-                <div className="empty-state">
-                  <Bot size={24} />
-                  <p>Start Goal을 누르면 goal/event 흐름이 시작됩니다.</p>
-                </div>
-              ) : (
-                events.map((event) => <AgentEvent event={event} key={event.event_id} />)
-              )}
-            </div>
-          </section>
 
           <aside className="side-rail" data-testid="side-rail">
             <section className="panel compact-panel priority-panel">
@@ -612,78 +647,116 @@ export function App() {
                 onPrintPdf={printPublicReportPdf}
               />
             </section>
-
-            <section className="panel compact-panel" data-testid="guided-flow-panel">
-              <div className="panel-title-row">
-                <div>
-                  <h2>Research Flow</h2>
-                  <p>data analysis 후 local LLM proposal까지 순차 진행</p>
-                </div>
-                <IconBadge icon={Sparkles} tone={isGuidedFlowComplete(events) ? "success" : "neutral"} />
-              </div>
-              <GuidedFlowPanel goal={goal} events={events} proposal={proposal} />
-            </section>
-
-            <section className="panel compact-panel" data-testid="operator-readiness-panel">
-              <div className="panel-title-row">
-                <div>
-                  <h2>Next Step</h2>
-                  <p>Worker 연결과 현재 goal 상태 기준 다음 작업</p>
-                </div>
-                <IconBadge icon={Server} tone={health?.worker_configured ? "success" : "warning"} />
-              </div>
-              <OperatorReadiness
-                health={health}
-                goal={goal}
-                events={events}
-                proposal={proposal}
-                canFinalizeReport={canFinalizeGuidedReport(events)}
-                workerCheck={workerCheck}
-                workerCheckBusy={workerCheckBusy}
-                activeOperation={activeOperation}
-                onCheckWorker={checkWorkerStatus}
-              />
-            </section>
-
-            <section className="panel compact-panel">
-              <div className="panel-title-row">
-                <div>
-                  <h2>Recent Goals</h2>
-                  <p>완료/진행 중인 public goal session을 다시 엽니다.</p>
-                </div>
-                <IconBadge icon={Activity} tone={recentGoals.length ? "success" : "neutral"} />
-              </div>
-              <RecentGoalsPanel
-                goals={recentGoals}
-                currentGoalId={goal?.goal_id}
-                busy={busy}
-                onLoadGoal={loadGoalSession}
-              />
-            </section>
-
-            <section className="panel compact-panel">
-              <div className="panel-title-row">
-                <div>
-                  <h2>Capability Status</h2>
-                  <p>worker와 local LLM boundary 상태</p>
-                </div>
-                <IconBadge icon={Activity} tone="neutral" />
-              </div>
-              <CapabilityStatus health={health} events={events} workerCheck={workerCheck} />
-            </section>
           </aside>
         </section>
 
-        <section className="panel evidence-dock">
-          <div className="evidence-dock-head">
-            <div>
-              <h2>Timeline / Evidence</h2>
-              <p>최근 public event만 보관합니다. private row, raw path, raw model text는 표시하지 않습니다.</p>
+        {developerMode ? (
+          <section className="developer-zone" data-testid="developer-mode-panel">
+            <div className="developer-zone-head">
+              <div>
+                <h2>Developer Mode</h2>
+                <p>테스트 실행, event stream, worker diagnostics, timeline은 운영 화면에서 분리했습니다.</p>
+              </div>
+              <StatusPill tone="neutral">{eventCount} events</StatusPill>
             </div>
-            <StatusPill tone={report ? "success" : "neutral"}>{report ? "report ready" : "collecting"}</StatusPill>
-          </div>
-          <TimelineStrip events={events} />
-        </section>
+
+            <div className="developer-grid">
+              <section className="panel stream-panel" data-testid="agent-event-stream-panel">
+                <div className="panel-title-row">
+                  <div>
+                    <h2>Agent Event Stream</h2>
+                    <p>PI, Secure Worker, Sentinel, Local LLM, Reporter의 public event만 표시합니다.</p>
+                  </div>
+                  <div className="stream-controls">
+                    <StatusPill tone="neutral">PI 3</StatusPill>
+                    <StatusPill tone="success">Worker</StatusPill>
+                    <StatusPill tone="neutral">{eventCount} events</StatusPill>
+                  </div>
+                </div>
+                <div className="agent-stream">
+                  {events.length === 0 ? (
+                    <div className="empty-state">
+                      <Bot size={24} />
+                      <p>Start Goal을 누르면 goal/event 흐름이 시작됩니다.</p>
+                    </div>
+                  ) : (
+                    events.map((event) => <AgentEvent event={event} key={event.event_id} />)
+                  )}
+                </div>
+              </section>
+
+              <section className="panel compact-panel" data-testid="operator-readiness-panel">
+                <div className="panel-title-row">
+                  <div>
+                    <h2>Next Step</h2>
+                    <p>Worker 연결과 현재 goal 상태 기준 다음 작업</p>
+                  </div>
+                  <IconBadge icon={Server} tone={health?.worker_configured ? "success" : "warning"} />
+                </div>
+                <OperatorReadiness
+                  health={health}
+                  goal={goal}
+                  events={events}
+                  proposal={proposal}
+                  canFinalizeReport={canFinalizeGuidedReport(events)}
+                  workerCheck={workerCheck}
+                  workerCheckBusy={workerCheckBusy}
+                  activeOperation={activeOperation}
+                  onCheckWorker={checkWorkerStatus}
+                />
+              </section>
+
+              <section className="panel compact-panel" data-testid="guided-flow-panel">
+                <div className="panel-title-row">
+                  <div>
+                    <h2>Research Flow</h2>
+                    <p>data analysis 후 local LLM proposal까지 순차 진행</p>
+                  </div>
+                  <IconBadge icon={Sparkles} tone={isGuidedFlowComplete(events) ? "success" : "neutral"} />
+                </div>
+                <GuidedFlowPanel goal={goal} events={events} proposal={proposal} />
+              </section>
+
+              <section className="panel compact-panel">
+                <div className="panel-title-row">
+                  <div>
+                    <h2>Recent Goals</h2>
+                    <p>완료/진행 중인 public goal session을 다시 엽니다.</p>
+                  </div>
+                  <IconBadge icon={Activity} tone={recentGoals.length ? "success" : "neutral"} />
+                </div>
+                <RecentGoalsPanel
+                  goals={recentGoals}
+                  currentGoalId={goal?.goal_id}
+                  busy={busy}
+                  onLoadGoal={loadGoalSession}
+                />
+              </section>
+
+              <section className="panel compact-panel">
+                <div className="panel-title-row">
+                  <div>
+                    <h2>Capability Status</h2>
+                    <p>worker와 local LLM boundary 상태</p>
+                  </div>
+                  <IconBadge icon={Activity} tone="neutral" />
+                </div>
+                <CapabilityStatus health={health} events={events} workerCheck={workerCheck} />
+              </section>
+            </div>
+
+            <section className="panel evidence-dock">
+              <div className="evidence-dock-head">
+                <div>
+                  <h2>Timeline / Evidence</h2>
+                  <p>최근 public event만 보관합니다. private row, raw path, raw model text는 표시하지 않습니다.</p>
+                </div>
+                <StatusPill tone={report ? "success" : "neutral"}>{report ? "report ready" : "collecting"}</StatusPill>
+              </div>
+              <TimelineStrip events={events} />
+            </section>
+          </section>
+        ) : null}
 
         <footer className="operator-footer">
           <span>
@@ -691,7 +764,7 @@ export function App() {
             Local-first · private data not released
           </span>
           <span>Event Contract {contractVersion}</span>
-            <span>Research console</span>
+          <span>Research console</span>
         </footer>
       </section>
     </main>

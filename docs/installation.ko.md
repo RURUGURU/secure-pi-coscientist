@@ -26,9 +26,6 @@ LLM이 없으면 LLM 단계는 `waiting_for_llm`으로 표시되고 나머지는
 | Node.js / npm | UI source를 다시 build할 때만 |
 | `llama.cpp` | 실제 local LLM 단계까지 볼 때만 |
 
-Windows는 PowerShell 또는 WSL을 쓸 수 있습니다. 아래 `export X=Y`는
-PowerShell에서 `$env:X = "Y"`로 바꿔 씁니다.
-
 ## (선택) 개발용 설치와 검증
 
 `PYTHONPATH=src` 없이 `pi_agent`를 import하려면 editable install을 합니다.
@@ -51,8 +48,8 @@ PYTHONPATH=src python3 scripts/check_plan_consistency.py
 ## (선택) local LLM 연결
 
 LLM 가설 제안까지 포함한 전체 loop를 보려면 PC2 역할에서 `llama.cpp`를
-loopback으로 띄웁니다. macOS는 `brew install llama.cpp`, Linux/Windows는 공식
-빌드의 `llama-server`를 PATH에 둡니다.
+loopback으로 띄웁니다. macOS는 `brew install llama.cpp`, Linux는 공식 빌드의
+`llama-server`를 PATH에 둡니다.
 
 ```bash
 llama-server -hf unsloth/Qwen3.5-4B-GGUF:UD-Q4_K_XL --host 127.0.0.1 --port 8080
@@ -77,6 +74,22 @@ PYTHONPATH=src python3 scripts/check_llama_cpp.py
 ```bash
 cd frontend && npm install && npm run build && cd ..
 ```
+
+## (선택) Linux/macOS 단일 실행 파일 빌드
+
+PyInstaller 빌드는 실행할 OS에서 직접 만듭니다. 이 저장소의 spec은 `examples/`
+공개 예시 데이터와 `src/pi_agent/web/static/`의 build된 UI를 함께 묶습니다.
+
+```bash
+python3 -m pip install -e ".[packaging]"
+pyinstaller --clean --noconfirm packaging/pyinstaller/secure_pi_coscientist.spec
+./dist/secure-pi-coscientist --self-check --web-port 0
+```
+
+`local_user_flow_check=ok`가 나오면 실행 파일 안에서 Web UI, loopback secure
+worker, 공개 예시 manifest, final report 흐름을 모두 읽은 것입니다. local
+`llama.cpp`는 여전히 선택이며, 준비되지 않으면 LLM 단계만 `waiting_for_llm`으로
+남습니다.
 
 ## 다음 단계
 

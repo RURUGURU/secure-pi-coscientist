@@ -87,6 +87,11 @@ _OBFUSCATION_RE = re.compile("[" + re.escape(_OBFUSCATION_CHARS) + "]")
 
 
 def _normalize_for_scan(text: str) -> str:
+    # Fast path: NFKC is identity on ASCII and every obfuscation char is
+    # non-ASCII (U+200B..U+FEFF), so a pure-ASCII node needs no rewriting. This
+    # runs on every string key and value, so it is worth the cheap check.
+    if text.isascii():
+        return text
     # NFKC folds full-width / compatibility look-alikes back to ASCII; stripping
     # invisible control chars defeats zero-width / bidi evasion of the scanners.
     return _OBFUSCATION_RE.sub("", unicodedata.normalize("NFKC", text))

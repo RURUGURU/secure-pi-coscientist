@@ -1,9 +1,9 @@
 """E3 -- Does "no evidence, no claim" separate real medical hallucinations?
 
-Our contract's guarantee is *reference grounding*: a claim may pass only if it is
-attested by released evidence. We test that PRINCIPLE on real medical-hallucination
-data without invoking an LLM or a probabilistic NLI model (which the contract
-deliberately avoids -- see docs/poster_novelty_2026.md).
+Our contract's guarantee is *reference grounding*: a claim may pass only if every
+cited reference resolves into released evidence. This experiment tests a tempting
+but insufficient alternative -- lexical attestation against released text -- on
+real medical-hallucination data without invoking an LLM or a probabilistic NLI model.
 
 MedHallu (1000 QA): treat `Knowledge` as the released evidence. For each item we
 score how much of an answer is attested in that evidence and check whether a
@@ -13,10 +13,10 @@ grounding gate (admit iff attestation >= tau) separates the Ground-Truth answer
 K-QA (201 QA): reports the entailment-coverage metric definition (Must-Have
 statements) + dataset stats.
 
-Honest caveat: the attestation score here is a transparent lexical proxy for
-"claim supported by released evidence"; the PRODUCTION gate is card-level
-reference resolution (see E2). E3 shows the grounding *principle* holds on real
-medical hallucinations and bounds which hallucination categories it can address.
+Honest caveat: the attestation score here is a transparent lexical proxy, not the
+production gate. E3 is a boundary result: lexical support does not separate
+plausible medical hallucinations from ground truth, so the paper scopes its claim
+to structural reference admissibility (see E2).
 
 Run:
     experiments/.venv/bin/python experiments/e3_hallucination/run_grounding_gate.py

@@ -37,7 +37,7 @@ def _card(card_id, metrics=None, tables=None, **extra):
         "analysis_type": "class_balance",
         "status": "ok",
         "summary": "synthetic demo evidence",
-        "analysis_scope": "dataset:retinamnist",
+        "analysis_scope": "dataset:synthetic_cohort",
         "metrics": metrics or {},
         "tables": tables or [],
         "caveats": [],

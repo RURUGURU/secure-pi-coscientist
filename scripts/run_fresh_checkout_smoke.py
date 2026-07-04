@@ -15,6 +15,8 @@ EXCLUDED_NAMES = {
     ".pytest_cache",
     ".runtime",
     "__pycache__",
+    "build",
+    "dist",
     "node_modules",
     "runs",
 }

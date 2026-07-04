@@ -1,25 +1,27 @@
-# Paper — "Releasable = Citable" (KAIA 2026 full-paper track)
+# Paper — "Ontology-Gated Ledger Workflow for Clinical LLM Output Release" (KAIA 2026 full-paper track)
 
-KAIA 2026 full paper: one SHACL evidence contract that makes disclosure-control
-the grounding gate for a private clinical co-scientist.
+One workflow over an append-only ledger for the handoff between a private
+clinical-data worker and a public coordinator. LLM/analysis outputs are checked
+against SHACL ontology disclosure rules before egress; only admitted payloads
+become ledger events. The LLM proposes text or cards, but the ontology gate
+checks encoded PHI-denylist, small-cell, allowlist, complement, and
+unreleased-reference constraints. The released ledger is then the only
+admissible citation source.
 
 ## Contents
-- [`template/main.tex`](template/main.tex) — **the paper** (English; KAIA `kaia.cls`).
-  Build: `cd template && tectonic main.tex` (or `pdflatex`+`bibtex`+`pdflatex`×2).
-  Output `template/main.pdf` (~8 pp; body ~5.5 pp, within the 2–8 pp limit excl.
-  references + the 1-page summary). Build artifacts (`*.pdf`, `*.aux`, …) are gitignored.
-- [`template/references.bib`](template/references.bib) — verified BibTeX (real sources only).
-- [`template/figures/`](template/figures/) — Fig. 2/3 PNGs (regenerate with
-  `experiments/.venv/bin/python experiments/figures/make_figures.py`); Fig. 1 is inline TikZ.
-- [`main_ko.md`](main_ko.md) — **Korean companion translation** (reference only; the
-  submission is the English PDF).
-- [`PLAN.md`](PLAN.md) — workstream status.
+- [`template/main.tex`](template/main.tex) — **the paper** (English; KAIA `kaia.cls`),
+  3 pages (2-page body + 1-page summary). Build:
+  `cd template && pdflatex main && pdflatex main && cp main.pdf ../main.pdf`.
+  Output → [`main.pdf`](main.pdf).
+- [`main_ko.tex`](main_ko.tex) — **Korean companion**, written directly in LaTeX
+  (same `kaia.cls`, `kotex` for Hangul; no Markdown/Python step). Build:
+  `cp main_ko.tex template/ && cd template && xelatex main_ko && xelatex main_ko && cp main_ko.pdf ../main_ko.pdf`.
+  Needs `texlive-xetex` + `texlive-lang-korean`. Output → [`main_ko.pdf`](main_ko.pdf).
+- [`template/references.bib`](template/references.bib) — verified BibTeX (real sources).
 
-Background/novelty rationale: [`../docs/poster_novelty_2026.md`](../docs/poster_novelty_2026.md).
 Experiments behind every number: [`../experiments/`](../experiments/).
 
 ## Submission notes (KAIA EasyChair)
-- Paper PDF: **English** (incl. abstract) — as in `main.tex`.
-- EasyChair web form: **Title in English, Abstract in Korean** (paste the Korean
-  abstract from `main_ko.md`). Single-blind → keep real author names.
-- TODO before submission: fill the author/affiliation placeholders in `main.tex`.
+- Paper PDF: **English** (`main.pdf`). Single-blind → keep real author names.
+- EasyChair web form: **Title in English, Abstract in Korean** (from `main_ko.tex`).
+- Before submission: confirm the author/affiliation block and EasyChair metadata match.

@@ -12,11 +12,12 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
+from pi_agent.resources import runtime_resource_path
 from pi_agent.web.server import make_handler
 from pi_agent.worker.server import make_worker_handler
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = runtime_resource_path()
 
 
 def _json_request(

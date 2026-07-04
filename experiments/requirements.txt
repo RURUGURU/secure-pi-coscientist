@@ -12,9 +12,6 @@ pyarrow>=15.0
 pandas>=2.0
 numpy>=1.26
 
-# E4 — end-to-end training on RetinaMNIST (real model -> evidence cards)
-scikit-learn>=1.4
-
 # E2 OWL-DL latency baseline (HermiT via owlready2; needs a JDK on PATH, e.g.
 # `brew install openjdk`). owlrl is a pure-python fallback.
 owlready2>=0.46
@@ -22,6 +19,3 @@ owlrl>=6.0
 
 # E5 live model uses llama.cpp (external): `brew install llama.cpp` + a GGUF in
 # models/ (e.g. Qwen2.5-0.5B-Instruct). Not a pip dependency.
-
-# Figures (poster/template/figures/*.png via experiments/figures/make_figures.py)
-matplotlib>=3.7

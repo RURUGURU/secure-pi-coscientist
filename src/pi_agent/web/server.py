@@ -20,6 +20,7 @@ from pi_agent.contracts.frontend import frontend_contract
 from pi_agent.contracts.release import PublicReleaseError, validate_public_payload
 from pi_agent.goals.approval import ProposalApprovalError
 from pi_agent.goals.store import GOAL_ID_RE, GoalStore
+from pi_agent.resources import web_static_dir
 from pi_agent.ratelimit import AuthThrottle
 from pi_agent.harness.coscientist import run_coscientist_demo
 from pi_agent.harness.trace import read_trace
@@ -27,7 +28,7 @@ from pi_agent.remote.client import RemoteWorkerClient, RemoteWorkerError
 from pi_agent.worker.commands import get_command_spec, list_command_specs
 
 
-STATIC_DIR = Path(__file__).resolve().parent / "static"
+STATIC_DIR = web_static_dir()
 TRACE_ID_RE = re.compile(r"^demo-[0-9a-f]{12}$")
 # A blocked-goal reason must be a short snake_case machine code; anything else
 # (uppercase/spaces/odd chars) is replaced before it is persisted/emitted.

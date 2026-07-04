@@ -105,8 +105,7 @@ the PHI regexes are a deliberate over-approximation, so the safety-relevant dire
   rows (12/12). Iteration 2 adds complement-differencing + PHI key/text (13/13).
 - Iteration 3 = 5000-card property test (100%), after fixing a float-handling
   divergence the fuzzer surfaced.
-- The SHACL-SPARQL regexes are written backslash-free and mirror `release.py`
-  for the subset the corpus exercises; the full production denylist has more
-  patterns (UNC/file-URI/bearer/etc.) — straightforward to add the same way.
+- The generated SHACL-SPARQL regexes mirror the full `release.py` denylist used
+  in this experiment, including UNC/file-URI/bearer/path/image-name patterns.
 - Equivalence is demonstrated **empirically**; a formal SHACL≡validator proof is
   future work.

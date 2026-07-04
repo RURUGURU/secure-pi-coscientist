@@ -32,7 +32,7 @@ from card_to_rdf import card_to_graph  # noqa: E402
 def _card(card_id, metrics=None, tables=None, summary="synthetic demo evidence"):
     return {
         "card_id": card_id, "title": "demo card", "analysis_type": "class_balance",
-        "status": "ok", "summary": summary, "analysis_scope": "dataset:retinamnist",
+        "status": "ok", "summary": summary, "analysis_scope": "dataset:synthetic_cohort",
         "metrics": metrics or {}, "tables": tables or [], "caveats": [],
         "suppression_applied": False,
     }

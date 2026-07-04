@@ -1,17 +1,13 @@
 import {
   Activity,
-  Copy,
+  Code2,
   Database,
   FileText,
-  HelpCircle,
   KeyRound,
-  ListChecks,
   Send,
   Server,
   ShieldCheck,
   Sparkles,
-  Sun,
-  Target,
 } from "lucide-react";
 import { latestEvent } from "../lib/eventModel.js";
 import { StatusPill } from "./Primitives.jsx";
@@ -29,11 +25,9 @@ function HeaderStatusCard({ icon: Icon, label, value, meta, tone = "neutral" }) 
 
 export function NavigationRail({ health, goal, report }) {
   const items = [
-    ["Console", Send, true],
-    ["Goals", Target, Boolean(goal)],
-    ["Data", Database, Boolean(health?.worker_configured)],
+    ["Run", Send, true],
+    ["Worker", Database, Boolean(health?.worker_configured)],
     ["Report", FileText, Boolean(report)],
-    ["Logs", ListChecks, false],
   ];
   return (
     <aside className="navigation-rail" aria-label="operator navigation">
@@ -56,7 +50,17 @@ export function NavigationRail({ health, goal, report }) {
   );
 }
 
-export function TopConnectionBar({ health, contractVersion, token, setToken, goal, events, workerCheck }) {
+export function TopConnectionBar({
+  health,
+  contractVersion,
+  token,
+  setToken,
+  goal,
+  events,
+  workerCheck,
+  developerMode,
+  setDeveloperMode,
+}) {
   const workerReady = Boolean(health?.worker_configured);
   const apiReady = health?.status === "ok";
   const checkedWorker = workerCheck?.worker || {};
@@ -72,35 +76,25 @@ export function TopConnectionBar({ health, contractVersion, token, setToken, goa
       : workerReady
         ? "worker configured"
         : "not configured";
-  const workerMeta = workerMismatch
-    ? `missing: ${(checkedWorker.missing_commands || []).join(", ")}`
-    : workerCompatible
-      ? `${checkedWorker.command_count || "?"}/${checkedWorker.expected_command_count || "?"} commands`
-      : health?.worker_endpoint_kind || "endpoint hidden";
+  const workerMeta = workerMismatch ? "registry mismatch" : workerCompatible ? "checked" : health?.worker_endpoint_kind || "endpoint hidden";
   const workerTone = workerMismatch ? "warning" : workerCompatible || workerReady ? "success" : "warning";
   const llmValue = llmReady ? "Local LLM ready" : llmWaiting ? "LLM waiting" : workerReady ? "LLM via worker" : "waiting";
   return (
     <div className="connection-bar">
-      <div className="connection-cluster">
+      <div className="connection-summary" aria-label="runtime status">
         <HeaderStatusCard
           icon={Activity}
           label="API"
-          value={apiReady ? "API ready" : "checking"}
-          meta={health?.auth_required ? "token required" : "local mode"}
+          value={apiReady ? "Ready" : "Checking"}
+          meta={health?.auth_required ? "token" : "local"}
           tone={apiReady ? "success" : "warning"}
         />
-        <HeaderStatusCard
-          icon={Server}
-          label="PC2 Worker"
-          value={workerValue}
-          meta={workerMeta}
-          tone={workerTone}
-        />
+        <HeaderStatusCard icon={Server} label="Worker" value={workerValue} meta={workerMeta} tone={workerTone} />
         <HeaderStatusCard
           icon={Sparkles}
-          label="Local LLM"
+          label="LLM"
           value={llmValue}
-          meta={llmReady ? "raw text not released" : workerReady ? "PC2 loopback llama.cpp" : "waiting for worker"}
+          meta={llmReady ? "released event" : workerReady ? "optional" : "waiting"}
           tone={llmReady ? "success" : llmWaiting ? "warning" : workerReady ? "neutral" : "warning"}
         />
       </div>
@@ -113,19 +107,21 @@ export function TopConnectionBar({ health, contractVersion, token, setToken, goa
             value={token}
             onChange={(event) => setToken(event.target.value)}
           />
-          <Copy size={14} />
         </label>
         <div className="session-select">
           <span>Session</span>
           <strong>{goal?.goal_id ? goal.goal_id.slice(0, 18) : "new goal"}</strong>
         </div>
-        <button type="button" className="icon-button" aria-label="help">
-          <HelpCircle size={17} />
+        <button
+          type="button"
+          className={`dev-toggle ${developerMode ? "active" : ""}`}
+          aria-pressed={developerMode}
+          onClick={() => setDeveloperMode(!developerMode)}
+        >
+          <Code2 size={16} />
+          Developer
         </button>
-        <button type="button" className="icon-button" aria-label="theme">
-          <Sun size={17} />
-        </button>
-        <StatusPill tone="neutral">{contractVersion}</StatusPill>
+        {developerMode ? <StatusPill tone="neutral">{contractVersion}</StatusPill> : null}
       </div>
     </div>
   );

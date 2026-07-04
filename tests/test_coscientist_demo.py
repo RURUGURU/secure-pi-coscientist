@@ -709,7 +709,15 @@ class DirectIpCheckScriptTests(unittest.TestCase):
         self.assertIn("worker_health=ok", result.stdout)
         self.assertIn("worker_analyze_data=ok", result.stdout)
         self.assertIn("worker_finalize_report=ok", result.stdout)
-        self.assertIn("worker_llm_propose=waiting_for_llm", result.stdout)
+        # The LLM leg is public-safe whether or not a local llama.cpp is up: it
+        # completes ("ok") when a model is served and pauses ("waiting_for_llm")
+        # when none is. Accept both so the smoke passes on a worker host that has
+        # a live local model (e.g. a GPU PC2) as well as one that does not.
+        self.assertTrue(
+            "worker_llm_propose=ok" in result.stdout
+            or "worker_llm_propose=waiting_for_llm" in result.stdout,
+            msg=result.stdout,
+        )
         self.assertIn("public_payload_safe=True", result.stdout)
         self.assertIn("post_reboot_worker_smoke=ok", result.stdout)
         self.assertIn("evidence_out=post_reboot_direct.json", result.stdout)

@@ -21,7 +21,6 @@ import argparse
 import base64
 import hashlib
 import json
-import subprocess
 import sys
 import urllib.request
 from pathlib import Path
@@ -60,15 +59,12 @@ def _write(dest: Path, data: bytes) -> None:
     dest.write_bytes(data)
 
 
-# name -> spec. kind: "raw" (direct GET) | "gh" (contents API) | "retinamnist" (subprocess)
+# name -> spec. kind: "raw" (direct GET) | "gh" (contents API)
+# Note: the end-to-end secure-dialogue demo (E11) uses a fully SYNTHETIC fake-PHI
+# cohort generated in-repo (experiments/e11_secure_dialogue/synthetic_cohort.py),
+# so no image dataset is downloaded here. To evaluate PHI recall on real text,
+# obtain ASQ-PHI (MIT) or ai4privacy/pii-masking separately.
 DATASETS: dict[str, dict[str, Any]] = {
-    "retinamnist": {
-        "kind": "retinamnist",
-        "dest": RAW / "retinamnist",
-        "license": "CC BY 4.0 (MedMNIST v2)",
-        "source": "https://zenodo.org/records/10519652",
-        "role": "PC2 source data -> aggregate cards (class balance, split leakage, subgroup AUC)",
-    },
     "pubmedqa": {
         "kind": "raw",
         "url": "https://raw.githubusercontent.com/pubmedqa/pubmedqa/master/data/ori_pqal.json",
@@ -132,26 +128,6 @@ def _record(manifest: dict[str, Any], name: str, spec: dict[str, Any], files: li
 
 def fetch(name: str, spec: dict[str, Any], force: bool) -> list[Path]:
     kind = spec["kind"]
-    if kind == "retinamnist":
-        dest = spec["dest"]
-        npz = dest / "retinamnist.npz"
-        if npz.exists() and not force:
-            print(f"[{name}] skip (exists)")
-        else:
-            print(f"[{name}] downloading via scripts/download_retinamnist_sample.py ...")
-            subprocess.run(
-                [
-                    sys.executable,
-                    str(REPO / "scripts" / "download_retinamnist_sample.py"),
-                    "--data-dir", str(dest),
-                    "--manifest-out", str(dest / "manifest.csv"),
-                    "--max-per-split", "50",
-                    *(["--force"] if force else []),
-                ],
-                check=True,
-            )
-        return [p for p in (npz, dest / "manifest.csv") if p.exists()]
-
     if kind == "raw":
         dest = spec["dest"]
         if dest.exists() and not force:

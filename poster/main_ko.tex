@@ -1,109 +1,227 @@
-\documentclass[10pt]{article}
-\usepackage[a4paper,margin=2cm]{geometry}
-\usepackage{fontspec}
-\usepackage{amsmath,amssymb}
-\usepackage{enumitem}
-\setmainfont{NanumBarunGothic.ttf}[Path=/Users/jun/Library/Fonts/,
-  BoldFont=NanumBarunGothicBold.ttf, AutoFakeSlant=0.15]
-\setlist{leftmargin=1.4em,itemsep=2pt,topsep=2pt}
-\setlength{\parindent}{0pt}\setlength{\parskip}{0.5em}\linespread{1.12}
-\setcounter{secnumdepth}{0}
+% KAIA 2026 -- 한글본 (직접 작성; Markdown->Python 변환기 미사용).
+% 영문 poster/template/main.tex 와 동일 구조, 산문만 한국어.
+% Build (한글 TeX 필요):
+%   sudo apt install texlive-lang-korean texlive-xetex   # 최초 1회
+%   cd poster/template && cp ../main_ko.tex . && xelatex main_ko && xelatex main_ko
+% pdflatex+kotex 로도 빌드 가능(kotex 가 엔진 자동 감지). kaia.cls/ama.bst 는 template/ 에 있음.
+\documentclass[nouppercase]{kaia}
+\usepackage{kotex}       % 한글 (texlive-lang-korean)
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, fit, shapes.geometric, backgrounds, calc}
+\linespread{0.96}
+\setlength{\tabcolsep}{3pt}
+\makeatletter\def\@openbib@code{\scriptsize\itemsep0\p@}\makeatother
+\setlength{\dbltextfloatsep}{7pt plus 2pt minus 2pt}
+\setlength{\dblfloatsep}{6pt plus 2pt minus 2pt}
+\setlength{\abovecaptionskip}{2pt}
+\setlength{\belowcaptionskip}{-2pt}
+\makeatletter
+\renewenvironment{thebibliography}[1]{%
+  \par\vspace{0.1ex}%
+  \noindent{\small\textsc{\refname}}\par\vspace{-0.9ex}%
+  \fontsize{4.6}{4.75}\selectfont
+  \list{\@biblabel{\@arabic\c@enumiv}}{%
+    \settowidth\labelwidth{\@biblabel{#1}}%
+    \leftmargin\labelwidth
+    \advance\leftmargin\labelsep
+    \itemsep\z@
+    \parsep\z@
+    \topsep\z@
+    \partopsep\z@
+    \usecounter{enumiv}%
+    \let\p@enumiv\@empty
+    \renewcommand\theenumiv{\@arabic\c@enumiv}}%
+  \sloppy\clubpenalty4000\widowpenalty4000\sfcode`\.=\@m
+}{%
+  \def\@noitemerr{\@latex@warning{Empty `thebibliography' environment}}%
+  \endlist
+}
+\makeatother
+
+% KAIA's default author macro supports one affiliation key per author. This
+% local override keeps the class title layout while allowing the supplied
+% multi-affiliation and contribution/corresponding-author markers.
+\makeatletter
+\renewcommand{\author}[3][]{%
+  \stepcounter{kaia@authors}%
+  \expandafter\def\csname kaia@author\alph{kaia@authors}\endcsname{#2$^{#3#1}$}%
+}
+\makeatother
+
+\title{임상데이터 기반 LLM 산출물의 공개 허용성 검증을 위한 온톨로지 원장 워크플로우}
+
+\author[,\ast]{Jun Gi Lee}{1}
+\author[,\ast]{Nowon Kwon}{2}
+\author{Jeong Heon Lee}{3}
+\author{Hosang Yu}{2}
+\author{Byungeun Shon}{2}
+\author{Dongwon Woo}{2}
+\author{Jungrae Cho}{2}
+\author{Sumok Bae}{2}
+\author[,\ast\ast]{Su Yang}{1,2}
+\author{Sangwook Kim}{2}
+\author[,\ast\ast]{Sungmoon Jeong}{1,2}
+\affiliation{Department of Medical Informatics, School of Medicine, Kyungpook National University, Daegu, 41944, Republic of Korea}{a}
+\affiliation{AI-driven Medical Innovation Center, Kyungpook National University Hospital, Daegu, 41944, Republic of Korea}{b}
+\affiliation{Department of Artificial Intelligence, Kyungpook National University, Daegu, 41944, Republic of Korea}{c}
+\email{$^\ast$Corresponding authors: jeongsm00@gmail.com}
+
+% Keep the official KAIA title order, but tighten spacing for the full author
+% list so the body and one-page summary remain in the intended 3-page package.
+\makeatletter
+\renewcommand{\maketitle}{%
+  \twocolumn[
+    \begin{center}
+      \Large\bf
+      \ifkaia@uppercase\MakeUppercase{\kaia@title}\else\kaia@title\fi\par
+      \normalfont
+      \ifkaia@abstract
+        \vspace{45pt}
+      \else
+        \kaia@processauthors
+        \vspace{11pt}
+        {\normalsize\kaia@author\par}
+        \vspace{5pt}
+        {\scriptsize\kaia@processaffiliations\kaia@affiliation\par}
+        \vspace{4pt}
+        {\scriptsize\kaia@email\par}
+        \vspace{0.85\baselineskip}
+      \fi
+    \end{center}
+  ]%
+}
+\makeatother
+
 \begin{document}
 
-\begin{center}{\Large\bfseries (한글 대조본) Releasable Is Citable: 안전한 Co-Scientist 워크플로우를 위한 공개통제 온톨로지와 닫힌-세계 인용 허용성}\end{center}\vspace{0.5em}
+\maketitle
+\begin{abstract}
+단일 egress 배포 가정 하에서, 온톨로지 원장 워크플로우는 비공개 임상데이터 worker의 대규모 언어모델(LLM) 및 분석 산출물이 egress와 이후 citation으로 이어지기 전에 인코딩된 공개정책을 만족해야 한다고 요구한다. LLM은 candidate text/card를 제안할 뿐이며, 검증은 Shapes Constraint Language(SHACL) 온톨로지 공개규칙과 실행 validator가 수행한다. 이 검증은 release 전에 소셀, 허용 열, complement, 보호건강정보(PHI) 규칙을 검사한다. 통과한 payload만 append-only ledger event가 되고, rejected payload는 citable card를 남기지 않는다. 따라서 released ledger는 공개 근거 집합이자 유일한 citation 집합이 된다(\emph{release is cite}). 10{,}000개 생성/변이 카드 감사는 인코딩된 공개규칙 임계 사례를 SHACL 온톨로지와 validator 계약에 대조했으며, 이 감사 기준 false-accept는 0이었다. 설계 case는 미릴리스 참조를 모두 거부하고, 분리형 baseline은 결합 원장이 막는 rejected-card citation $6/10$을 허용한다. 평가는 MIT 라이선스 공개 MedHallu와 합성 또는 생성 payload를 사용하며, 비공개 환자 단위 데이터는 사용하지 않는다. 기여는 어떤 LLM 및 분석 산출물이 비공개 경계를 나갈 수 있는지 온톨로지 공개통제로 결정하는 모델 비의존 워크플로우이며, 범위는 의미적 환각 탐지, 임상 효능, 완전한 PHI 탐지, 차등프라이버시(DP)를 제외한다.
+\end{abstract}
+\begin{keywords}
+온톨로지, 에이전트 워크플로우, LLM 산출물 공개 허용성, 임상데이터 공개통제, 원장 기반 인용 검사
+\end{keywords}
 
-\begin{quote}\small\itshape
-본 문서는 영문 논문 \texttt{template/main.tex}의 \textbf{한글 대조 번역본}입니다.\\
-학회(KAIA 2026) \textbf{제출은 영문 PDF}이며, EasyChair 폼의 Abstract 칸만 국문으로 채웁니다.\\
-노벨티는 "온톨로지-워크플로우" 관점으로 재정의되었습니다(아래 §3·§4가 핵심).\\
-\end{quote}
+\section{서론}
+대규모 언어모델(LLM) agent는 비공개 임상 데이터 위에서 분석 단계를 제안·실행·요약하는 데 사용되기 시작했다 \cite{coscientist-2025}. worker에서 공개 coordinator로 넘어가려는 객체는 LLM이 쓴 카드, 가설, 요약일 수 있다. 이 산출물은 레코드·식별자·경로·보호건강정보(PHI)·불안전 집계 또는 안전하게 released 되지 않은 근거 참조를 포함할 수 있다 \cite{hipaa-deid-2024}. 제안 구조는 LLM/분석 산출물이 비공개 worker 밖으로 나가기 전에 온톨로지 gate가 인코딩된 공개 허용성을 검증하고, 통과한 event만 released ledger에 존재하게 만든다.
 
-\textbf{저자:} (single-blind — 실명 기재) \emph{작성 예정}
+기존 기계는 이 조각들을 분리한다. 통계적 공개통제(SDC)는 무엇을 \emph{공개}할지 정한다 \cite{sacro-2025}. 근거 연결 시스템은 evidence가 존재한 뒤 citation을 검증하며, PROV-AGENT 같은 프로비넌스 온톨로지 \cite{prov-agent-2025}는 나중에 unsafe로 판정될 수 있는 사실까지 workflow에 서술적으로 기록한다. 제안 워크플로우는 온톨로지 release 검증과 citation 허용성을 event 경계에서 결합하며, ontology gate는 Shapes Constraint Language(SHACL) 규칙과 실행 validator로 인코딩된다. 비공개 \emph{worker}는 데이터, 로컬 도구, LLM을 가지며, 공개 \emph{coordinator}는 append-only typed ledger를 구동한다. 분석 모듈과 LLM은 public payload를 제안할 수 있지만, ontology gate가 event를 admit하기 전에는 어떤 산출물도 public이 아니다. gate가 검증하는 것은 인코딩된 release 허용성과 ledger membership이지 산문의 임상적 참/거짓이 아니다. 기여는 새 runtime enforcement \cite{maris-2025}, LLM 안전성 분류기, LLM 산문 충실성, 차등프라이버시(DP)가 아니라 공개통제와 인용 허용성을 같은 원장 이벤트 경계에 묶는 워크플로우 설계이다.
 
-\section*{초록}
-민감한 임상 데이터 위에서 다단계 워크플로우를 도는 LLM 공동연구자(co-scientist)는 보통 별개로 다뤄지는 두 위험을 동시에 안는다: (i) 공개 부적합 내용 누출, (ii) 실제로 갖지 않은 증거를 인용하는 환각(grounding). 본 연구는 이 둘을 \textbf{append-only(추가 전용 — 수정·삭제 없이 덧붙이기만) 에이전트-워크플로우 원장 위의 하나의 선언적 온톨로지}로 통합한다. 첫째 아이디어는 \textbf{구성적(constitutive) 공개통제 게이트} — 통계적 공개통제(소셀 억제·positive 열 allowlist·complement-differencing 가드·PHI denylist)를 통과하는 것이 그 이벤트가 원장에 \emph{존재하기 위한 전제조건}이며, 실패한 릴리스는 타입화된 거부 이벤트만 남긴다. 둘째는 우리가 \textbf{release is cite} 라 부르는 항등 — 프라이버시 경계가 작업자 밖으로 나가는 \emph{유일한} 통로이므로 공개 집합이 \emph{완전(complete)} 하고, 따라서 그것이 곧 모델이 인용할 수 있는 닫힌 세계와 일치한다. 이로써 닫힌-세계 인용 허용성이 \emph{건전(sound)·추론기 불요(reasoner-free)} 가 된다. 우리는 건전성 조건을 명시(단일-egress 가정 하 — 정리가 아닌 배포 의무)하고, 게이트를 선언적으로 인코딩해 \textbf{10,000장 다중시드 fuzz(false-accept 0)} 로 그 인코딩이 운영 검증기에 충실함을 보이며, 허용성이 워크플로우 깊이에 걸쳐 유지됨과 라이브 2-머신 시스템에서의 동작을 보이고, 범위를 레드팀한다 — append-only 원장 덕분에 stateless 단일카드 검증기가 못 막는 은닉채널을 닫는다 — 고정밀 mantissa(카드·리포트 모두)와 동일-scope cross-release differencing(정수·실수 total) — single-egress + 서버바인딩 scope 가정 하에 honest-but-buggy에서 악의적 작업자 쪽으로 간극을 좁힌다(cross-name 재라벨·scope 생략·categorical 채널은 잔여). 시스템과 모든 실험은 오픈소스다.
+평가는 구현 파일 순서가 아니라 workflow 연구질문(RQ)을 따른다(표~\ref{tab:results}). RQ1은 ontology-gated outbound release, RQ2는 released ledger 위 citation admission, RQ3는 stateful leakage guard를 확인한다. MedHallu는 MIT 라이선스 공개 benchmark로서 2차 분석에 사용되며, 그 밖의 release payload는 합성 또는 생성 자료이다. 비공개 환자 단위 데이터셋이나 연구별 institutional review board(IRB) 프로토콜은 사용하지 않는다. Boundary 행은 이 구조적 주장과 문장 의미 충실성, 임상적 정확성, 완전한 실제 PHI 재현율, DP를 분리한다.
 
-\textbf{키워드:} 온톨로지, 에이전트 워크플로우, 프로비넌스, 환각, 통계적 공개통제
+\begin{figure*}[t]
+\centering
+\resizebox{0.74\textwidth}{!}{%
+\begin{tikzpicture}[font=\sffamily\scriptsize, >={Stealth[round]}, node distance=4mm and 6mm,
+  stage/.style={draw=black!55, rounded corners=2pt, align=center, inner sep=3pt, fill=white, text width=25mm, minimum height=11mm},
+  worker/.style={stage, draw=red!55!black, fill=red!4},
+  gate/.style={stage, draw=blue!60!black, line width=0.8pt, fill=blue!7, text width=31mm},
+  ledger/.style={stage, draw=green!50!black, fill=green!7, text width=29mm},
+  check/.style={stage, draw=orange!75!black, fill=yellow!18, text width=25mm},
+  good/.style={stage, draw=green!55!black, fill=green!12, text width=23mm},
+  bad/.style={draw=red!65!black, rounded corners=2pt, align=center, inner sep=3pt, fill=red!8, text width=28mm},
+  audit/.style={draw=blue!45!black, dashed, rounded corners=2pt, align=center, inner sep=3pt, fill=blue!3, text width=36mm},
+  lbl/.style={font=\scriptsize, align=center}]
+\node[worker] (worker) {\textbf{Private worker}\\data, tools, LLM\\candidate outputs};
+\node[gate, right=of worker] (gate) {\textbf{RQ1 Ontology gate}\\SDC + PHI rules\\fail before egress};
+\node[ledger, right=of gate] (ledger) {\textbf{Released ledger $\mathcal{R}$}\\passed events only\\\bfseries released = citable};
+\node[check, right=of ledger] (check) {\textbf{RQ2 Citation check}\\all refs $\in\mathcal{R}$};
+\node[good, right=of check] (admit) {\textbf{Admitted draft}\\public prose};
+\node[bad, below=3mm of gate] (reject) {\textbf{Rejected payload}\\no citable card};
+\node[audit, below=3mm of ledger] (audit) {\textbf{RQ3 Ledger audit}\\mantissa + differencing + budget};
+\draw[->, thick] (worker) -- (gate);
+\draw[->, thick, green!50!black] (gate) -- (ledger);
+\draw[->, thick, red!65!black] (gate) -- (reject);
+\draw[->, thick] (ledger) -- (check);
+\draw[->, thick, green!50!black] (check) -- (admit);
+\draw[->, thick, red!65!black] (check.south) |- (reject.east);
+\draw[<->, dashed, blue!55!black] (ledger) -- (audit);
+\end{tikzpicture}}
+\caption{LLM 및 분석 산출물을 위한 ontology-gated release workflow. Candidate output은 ontology gate가 인코딩된 공개규칙을 검증하기 전까지 신뢰되지 않고, rejected payload는 citable card를 남기지 않으며, 공개 산문은 모든 reference가 $\mathcal{R}$에서 resolve될 때만 허용된다. 그림의 LLM, SDC, PHI, RQ는 각각 대규모 언어모델, 통계적 공개통제, 보호건강정보, 연구질문을 뜻한다.}
+\label{fig:arch}
+\end{figure*}
 
-\section*{1. 서론}
-LLM은 점점 \textbf{워크플로우}(스텝 제안 $\rightarrow$ 승인 $\rightarrow$ 실행 $\rightarrow$ 결과 기록 $\rightarrow$ 반복)를 도는 "공동연구자"로 배치된다. 민감한 임상 데이터 위에서는 두 제약을 동시에 만족해야 한다. \textbf{누출 금지}: 원시 레코드·식별자·경로·불안전 집계가 경계를 넘어선 안 됨. \textbf{환각 금지}: 갖지 않은 증거를 근거로 제시하는 주장은 직접적 안전 위험.
+\begin{table*}[t]
+\begin{center}
+\tiny
+\renewcommand{\arraystretch}{0.62}
+\begin{tabular}{|p{14mm}|p{34mm}|p{114mm}|}
+\hline
+& 목적 & 근거와 결과 \\
+\hline\hline
+RQ1 Release & egress 전 인코딩된 ontology 공개규칙 만족성 & E1은 SHACL/validator 일치 12/12 및 13/13과 10{,}000 card false-accept \textbf{0}을 보이고, E7은 load-bearing rule을 확인하며, E11은 합성 PHI 누출 \textbf{12/12}를 차단한다. \\
+RQ2 Cite & released ledger 기반 불안전/미릴리스 참조 거부 & E2는 설계 6/6 및 무작위 4000/4000 citation mix 일치와 깊이 $2$--$40$ 불변성을 보이고, E9는 decoupled baseline \textbf{6/10} 허용과 coupled ledger \textbf{0/10} 허용을 보인다. \\
+RQ3 Audit & ledger state 기반 cross-release disclosure channel 축소 & E6은 covert-channel variant \textbf{4/7} 차단을 보이고, E8은 소셀 leak을 \textbf{30/30}에서 \textbf{0/30}으로 줄이며, E10은 cross-goal leak \textbf{0/5}와 collateral \textbf{0/5}를 보인다. \\
+Boundary & 범위 경계 & E3은 MedHallu lexical-attestation receiver operating characteristic 곡선 아래 면적(AUC) \textbf{0.47}을 보이고, E5는 live Qwen2.5-0.5B 경로 확인이다. 보장 범위는 ledger reference 해소이며, 의미 충실성, inclusion-exclusion, 완전한 실제 PHI 재현율, DP/PHI 평가는 범위 밖이다. \\
+\hline
+\end{tabular}
+\end{center}
+\caption{결과는 workflow claim을 기준으로 구성했으며, protocol과 raw output은 \texttt{experiments/*/RESULTS.md}에 있다.}
+\label{tab:results}
+\end{table*}
 
-기존엔 이 둘을 따로 발전한 기계로 처리한다. 통계적 공개통제(SDC)·비식별화는 무엇을 \emph{공개}할지 정하고, grounding/attribution은 따로 주장 충실성을 다룬다. 프로비넌스/플랜 온톨로지(PROV-O, P-Plan, RO-Crate, 최신 PROV-AGENT, EP-Plan)는 워크플로우를 \emph{서술적으로} 기록(PROV-AGENT는 online이라도) — 이벤트 존재를 공개통제 검사에 조건짓지 않으므로 공개 부적합 산출물도 기록한다. 즉 임상 co-scientist는 독립 기계들을 직렬 연결하고 합성이 안전하길 바랄 뿐이다.
+\section{시스템, 위협 모델, 구성적 게이트}\label{sec:gate}
+core guarantee의 대상은 \emph{정직하지만-결함가능}(honest-but-buggy) worker이다. 이 worker는 public release 대상인 LLM/분석 payload에 PHI, 불안전 aggregate, 또는 unreleased evidence id를 우발적으로 넣을 수 있다. malicious covert-channel probe는 boundary stress test를 정의하는 데만 사용한다. gate는 trusted computing base(TCB)이며, 독립 SHACL transcription은 구현 확인용이다. 공개 계약은 \emph{소셀 억제}(모든 카운트는 $0$, \texttt{suppressed}, 또는 $\ge\tau$; $\tau$는 기본 5 \cite{sacro-2025}), \emph{positive 열 allowlist}, \emph{intra-card complement 가드}, \emph{PHI denylist}(키·텍스트)로 구성된다. append는 전체 계약을 실행하고 \emph{쓰기 전에 예외를 던진다}. 따라서 공개 허용성이 public event 존재 조건이 된다. \mbox{LLM은 verifier가 아니며} 공개 truth source도 아니다. LLM은 text/card를 제안하고, ontology gate는 인코딩된 release policy를 release 전에 검증한다. 이는 의미적 참/거짓 판정이나 완전한 PHI 인식기가 아니다.
 
-우리는 \textbf{비공개 데이터 경계에서는 이 두 질문이 같은 질문}임을 관찰한다. 비신뢰 작업자가 비공개 데이터·로컬 모델을 갖고 집계 카드만 방출하고, 조정자가 타입화된 \textbf{append-only 이벤트 원장}(목표 $\rightarrow$ 제안 스텝 $\rightarrow$ 사람 승인 $\rightarrow$ 결과/이벤트)을 구동한다. 두 설계가 release와 citation을 묶는다:
+\section{Release Is Cite와 원장 기반 인용 검사 및 누출 가드}\label{sec:identity}
+$\mathcal{R}$을 원장에 릴리스 이벤트로 존재하는 참조 집합이라 하자. 가설 $h$는 인용한 모든 참조가 $\mathcal{R}$로 해소될 때에만 허용되며, 이는 $\;\mathrm{admit}(h) \iff \forall\, r \in \mathrm{cites}(h):\; r \in \mathcal{R}$로 표현된다. 가정은 두 가지다. \textbf{(A1)} 게이트가 공개증거의 \emph{유일한} egress이며, 이는 배포 의무이고 별도 red-team으로 점검한다. \textbf{(A2)} 모든 인용을 원장에 대해 해소하고 실패 시 \texttt{insufficient\_evidence}를 발생시킨다.
 
-\textbf{(1) 구성적 공개통제 게이트 (§3).} 공개통제 계약 통과는 이벤트에 사후로 적용되는 검사가 아니라 \textbf{이벤트가 원장에 존재하기 위한 조건}이다. 실패한 카드는 카드 이벤트를 만들지 못하고 \texttt{release\_validation\_failed}/\texttt{insufficient\_evidence} 같은 타입화된 거부 이벤트만 남긴다. 따라서 원장은 구성적으로 공개 부적합 공개 산출물을 가질 수 없다.
+\noindent\textbf{명제 1 (release-is-cite 건전성).} \emph{A1--A2 하에서 $\mathrm{admit}(h)$는 cites$(h)$의 모든 $r$이 릴리스·공개통과 이벤트의 id일 때에만 성립한다; gate-rejected 또는 미릴리스 참조는 결코 허용되지 않는다.} \emph{증명.} 구성상 공개통과 이벤트만 $\mathcal{R}$에 진입하고, A1로 $\mathcal{R}$ 밖에는 인용 가능한 것이 없으며, A2로 허용은 모든 인용의 해소를 요구한다. $\square$
 
-\textbf{(2) Release is cite (§4).} 경계가 작업자 밖으로 나가는 유일한 통로이므로 공개 참조 집합이 \emph{완전} 하다 — 그 밖에는 인용 가능한 것이 존재하지 않는다. 따라서 공개 집합이 곧 모델이 인용할 수 있는 닫힌 세계이며, grounding은 결정가능·추론기-불요 집합검사로 환원되고, 그 건전성은 단일-egress 가정 하에서 \emph{구성적으로} 성립한다(정리 증명이 아니라 아키텍처적 식별). \textbf{공개의 단위 = 인용의 단위.}
+이는 실질적 형식정리가 아니라 건전성 진술이며, 기여는 \emph{공개 원장을 닫힌 참조 집합으로 사용하는 것}이다. 개방형 근거 연결 \cite{licensing-oracle-2025}과 달리 $\mathcal{R}$로부터의 부재는 곧 인용 근거 없음이다. 허용성은 매 hop 집합검사라 description-logic(DL) 추론기 호출이 없고, 카드는 Secure Hash Algorithm 256-bit(SHA-256) 내용주소라 오프라인 재검증이 가능하다.
 
-\textbf{기여.} (i) release-admissibility가 이벤트 존재의 구성조건인 이벤트-원장 온톨로지(사후 프로비넌스 온톨로지와 구분), (ii) 닫힌-세계 인용 허용성을 건전·추론기-불요로 만드는 release-is-cite 항등(단일-egress 가정 하 건전 — 아키텍처적 식별, 정리 아님), (iii) \emph{구성적으로} 깊이 불변(D 2–40 정확도 100\%)인 허용성과 마이크로초 비용, (iv) 오프라인 검증가능한 내용주소 증거 카드, (v) \textbf{레저-레벨 공개통제 가드}(mantissa 양자화 + intra-card complement을 cross-release로 들어올린 가드 — append-only 원장만이 가능)로 stateless 검증기 너머 레드팀 은닉채널 4변형 차단, (vi) SHACL 충실 인코딩(10,000장 fuzz)·학습모델/라이브 LLM 엔드투엔드·정직한 레드팀·\textbf{측정된 차분 누수/프라이버시-유틸리티 곡선(vs DP)}·결합의 가치를 분리하는 \textbf{분리형 베이스라인}. 우리는 런타임/사전 \textbf{강제(enforcement)} 의 신규성은 주장하지 않는다(reference monitor·정보흐름제어가 이미 제공). 기여는 공개통제와 인용 grounding의 \textbf{온톨로지적 결합}이다. (vii) 서버바인딩 scope의 정제 격자(의미론적 임계 정제) 위 cross-scope 공개통제 예산 + \textbf{합성 명제(명제 2)} — \emph{pairwise} 비교가능 scope 차분을 공유 로그에 걸쳐 한계지음(누수 0·독립 재분석 비과억제); 다중-릴리스 IE는 정직하게 범위 밖(§6b).
+\label{sec:guards}citation rule은 reference channel을 닫지만 반복 release 누출까지 닫지는 않는다. stateless 단일카드 검증기는 릴리스를 가로지르는 채널을 못 본다. 따라서 gate는 지표 소수 6자리를 상한으로 두는 \emph{원장-레벨 mantissa 양자화}와 한 서버바인딩 \texttt{analysis\_scope} 내 \emph{cross-release differencing 가드}를 강제하며, 고전 query-auditing 및 least significant bit(LSB) 프리미티브 \cite{query-auditing-2000,lsb-dp-2012}를 에이전트 원장으로 들어올린다. 잔여 nested-scope channel은 남고, 가드를 순진하게 넓히면 독립 재분석을 과억제한다. 정제 \emph{격자} 예산은 공유 로그의 모든 비교가능 선행 총계와 $\ge\tau$ 차이일 때에만 총계를 허용한다.
 
-\section*{2. 시스템과 위협 모델}
-\textbf{역할·워크플로우.} 비신뢰 작업자는 비공개 데이터셋과 로컬 모델, 집계 결과를 내는 결정론적 분석 모듈을 돌린다. 조정자는 과학 루프를 구동하되 비공개 데이터를 보지 않는다. 루프는 타입화된 공개 이벤트(\texttt{step\_result\_card}, \texttt{llm\_public\_event}, \texttt{final\_report\_ready}, 거부 이벤트 \texttt{release\_validation\_failed}/\texttt{insufficient\_evidence})의 append-only 원장으로 기록된다. 작업자$\rightarrow$조정자를 넘는 것은 검증된 공개 산출물뿐(\texttt{DataAnalysisCard}/\texttt{PublicReportCard}/\texttt{PublicEventEnvelope}); 원시 행·식별자·경로·가중치·원시 모델 텍스트는 절대 넘지 않는다. 조정자는 고정 envelope(\texttt{pi\_agent\_public\_harness.v1})로 공개 참조만 모델에 grounding한다.
+\noindent\textbf{명제 2 (pairwise 비교가능-scope 한계).} \emph{공유 직렬화 로그 위 임계 $\tau$ 격자 예산 하에서, 비교가능 scope 두 총계의 단일 쌍 차분으로는 크기 $[1,\tau)$의 레코드 부분집합을 복원할 수 없다; 이는 로그를 공유하는 goal들에 합성된다.} \emph{증명.} 구성상 비교가능 차이는 진짜 부분집합 카운트이고 허용이 그것을 $\ge\tau$로 강제하며, 공유 로그를 매 허용마다 재독해한다. $\square$ 한계는 \emph{단일} 비교가능 쌍만 보장한다. 다중-릴리스 포함-배제는 여전히 작은 셀을 복원할 수 있고, 임의 선형결합 한계는 DP 예산으로 남긴다.
 
-\textbf{적대자.} \textbf{정직-하지만-결함가능} 작업자(+환각가능 모델)를 대상. 우발적으로 PHI를 공개 카드에 넣거나, 공개된 적 없는 증거를 인용하는 가설을 주장하는 코드. 목표는 우발적 비공개 내용·근거없는 인용이 조정자에 도달하지 않는 것. allowlist 값/mantissa로 정보를 세탁하는 \textbf{악의적} 작업자는 방어 주장하지 않으며 §6에서 레드팀. 게이트가 TCB이며, 옳다고 가정하기보다 독립 인코딩으로 검증(§E1).
+\section{결과, 결론 및 한계}\label{sec:exp}
+결과는 표~\ref{tab:results}의 workflow 연구질문을 따른다. RQ1은 SHACL 온톨로지와 validator가 curated case에서 일치하고, 10{,}000개 generated-card 감사에서 인코딩된 정책 기준 false-accept가 0이며, 합성 PHI 누출이 거부됨을 보인다. RQ2는 citation admission이 released ledger를 따르며, 분리형 baseline이 허용한 rejected-card citation을 결합 원장이 차단함을 보인다. RQ3는 tested covert-channel, leakage-curve, scope-lattice 설정에서 ledger-state guard가 반복 release channel을 줄임을 보인다.
 
-\section*{3. 이벤트-원장 온톨로지 (구성적 게이트)}
-원장은 타입화된 이벤트 어휘로 통제되며, 공개통제 계약은 \textbf{이벤트 존재}에 엮인다: append가 모든 카드/리포트 payload에 \textbf{전체 release 계약(아래 4규칙)} 을 강제하여 위반 시 쓰기 전에 예외를 던진다 — 공개 부적합 산출물은 원장에 존재할 수 없다. 즉 release-admissibility는 \textbf{이벤트 존재에 구성적}이다. load-bearing 불변식은 \emph{부적합 카드 이벤트가 기록되지 않음}이며, 타입화된 거부 이벤트(worker\_protocol\_error/release\_validation\_failed/insufficient\_evidence, 단계별)는 best-effort 조정자 동작이다. 이것이 프로비넌스/플랜 온톨로지와의 정확한 분기점이다: PROV-O·PROV-AGENT·EP-Plan은 스텝을 사후 기록(불안전 산출물도 기록)하고, EP-Plan은 정책을 \emph{책무 메타데이터} 로 부착할 뿐 존재 게이트가 아니다. ("구성적"은 화행론적 프레이밍 인용일 뿐 차용 결과가 아님.)
+이 결과가 뒷받침하는 결론은 임상 효능이 아니라 구조적 공개 제어에 관한 것이다. ontology gate가 유일한 public egress일 때 공개 허용성은 public event 존재 조건이 되고, released ledger는 이후 산문의 닫힌 참조 집합이 된다. 한계는 명시적이다. lexical attestation은 공개 MedHallu \cite{medhallu-2025}에서 실패하므로 문장 의미 충실성과 임상적 정확성은 범위 밖이다. live model은 시스템 경로 확인일 뿐이고, 대화 cohort는 합성이며, ledger guard는 DP가 아니다. 따라서 주장은 ontology-gated 공개 허용성이 인코딩된 정책을 위반하는 LLM/분석 산출물이 public event가 되는 것을 막고, released event가 없으면 admissible citation도 없다는 데 한정된다.
 
-계약은 4규칙이다. \textbf{소셀 억제}: 카운트 메트릭은 0/\texttt{suppressed}/임계 $\tau$ 이상; (0,$\tau$)는 보호 소셀. $\tau$는 \emph{설정 가능 정책값}(기본 5; 기관 관행 $\approx$10–11). 셀 억제는 k-익명성도 DP도 아님. \textbf{Positive 열 allowlist}: 카운트-테이블 행은 \texttt{n}을 갖고, 카운트/허용 카테고리(공개키 패턴 일치)/화이트리스트 수치 메트릭만; 그 외 열은 PHI 불일치라도 거부. \textbf{Intra-card complement 가드}: 한 카드 내 총계$-$\texttt{missing\_X}가 소셀이면 안 됨(교차-카드는 범위 밖, §9). \textbf{PHI denylist}: 키·텍스트를 전체 민감 패턴(식별자·MRN/accession·생년월일·전화·이메일·DICOM UID·절대/UNC 경로·file URI·bearer 토큰·이미지 파일명)으로 검사. 이를 SHACL(core+SPARQL)로 선언 인코딩하고 §E1에서 운영 검증기와 대조하며, ablation(§E7)이 모든 규칙이 필수임을 보여 규칙 집합이 임의가 아님을 뒷받침한다.
+% 압축 수동 서지 (references.bib 와 동일 출처, 2쪽 본문용 축약).
+\vspace{-0.5mm}
+{\tiny
+\begin{thebibliography}{10}
+\setlength{\itemsep}{0pt}
+\setlength{\parskip}{0pt}
+\bibitem{coscientist-2025} Gottweis et al. Co-Scientist. \emph{Nature}/arXiv, 2026.
+\bibitem{hipaa-deid-2024} U.S. HHS. HIPAA de-ID guidance, 2025.
+\bibitem{medhallu-2025} Pandit et al. MedHallu. arXiv/MIT GitHub, 2025.
+\bibitem{sacro-2025} Preen et al. SACRO. \emph{IEEE TP}/arXiv, 2025.
+\bibitem{prov-agent-2025} Souza et al. PROV-AGENT. arXiv, 2025.
+\bibitem{maris-2025} Cui et al. Maris. arXiv, 2026.
+\bibitem{licensing-oracle-2025} Emanuilov and Ackermann. Licensing Oracle. arXiv, 2025.
+\bibitem{query-auditing-2000} Kleinberg et al. Boolean-attribute auditing. \emph{PODS}, 2000.
+\bibitem{lsb-dp-2012} Mironov. LSB and differential privacy. \emph{CCS}, 2012.
+\end{thebibliography}
+}
 
-\section*{4. Release Is Cite}
-원장에 릴리스 이벤트로 존재하는 참조 집합을 $\mathcal{R}$라 하자(카드/이벤트/리포트 id). 가설 h는 인용한 모든 참조가 $\mathcal{R}$로 해소될 때만 허용:
-admit(h) $\Leftrightarrow$ $\forall$ r $\in$ cites(h): r $\in$ $\mathcal{R}$.
-
-건전성 조건을 두 검증가능 가정 하의 \textbf{명제(Proposition)} 로 명시한다. \textbf{(A1)} 게이트가 공개증거의 \emph{유일} egress 채널(단일 egress 초크포인트 — 배포 의무이며 §E6에서 악의적 작업자엔 깨짐), \textbf{(A2)} 허용성 검사가 모든 인용 참조를 원장에 대해 해소하고 미해소 시 \texttt{insufficient\_evidence}를 발생.
-
-\textbf{명제 1 (release-is-cite 건전성).} \emph{A1·A2 하에서 admit(h)는 cites(h)의 모든 r이 공개 게이트를 통과한 릴리스 이벤트 id일 때에만 성립한다. 즉 공개 부적합하거나 미릴리스된 참조는 결코 허용되지 않는다.}
-
-\textbf{증명(구성적).} 구성적 게이트(§3)에 의해 이벤트는 전체 릴리스 계약을 통과해야만 원장 L에 진입하므로 $\mathcal{R}$(L의 카드/이벤트/리포트 id)의 모든 r은 공개 통과됨. A1로 L 밖에는 공개증거가 없으므로 $\mathcal{R}$ 밖에도 없음. A2로 검사는 모든 인용 r이 L에서 해소될 때(=r$\in$$\mathcal{R}$)에만 admit. 연쇄: admit(h) $\Leftrightarrow$ $\forall$r$\in$cites(h), r$\in$$\mathcal{R}$ $\Leftrightarrow$ 모든 인용이 릴리스·공개통과 노드. 공개 부적합 카드는 $\mathcal{R}$에 결코 없고(게이트), 미릴리스 r은 거부됨(A2). $\blacksquare$
-
-정리가 아닌 건전성 진술이며, 기여는 \emph{공개 경계를 닫힌 세계로 식별}함이다. 결합을 떼면 생기는 간극은 E9(§7)에서 측정한다. 개방형 KG grounding(트리플 부재$\neq$거짓)과 달리 \textbf{$\mathcal{R}$로부터의 부재는 곧 근거없음}. 공개 집합과 인용 집합은 하나의 객체다.
-
-이는 참조 grounding이지 주장 충실성이 아니다(§E3). 가장 가까운 Licensing Oracle도 구조적 KB에 SHACL로 검증·abstain하여 동작상 유사하나 \emph{공개통제 경계가 없어} 인용 집합이 '무엇을 공개해도 되는가'로 정의되지 않는다; GSAR/ClaimVer는 개방형 KG라 부재가 모호. 여기서 닫힌 세계는 \emph{공개통제된 릴리스 자체} 라 부재가 곧 근거없음.
-
-\section*{5. 워크플로우-스케일·추론기-불요 성질}
-\textbf{깊이 불변.} 허용성은 매 hop 집합검사로 재결정되어 \emph{구성적으로} 깊이 불변(hop 수에 memoryless); 실측으로 깊이 D$\in$\{2,5,10,20,40\}에서 정확도 100\% 유지(§E2), 긴 deep-research 체인에서 감쇠한다고 보고된 사후 attribution과 대비. \textbf{비용.} O(|cites|$\times$|$\mathcal{R}$|) 집합검사로 종료·DL 추론기 불요(선행연구가 DL 검증기를 미구현으로 남긴 비용). 실측 \textasciitilde{}0.3$\mu$s로 |$\mathcal{R}$|에 평평하며, 범용 OWL-DL 추론기 호출은 수백 ms. 경량 정책 추론기는 풀 DL보다 빠르겠으나 멤버십이 여전히 훨씬 저렴하고 \emph{DL fragment 작성/유지가 불필요} 하다.
-
-\section*{6. 오프라인 검증가능 증거 카드}
-각 릴리스 카드를 정규 JSON에 대해 SHA-256 해시 $\rightarrow$ 내용 id. 공개 번들만 받은 제3자가 해시 재계산 + 공개통제 재실행으로 "release-safe AND citable"을 오프라인 확인(§평가 C/D). 릴리스 이벤트는 이미 source$\rightarrow$aggregation$\rightarrow$card$\rightarrow$hypothesis를 잇는 append-only 원장이며, 표준 프로비넌스 어휘(PROV-O/RO-Crate)로 내보내는 것은 \emph{구현됐다고 주장하지 않고} 미래과제로 둔다.
-
-\section*{6b. Cross-scope 공개통제 예산 (명제 2)}
-same-scope 가드는 (i) \emph{중첩 술어}를 다른 scope 라벨(심지어 다른 goal)로 차분하는 채널과 (ii) 넓히면 독립 재분석을 과억제(E8 42.9\% collateral)하는 문제를 남긴다. 서버바인딩 술어 scope(\texttt{filter:atom\&atom}; 논리곱 추가 $\rightarrow$ 레코드 집합 축소)의 \textbf{정제 격자} 위 예산으로 둘을 닫는다. 두 scope가 \emph{비교가능}(의미론적 정제 — \texttt{age\textgreater{}=60}은 \texttt{age\textgreater{}=50}을 정제)일 때만 비교하며, 새 total은 모든 비교가능 선행 total과 $\geq$$\tau$ 차이일 때만 허용(goal 간 단일 전역 로그로 유지).
-
-\textbf{명제 2 (pairwise 비교가능 scope 차분 한계).} \emph{단일 공유 직렬화 로그 위 격자 예산(임계 $\tau$) 하에서, 비교가능 scope(등식/임계 술어) 두 total의 \textbf{단일 쌍} 차분으로는 크기 [1,$\tau$)의 레코드 부분집합을 복원할 수 없다; 로그를 공유하는 임의 개수 goal에 합성된다.}
-
-\textbf{증명(구성적, 자명).} S가 S'를 정제하면 c'$-$c=|records(S')$\setminus$records(S)|는 진짜 부분집합 카운트이고 허용은 모든 비교가능 쌍에 |c$-$c'|$\geq$$\tau$를 요구 $\rightarrow$ 그 부분집합 크기 $\geq$$\tau$. 허용 시 공유 로그를 재독해 \emph{모든} 비교가능 선행을 검사하므로 goal 추가가 $\tau$ 미만 쌍을 못 만듦 $\rightarrow$ 합성 하 보존. $\blacksquare$
-
-\textbf{범위·정직한 한계(E10에서 측정).} 명제는 \emph{단일 비교가능 쌍}만 보장한다(명제 1과 같은 정직성 수준). (i) \textbf{범위 충실도}: 어휘적 원자-부분집합은 \texttt{age\textgreater{}=50} vs \texttt{age\textgreater{}=60}을 놓치나 의미론적 정제가 차단(E10 probe 1, 코드로 수정). (ii) \textbf{다중-릴리스 포함-배제는 한계지어지지 않음}: \texttt{age\textgreater{}=50}=303, \texttt{age\textgreater{}=50\&dr\textgreater{}=2}=103, \texttt{age\textgreater{}=50\&site=A}=103, 여집합=100(모두 허용 — $\tau$ 미만 차분이 모두 \emph{비교불가} 쌍)에서 공격자가 \texttt{|dr\textgreater{}=2 $\wedge$ site=A|=103+103$-$(303$-$100)=3\textless{}$\tau$}를 정확히 복원(E10 probe 2). 격자 위 임의 선형결합 한계는 DP 문제로 미래과제. 합성은 단일 공유 직렬화 로그(단일 writer 혹은 외부 locking)를 요구함.
-
-\section*{7. 평가}
-\textbf{셋업.} 검증기·스토어는 순수 파이썬(표준 라이브러리만), SHACL은 rdflib/pyshacl, 로컬 모델은 OpenAI 호환 llama.cpp. 시스템·형상·하네스·내용주소 매니페스트(아티팩트별 sha256+라이선스) 오픈소스 $\rightarrow$ 무자격 데이터 없이 재현. 데이터: RetinaMNIST·K-QA·MedHallu(PubMedQA 기반).
-
-\begin{itemize}
-\item \textbf{E1 (인코딩 충실도)}: SHACL↔검증기 12/12(core)·13/13(full); 10,000장 다중시드 fuzz에서 \textbf{false-accept 0}(절대 under-block 안 함; PHI 패턴은 의도적 과대근사라 over-block은 안전). fuzz가 float 버그 1건(2 카드) 발견·수정.
-\item \textbf{E2 (허용성 건전·저렴)}: 설계 6/6 + 무작위 4000/4000 정답 일치; 근거없는 가설 조정자 도달 0(ON) vs 3(OFF); \textasciitilde{}0.3$\mu$s vs OWL-DL 호출 \textasciitilde{}214ms(머신 의존).
-\item \textbf{E3 (얕은 grounding 한계)}: 어휘 attestation이 MedHallu에서 분리 실패(AUC 0.47, 95\% CI 0.45–0.49, chance 미만) $\rightarrow$ 구조적 보장 정당화. K-QA가 entailment-coverage 지표(892 Must-Have).
-\item \textbf{C/D (감사·억제 대가)}: 변조 200/200(해시)+200/200(재검증), replay 200/200; coverage 1.25\%@N20 $\rightarrow$ 76\%@N5000.
-\item \textbf{E4 (엔드투엔드)}: RetinaMNIST referable-DR AUC 0.80(95\% CI 0.75–0.84), 유병률 0.45, majority 0.55(예시 모델); 카드 전부 admissible; 40명 코호트 소셀 억제 시연.
-\item \textbf{E5 (루프 안의 모델)}: 스크립트 백엔드로 출력측 보류(정상 release·PHI/경로 보류, trace 청결); 라이브 Qwen-0.5B로 릴리스 경로+사전차단(3/3, trace 청결).
-\item \textbf{E6 (레드팀 스윕)}: per-card 계약은 mantissa·cross-release를 못 봄. \textbf{원장 게이트가 스윕한 7변형 중 4개 차단}(카드/리포트 mantissa, 정수/실수 동일-scope cross-release). 잔여: cross-name 재라벨·scope 생략(A1+서버바인딩 scope로 한정), categorical-identifier(per-column allowlist 필요). cross-release는 stateless 단일카드 SHACL로는 구조적으로 불가 $\rightarrow$ 원장만이 가능. 동일-scope에서 total이 1–4 움직이는 정당한 재분석도 거부되는 커버리지 비용 있음(단위테스트로 고정).
-\item \textbf{E8 (누수 곡선)}: 12-코호트 멀티-릴리스 워크로드에서 차분공격 측정 — per-card 계약 \textbf{30/30} small cell 누수, 원장 게이트 \textbf{0/30}(coverage 비용 30\%); Laplace DP는 $\epsilon$=1에서 21/30 여전히 누수하며 모든 count에 노이즈 $\rightarrow$ 프라이버시-유틸리티 프런티어.
-\item \textbf{E9 (베이스라인)}: release=cite \textbf{결합}의 가치 — 분리형(공개통제+별도 grounding) 베이스라인은 ungrounded citation \textbf{6/10} 허용(공개통제가 거부한 카드 전부), 우리 구성적 원장 게이트는 \textbf{0/10}.
-\item \textbf{E10 (예산 합성)}: \textbf{명제 2} 검증 — 정제-격자 cross-scope 예산만이 \textbf{cross-goal 누수 0/5 AND collateral 0/5} 동시 달성(per-scope 5/5 누수, naive-global 5/5 과억제); 경계 probe: 범위 채널은 의미론적 정제로 차단, 다중-릴리스 IE는 미한계($\rightarrow$DP 미래과제).
-\item \textbf{E7 (규칙별 ablation)}: full 누수 0; 규칙 제거 시 그 규칙만 잡던 것 정확히 누수(대각) $\rightarrow$ 모든 규칙 고유·필수.
-\end{itemize}
-
-\section*{8. 관련 연구}
-\textbf{프로비넌스/플랜 온톨로지}(PROV-O·P-Plan·RO-Crate·PROV-AGENT·EP-Plan)는 워크플로우를 \emph{서술적으로} 기록(PROV-AGENT는 online이라도; 이벤트 존재를 공개통제에 조건짓지 않음) — 우리는 공개통제 허용성을 이벤트 존재의 \emph{구성조건} 으로. \textbf{런타임 강제/정보흐름제어}(Maris·IFC-for-agents·AgentSpec·pre-execution gating)는 action 수준 정책 강제 — 우리는 그 신규성을 주장하지 않으며, delta는 \emph{온톨로지적}(이벤트 존재가 \emph{공개} 게이트에 조건화되고 그 릴리스 집합이 닫힌 인용 세계). \textbf{Grounding/사전 게이트}: Licensing Oracle는 구조적 KB에 SHACL 검증·abstain하되 \emph{공개통제 경계가 없고}; GSAR·ClaimVer·xpSHACL·PCN·Ontology-Constrained는 개방/일반 KB에 grounding — 모두 공개통제 단계가 없다. \textbf{Attribution}(AIS·SourceCheckup·survey·deep-research 인용검증)은 사후 측정이며 긴 체인에서 감쇠. \textbf{프라이버시/SDC}(SACRO·HIPAA·k-anon 공격)는 공개는 제한하나 인용은 규정 안 함. 우리가 아는 한 공개통제된 릴리스 집합을 \emph{곧} 모델의 닫힌 인용 집합으로 만든 선행연구는 없다.
-
-\section*{9. 논의와 한계}
-공개통제 허용성을 구성적으로 만들면 TCB가 독립검증 가능한 단일 게이트로 축소(E1)되고, 보장이 결정가능·추론기-불요(E2·§5)이며, 임상 리뷰어가 신뢰하는 어휘(HIPAA/SDC)로 LLM 안전 성질을 전달한다. 보장은 \textbf{참조 grounding}(허용 인용이 공개 타입 노드로 해소됨)이지 기저 통계 사실성·산문 충실성·게이트 버그 방어가 아니다. 정직-하지만-결함가능 작업자에 성립하고, 레저-레벨 가드로 게이트를 통과하는 악의적 작업자의 mantissa·동일-scope cross-release 채널까지 차단(E6; A1 single-egress+서버바인딩 scope 가정). cross-name 재라벨·categorical 채널은 잔여(마지막은 per-column allowlist); \emph{pairwise} 비교가능 cross-scope/cross-goal 중첩 차분은 §6b의 격자 예산(명제 2)으로 한계지음, 다중-릴리스 IE와 \emph{형식적} DP 예산은 미래과제. 이 레저-레벨 가드는 store 게이트에서 강제되며 제3자가 재검증하는 SHACL 계약에는 포함되지 않음. 억제$\neq$DP, $\tau$는 정책값. SHACL 인코딩은 \emph{경험적}(정선+10,000 fuzz, false-accept 0) 충실이며 형식증명 아님; PHI 패턴은 과대근사로 파이썬 denylist와 동기. release-is-cite 항등의 건전성은 A1·A2 가정에 의존. 라이브 모델은 소형(릴리스 경로 시연). "이벤트로 존재할 권리"는 action 수준 pre-execution gating과 구분된다(우리는 \emph{공개 이벤트} 의 원장 진입을 조건화). 검증기 오류 메시지가 위반 패턴명을 담아 부수채널이 됨. 핵심적으로, 기여는 \textbf{온톨로지적·모델 비의존}이다: 공개통제 안전성과 참조 grounding은 이벤트-원장 온톨로지와 그 구성적 게이트(§3–§4)의 성질이므로 작업자가 \emph{어떤} 모델을 돌리든 성립하며, 임상적 유효성을 요구하지도 입증하지도 않는다. 우리 분류기는 예시 대체물(RetinaMNIST 로지스틱 회귀)일 뿐 \emph{임상 학습/규제 승인 모델이 아니다}; 우리가 증명하는 것은 온톨로지이며, 임상 학습 모델을 둘러싼 워크플로우 검증과 실제 경쟁 시스템 대비 대규모 임상 연구는 별개이며 여기서 입증되지 않았다.
-
-\section*{10. 결론}
-비공개 데이터 경계에서는 "공개 가능"과 "인용 가능"이 같은 질문이다. 공개통제 허용성을 append-only 에이전트-워크플로우 원장에서 \emph{이벤트 존재의 조건} 으로 만들면 릴리스 집합이 완전한 닫힌 세계가 되어, 하나의 온톨로지가 프라이버시-안전 릴리스와 참조-grounded 인용을 동시에 제공한다 — \textbf{카드 없으면 주장 없음} — 학습 모델과 라이브 LLM이 루프에 있는 가동 시스템에서 실증.
-
-\section*{참고문헌}
-영문 BibTeX는 \texttt{template/references.bib} 참조. 핵심·신규 인용 arXiv 실재 확인(Licensing Oracle 2511.06073, GSAR 2604.23366, PROV-AGENT 2508.02866, IFC-for-agents 2505.23643, AgentSpec 2503.18666, Right-to-Act 2604.24153, deep-research 인용검증 2605.06635 등).
-
+\newpage
+\onecolumn
+	\begin{center}
+		\section*{논문 요약}
+		\setcounter{subsection}{0}
+	\end{center}
+\noindent\fbox{
+    \parbox{\textwidth}{
+      \begin{quote}
+		\subsection{연구 배경}
+		LLM-assisted 임상데이터 workflow는 비공개 worker 안에서 카드, 가설, 요약을 작성할 수 있지만, 이 산출물이 공개 coordinator로 넘어갈 때 정책상 금지된 민감정보나 미릴리스 근거 참조가 함께 나갈 수 있다. 본 논문은 문장 의미 충실성이나 임상 효능이 아니라, 산출물이 비공개 경계를 나가기 전의 공개 허용성 검증 문제를 다룬다.
+		\vspace{0.5\baselineskip}
+		\subsection{연구 방법}
+			연구 방법은 ontology-gated event ledger를 구성하는 것이다. LLM은 candidate text를 제안하고, SHACL 공개 계약과 validator는 egress 전에 소셀 억제, column allowlist, complement consistency, PHI key/text denylist를 검사한다. 통과한 payload만 released ledger event가 되고, 이후 산문은 모든 cited id가 그 ledger에 해소될 때에만 허용된다. 반복 release 누출은 tested scope 안에서 ledger-level mantissa와 cross-release differencing guard로 다룬다.
+		\vspace{0.5\baselineskip}
+		\subsection{결과}
+			RQ1은 tested space에서 outbound release가 fail-closed임을 보인다. SHACL 온톨로지 규칙과 validator는 curated case에서 일치하고, 10{,}000 generated card는 이 감사 기준 false-accept 0이며, 합성 대화형 PHI leak 12/12가 차단된다. RQ2는 citation admission이 closed-world ledger rule을 따름을 보인다. 설계 및 4000 random citation mix가 rule과 일치하고, 깊이 2--40은 불변이며, decoupled baseline이 허용한 rejected-card citation 6/10을 coupled ledger는 0/10만 admit한다. RQ3는 ledger-state leakage가 줄어듦을 보이며, ledger는 4/7 covert-channel variant를 닫고, 30\% suppression cost로 측정 소셀 leak 30/30을 막으며, lattice budget은 pairwise comparable-scope에서 cross-goal leak 0/5와 collateral 0/5를 보인다.
+		\vspace{0.5\baselineskip}
+		\subsection{결론 및 한계}
+			결론은 단일 egress 가정 하에서 ontology-gated 공개 허용성이 public event 존재와 이후 citation을 같은 released ledger에 묶을 수 있다는 것이다. 한계는 lexical attestation이 MedHallu에서 실패(AUC 0.47)하고, live LLM path가 시스템 경로 확인일 뿐이며, 대화 cohort가 합성이라는 점이다. 완전한 실제 PHI 재현율, 임상적 정확성, DP, arbitrary inclusion--exclusion은 별도 평가가 필요하다.
+		\end{quote}
+    }
+}
+\thispagestyle{empty}
 \end{document}

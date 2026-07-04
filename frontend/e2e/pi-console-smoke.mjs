@@ -53,11 +53,31 @@ async function run() {
       await page.getByPlaceholder("API token").fill(token);
     }
 
-    await waitForVisibleText(page, "API ready", 15_000);
+    await page
+      .locator(".header-status-card")
+      .filter({ hasText: "API" })
+      .filter({ hasText: "Ready" })
+      .first()
+      .waitFor({ state: "visible", timeout: 15_000 });
     log("web_health", "ok");
 
     await waitForVisibleText(page, "Run Progress", 5_000);
     log("run_progress", "visible");
+
+    const developerPanelVisible = await page.getByTestId("developer-mode-panel").isVisible().catch(() => false);
+    if (developerPanelVisible) {
+      throw new Error("developer_mode_visible_by_default");
+    }
+    const runExampleVisible = await page.getByRole("button", { name: /Run Example Flow/i }).isVisible().catch(() => false);
+    if (runExampleVisible) {
+      throw new Error("test_controls_visible_by_default");
+    }
+    log("developer_controls_default_hidden", "ok");
+
+    await page.getByRole("button", { name: /Developer/i }).click();
+    await page.getByTestId("developer-mode-panel").waitFor({ state: "visible", timeout: 5_000 });
+    await waitForVisibleText(page, "Developer Tests", 5_000);
+    log("developer_mode", "visible");
 
     const checkPc2Button = page.getByRole("button", { name: /Check Worker/i });
     await checkPc2Button.waitFor({ state: "visible", timeout: 5_000 });
